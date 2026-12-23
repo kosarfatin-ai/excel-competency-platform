@@ -1341,6 +1341,7 @@ export default function PlatformAppPage() {
   const activeProjectDef = prog.activeProject
     ? PROJECTS.find((p) => p.id === prog.activeProject?.id) || null
     : null;
+  const MAX_PROJECT_PAUSES = 3;
   const pausePenalty = prog.activeProject
     ? prog.activeProject.pauseCount <= 2
       ? 0
@@ -1403,18 +1404,33 @@ export default function PlatformAppPage() {
   };
 
   const toggleProjectPause = () => {
+    if (!prog.activeProject) return;
+    const goingToPause = !prog.activeProject.paused;
+    if (goingToPause && prog.activeProject.pauseCount >= MAX_PROJECT_PAUSES) {
+      showToast(`Batas pause tercapai (${MAX_PROJECT_PAUSES}/${MAX_PROJECT_PAUSES}). Kamu tidak bisa menjeda proyek ini lagi.`);
+      return;
+    }
+    const nextCount = goingToPause ? prog.activeProject.pauseCount + 1 : prog.activeProject.pauseCount;
     setProg((prev) => {
       if (!prev.activeProject) return prev;
-      const goingToPause = !prev.activeProject.paused;
       return {
         ...prev,
         activeProject: {
           ...prev.activeProject,
           paused: goingToPause,
-          pauseCount: goingToPause ? prev.activeProject.pauseCount + 1 : prev.activeProject.pauseCount,
+          pauseCount: nextCount,
         },
       };
     });
+    if (goingToPause) {
+      showToast(
+        nextCount === MAX_PROJECT_PAUSES
+          ? `Pause terakhir (${nextCount}/${MAX_PROJECT_PAUSES}) digunakan (-1 pt). Setelah dilanjutkan, tidak bisa pause lagi.`
+          : `Sesi dijeda (${nextCount}/${MAX_PROJECT_PAUSES} • masih gratis tanpa penalti).`
+      );
+    } else {
+      showToast("Sesi dilanjutkan kembali. Semangat!");
+    }
   };
 
   const toggleProjectTask = (taskId: string) => {
@@ -2456,8 +2472,12 @@ export default function PlatformAppPage() {
                       <div className={`text-3xl font-black font-mono ${ap.paused ? "text-amber-500" : "text-brand-light"}`}>
                         {formatTimer(ap.remainingSec)}
                       </div>
-                      <div className="text-[10px] text-slate-500 max-w-[200px]">
-                        Sesuai FRS FR-14: Pause menyimpan progres sesi; deadline resmi tidak berhenti otomatis tanpa ekstensi admin.
+                      <div className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                        Pause: <span className={ap.pauseCount >= MAX_PROJECT_PAUSES ? "text-rose-500" : "text-brand-light"}>{ap.pauseCount}/{MAX_PROJECT_PAUSES}</span>
+                        {" · "}Penalti: <span className={pausePenalty > 0 ? "text-rose-500" : "text-emerald-600 dark:text-emerald-400"}>-{pausePenalty} pt</span>
+                      </div>
+                      <div className="text-[10px] text-slate-500 max-w-[210px]">
+                        Maks {MAX_PROJECT_PAUSES}× pause (2 gratis, ke-3 -1 pt). FRS FR-14: deadline resmi tetap butuh ekstensi admin.
                       </div>
                     </div>
                   </div>
@@ -2507,8 +2527,16 @@ export default function PlatformAppPage() {
                     <button onClick={downloadStarterCSV} className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm">
                       ⬇ Download {pack.rowCount} Baris (.CSV / Excel)
                     </button>
-                    <button onClick={toggleProjectPause} className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold glass-card">
-                      {ap.paused ? "▶ Lanjutkan Sesi" : "⏸ Pause Sesi"}
+                    <button
+                      onClick={toggleProjectPause}
+                      disabled={!ap.paused && ap.pauseCount >= MAX_PROJECT_PAUSES}
+                      className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold glass-card disabled:opacity-45 disabled:cursor-not-allowed"
+                    >
+                      {ap.paused
+                        ? `▶ Lanjutkan Sesi (${ap.pauseCount}/${MAX_PROJECT_PAUSES})`
+                        : ap.pauseCount >= MAX_PROJECT_PAUSES
+                          ? `🔒 Batas Pause Habis (${MAX_PROJECT_PAUSES}/${MAX_PROJECT_PAUSES})`
+                          : `⏸ Pause Sesi (${ap.pauseCount}/${MAX_PROJECT_PAUSES})`}
                     </button>
                     <button
                       onClick={() => showToast("Permohonan ekstensi deadline resmi tercatat untuk ditinjau Evaluator/Admin (FRS FR-14).")}
