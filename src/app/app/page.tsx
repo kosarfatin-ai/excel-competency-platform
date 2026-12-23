@@ -887,11 +887,21 @@ function buildVerticalBadgeSVG(a: Achievement, isLocked = false): string {
       <foreignObject x="42" y="330" width="256" height="94"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#FEF3C7;font-family:Inter,Arial,sans-serif;font-size:12.5px;line-height:1.45;text-align:center;">${desc}</div></foreignObject>
       <line x1="60" y1="444" x2="280" y2="444" stroke="#FBBF24" stroke-opacity="0.45"/>
       ${lockedStamp}
-      <text x="170" y="468" text-anchor="middle" fill="#FDE68A" font-family="Inter,Arial,sans-serif" font-size="9.5" font-weight="800" letter-spacing="1.6">FUNCEL • IMPERIAL GOLD</text>
+      <text x="170" y="468" text-anchor="middle" fill="#FDE68A" font-family="Inter,Arial,sans-serif" font-size="9.5" font-weight="800" letter-spacing="1.6">${a.frameLabel ? `FUNCEL • ${a.frameLabel.toUpperCase()}` : "FUNCEL • IMPERIAL GOLD"}</text>
     </svg>`;
   }
 
-  const bg = isIce ? "#061524" : "#150726";
+  const mythicTheme: Record<string, { bg: string; accent: string; sub: string; label: string; hexFill: string }> = {
+    a12: { bg: "#150726", accent: "#F0ABFC", sub: "#E9D5FF", label: "FUNCEL • PURPLE FLAME", hexFill: "#7E22CE" },
+    a27: { bg: "#061524", accent: "#7DD3FC", sub: "#7DD3FC", label: "FUNCEL • GLITCH ICE", hexFill: "#0284C7" },
+    a52: { bg: "#1B0B2A", accent: "#F5D0FE", sub: "#FDE68A", label: "FUNCEL • INFINITE LOOM", hexFill: "#A21CAF" },
+    a53: { bg: "#041628", accent: "#38BDF8", sub: "#67E8F9", label: "FUNCEL • ABYSSAL RESONANCE", hexFill: "#0369A1" },
+    a54: { bg: "#161005", accent: "#FDE047", sub: "#FBBF24", label: "FUNCEL • ECLIPSE FIRST CELL", hexFill: "#B45309" },
+    a55: { bg: "#160720", accent: "#22D3EE", sub: "#FB7185", label: "FUNCEL • GENESIS ENGINE", hexFill: "#BE123C" },
+    a56: { bg: "#0D0B28", accent: "#C4B5FD", sub: "#99F6E4", label: "FUNCEL • PARADOX ARCHITECTURE", hexFill: "#4F46E5" },
+  };
+  const mTheme = mythicTheme[a.id] || mythicTheme.a12;
+  const bg = mTheme.bg;
   const outerFins = isIce
     ? `<g opacity="0.95">
         <polygon points="170,-4 188,20 170,38 152,20" fill="#BAE6FD" stroke="#38BDF8" stroke-width="1.5"/>
@@ -916,7 +926,42 @@ function buildVerticalBadgeSVG(a: Achievement, isLocked = false): string {
         </path>
       </g>`;
 
-  const elementalFX = isIce
+  const elementalFX =
+    a.id === "a52"
+      ? `<g opacity="0.9">
+          <ellipse cx="170" cy="255" rx="145" ry="70" fill="none" stroke="#F0ABFC" stroke-width="2" stroke-dasharray="14 8" opacity="0.65"><animateTransform attributeName="transform" type="rotate" from="0 170 255" to="360 170 255" dur="10s" repeatCount="indefinite"/></ellipse>
+          <ellipse cx="170" cy="255" rx="125" ry="185" fill="none" stroke="#FDE68A" stroke-width="1.6" stroke-dasharray="10 10" opacity="0.55"><animateTransform attributeName="transform" type="rotate" from="360 170 255" to="0 170 255" dur="12s" repeatCount="indefinite"/></ellipse>
+          <circle cx="72" cy="140" r="3" fill="#FDE68A"><animate attributeName="opacity" values="0.2;1;0.2" dur="2.2s" repeatCount="indefinite"/></circle>
+          <circle cx="268" cy="340" r="3.5" fill="#F0ABFC"><animate attributeName="opacity" values="0.2;1;0.2" dur="2.6s" begin="-1s" repeatCount="indefinite"/></circle>
+        </g>`
+      : a.id === "a53"
+        ? `<g opacity="0.88">
+            <path d="M20 390 Q95 340 170 390 T320 390" fill="none" stroke="#38BDF8" stroke-width="2.5" opacity="0.7"><animate attributeName="d" dur="3.4s" repeatCount="indefinite" values="M20 390 Q95 340 170 390 T320 390;M20 390 Q95 430 170 390 T320 390;M20 390 Q95 340 170 390 T320 390"/></path>
+            <path d="M20 430 Q95 465 170 430 T320 430" fill="none" stroke="#22D3EE" stroke-width="2" opacity="0.55"><animate attributeName="d" dur="2.9s" repeatCount="indefinite" values="M20 430 Q95 465 170 430 T320 430;M20 430 Q95 395 170 430 T320 430;M20 430 Q95 465 170 430 T320 430"/></path>
+            <circle cx="170" cy="170" r="88" fill="none" stroke="#38BDF8" stroke-width="1.4" opacity="0.35"><animate attributeName="r" values="70;118;70" dur="3.2s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.5;0;0.5" dur="3.2s" repeatCount="indefinite"/></circle>
+          </g>`
+        : a.id === "a54"
+          ? `<g opacity="0.9">
+              <circle cx="170" cy="168" r="78" fill="none" stroke="#FDE047" stroke-width="2.2" opacity="0.75"><animate attributeName="r" values="74;86;74" dur="3.4s" repeatCount="indefinite"/></circle>
+              <line x1="170" y1="30" x2="170" y2="95" stroke="#FDE047" stroke-width="2" opacity="0.6"/>
+              <line x1="50" y1="168" x2="96" y2="168" stroke="#FBBF24" stroke-width="2" opacity="0.55"/>
+              <line x1="244" y1="168" x2="290" y2="168" stroke="#FBBF24" stroke-width="2" opacity="0.55"/>
+              <polygon points="170,58 176,74 170,90 164,74" fill="#FEF08A"><animate attributeName="opacity" values="0.35;1;0.35" dur="2.1s" repeatCount="indefinite"/></polygon>
+            </g>`
+          : a.id === "a55"
+            ? `<g opacity="0.9">
+                <rect x="28" y="130" width="90" height="3" fill="#22D3EE" opacity="0"><animate attributeName="opacity" values="0;0;0.9;0;0" dur="2.1s" repeatCount="indefinite"/></rect>
+                <rect x="220" y="210" width="96" height="3" fill="#F43F5E" opacity="0"><animate attributeName="opacity" values="0;0;0.9;0;0" dur="2.5s" begin="-0.8s" repeatCount="indefinite"/></rect>
+                <rect x="44" y="370" width="120" height="2.5" fill="#E879F9" opacity="0"><animate attributeName="opacity" values="0;0;0.85;0;0" dur="1.9s" begin="-0.4s" repeatCount="indefinite"/></rect>
+                <polygon points="170,40 198,64 170,88 142,64" fill="none" stroke="#22D3EE" stroke-width="1.6" opacity="0.7"/>
+              </g>`
+            : a.id === "a56"
+              ? `<g opacity="0.9">
+                  <polygon points="170,68 258,120 258,220 170,272 82,220 82,120" fill="none" stroke="#99F6E4" stroke-width="1.4" stroke-dasharray="12 6" opacity="0.6"><animateTransform attributeName="transform" type="rotate" from="0 170 170" to="360 170 170" dur="14s" repeatCount="indefinite"/></polygon>
+                  <polygon points="170,82 246,126 246,214 170,258 94,214 94,126" fill="none" stroke="#C4B5FD" stroke-width="1.2" opacity="0.55"><animateTransform attributeName="transform" type="rotate" from="360 170 170" to="0 170 170" dur="10s" repeatCount="indefinite"/></polygon>
+                  <circle cx="170" cy="400" r="3" fill="#FDE68A"><animate attributeName="opacity" values="0.3;1;0.3" dur="1.8s" repeatCount="indefinite"/></circle>
+                </g>`
+              : isIce
     ? `<g opacity="0.88">
         <polygon points="68,66 73,79 68,92 63,79" fill="#BAE6FD"><animateTransform attributeName="transform" type="translate" values="0 -10;0 380" dur="5.8s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.9;0" dur="5.8s" repeatCount="indefinite"/></polygon>
         <polygon points="272,90 278,105 272,120 266,105" fill="#38BDF8"><animateTransform attributeName="transform" type="translate" values="0 -20;0 350" dur="6.6s" begin="-2s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.85;0" dur="6.6s" begin="-2s" repeatCount="indefinite"/></polygon>
@@ -971,14 +1016,14 @@ function buildVerticalBadgeSVG(a: Achievement, isLocked = false): string {
     </g>
     <path d="M170 24 L296 72 V400 L170 490 L44 400 V72 Z" fill="none" stroke="url(#holo)" stroke-width="1.3" stroke-opacity="0.65"/>
     <text x="170" y="76" text-anchor="middle" fill="url(#holo)" font-family="Inter,Arial,sans-serif" font-size="11.5" font-weight="900" letter-spacing="2.4">◆ MYTHICAL • ${pts} PTS ◆</text>
-    <polygon points="170,104 226,136 226,198 170,230 114,198 114,136" fill="${isIce ? "#0284C7" : "#7E22CE"}" fill-opacity="0.28" stroke="url(#holo)" stroke-width="2.5"/>
+    <polygon points="170,104 226,136 226,198 170,230 114,198 114,136" fill="${mTheme.hexFill}" fill-opacity="0.3" stroke="url(#holo)" stroke-width="2.5"/>
     <text x="170" y="185" text-anchor="middle" font-size="52"${iconAlpha}>${a.icon}</text>
     <text x="170" y="274" text-anchor="middle" fill="url(#holo)" font-family="Inter,Arial,sans-serif" font-size="19.5" font-weight="900">${title.slice(0, 25)}</text>
-    <text x="170" y="300" text-anchor="middle" fill="${isIce ? "#7DD3FC" : "#F0ABFC"}" font-family="Inter,Arial,sans-serif" font-size="10.5" font-weight="800">${a.cat.toUpperCase()}</text>
+    <text x="170" y="300" text-anchor="middle" fill="${mTheme.accent}" font-family="Inter,Arial,sans-serif" font-size="10.5" font-weight="800">${a.cat.toUpperCase()}</text>
     <foreignObject x="44" y="324" width="252" height="90"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#E2E8F0;font-family:Inter,Arial,sans-serif;font-size:12.5px;line-height:1.42;text-align:center;">${desc}</div></foreignObject>
     <line x1="76" y1="426" x2="264" y2="426" stroke="url(#holo)" stroke-opacity="0.5"/>
     ${lockedStamp}
-    <text x="170" y="452" text-anchor="middle" fill="${isIce ? "#7DD3FC" : "#E9D5FF"}" font-family="Inter,Arial,sans-serif" font-size="9.5" font-weight="800" letter-spacing="1.4">${isIce ? "FUNCEL • GLITCH ICE" : "FUNCEL • PURPLE FLAME"}</text>
+    <text x="170" y="452" text-anchor="middle" fill="${mTheme.sub}" font-family="Inter,Arial,sans-serif" font-size="9.5" font-weight="800" letter-spacing="1.4">${mTheme.label}</text>
   </svg>`;
 }
 
@@ -1171,50 +1216,102 @@ function AvatarWithFrame({
           </rect>
         </svg>
       )}
+      {frame === "frame-infinite-loom" && (
+        <svg viewBox="0 0 100 100" className="absolute -inset-2 w-[calc(100%+16px)] h-[calc(100%+16px)] pointer-events-none z-10 overflow-visible">
+          <g transform="translate(50,50)">
+            <ellipse rx="50" ry="20" fill="none" stroke="#F0ABFC" strokeWidth="1.8" strokeDasharray="16 8">
+              <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="5.5s" repeatCount="indefinite" />
+            </ellipse>
+            <ellipse rx="22" ry="50" fill="none" stroke="#FDE68A" strokeWidth="1.6" strokeDasharray="12 10">
+              <animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="7s" repeatCount="indefinite" />
+            </ellipse>
+            <circle cx="0" cy="-49" r="3" fill="#FFF" />
+            <circle cx="0" cy="49" r="3" fill="#F0ABFC" />
+          </g>
+        </svg>
+      )}
+      {frame === "frame-abyssal-resonance" && (
+        <svg viewBox="0 0 100 100" className="absolute -inset-2 w-[calc(100%+16px)] h-[calc(100%+16px)] pointer-events-none z-10 overflow-visible">
+          <circle cx="50" cy="50" r="46" fill="none" stroke="#38BDF8" strokeWidth="1.8" opacity="0.85">
+            <animate attributeName="r" values="42;56;42" dur="2.6s" repeatCount="indefinite" />
+            <animate attributeName="opacity" values="0.9;0;0.9" dur="2.6s" repeatCount="indefinite" />
+          </circle>
+          <polygon points="50,-3 55,8 50,14 45,8" fill="#67E8F9" />
+          <polygon points="4,46 12,50 4,54 -4,50" fill="#38BDF8" />
+          <polygon points="96,46 104,50 96,54 88,50" fill="#38BDF8" />
+        </svg>
+      )}
+      {frame === "frame-eclipse-first-cell" && (
+        <svg viewBox="0 0 100 100" className="absolute -inset-2 w-[calc(100%+16px)] h-[calc(100%+16px)] pointer-events-none z-10 overflow-visible">
+          <g transform="translate(50,50)">
+            <g>
+              <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="8s" repeatCount="indefinite" />
+              <polygon points="0,-55 4,-43 -4,-43" fill="#FEF08A" />
+              <polygon points="0,55 4,43 -4,43" fill="#F59E0B" />
+              <polygon points="-55,0 -43,4 -43,-4" fill="#FDE047" />
+              <polygon points="55,0 43,4 43,-4" fill="#FDE047" />
+            </g>
+            <circle r="47" fill="none" stroke="#FEF08A" strokeWidth="1.5" opacity="0.9" />
+          </g>
+        </svg>
+      )}
+      {frame === "frame-genesis-engine" && (
+        <svg viewBox="0 0 100 100" className="absolute -inset-2 w-[calc(100%+16px)] h-[calc(100%+16px)] pointer-events-none z-10 overflow-visible">
+          <polygon points="50,-4 57,9 50,16 43,9" fill="#22D3EE" />
+          <polygon points="50,104 57,91 50,84 43,91" fill="#F43F5E" />
+          <rect x="0" y="24" width="24" height="3" fill="#22D3EE" opacity="0">
+            <animate attributeName="opacity" values="0;0;1;0;0" dur="2.1s" repeatCount="indefinite" />
+          </rect>
+          <rect x="76" y="72" width="24" height="3" fill="#F43F5E" opacity="0">
+            <animate attributeName="opacity" values="0;0;1;0;0" dur="2.3s" begin="-0.7s" repeatCount="indefinite" />
+          </rect>
+        </svg>
+      )}
+      {frame === "frame-paradox-architecture" && (
+        <svg viewBox="0 0 100 100" className="absolute -inset-2 w-[calc(100%+16px)] h-[calc(100%+16px)] pointer-events-none z-10 overflow-visible">
+          <g transform="translate(50,50)">
+            <polygon points="0,-52 46,-26 46,26 0,52 -46,26 -46,-26" fill="none" stroke="#99F6E4" strokeWidth="1.5" strokeDasharray="12 6">
+              <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="9s" repeatCount="indefinite" />
+            </polygon>
+            <polygon points="0,-46 42,0 0,46 -42,0" fill="none" stroke="#C4B5FD" strokeWidth="1.4">
+              <animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="7s" repeatCount="indefinite" />
+            </polygon>
+          </g>
+        </svg>
+      )}
       {frame !== "default" &&
         frame !== "frame-gold-halo" &&
         frame !== "frame-amber-prism" &&
         frame !== "frame-solar-gleam" &&
         frame !== "frame-purple-flame" &&
-        frame !== "frame-glitch-ice" && (
+        frame !== "frame-glitch-ice" &&
+        frame !== "frame-infinite-loom" &&
+        frame !== "frame-abyssal-resonance" &&
+        frame !== "frame-eclipse-first-cell" &&
+        frame !== "frame-genesis-engine" &&
+        frame !== "frame-paradox-architecture" && (
           <svg viewBox="0 0 100 100" className="absolute -inset-1.5 w-[calc(100%+12px)] h-[calc(100%+12px)] pointer-events-none z-10 overflow-visible">
             <g transform="translate(50,50)">
               <g>
-                <animateTransform
-                  attributeName="transform"
-                  type="rotate"
-                  from="0"
-                  to="360"
-                  dur={
-                    frame === "frame-infinite-loom" ||
-                    frame === "frame-abyssal-resonance" ||
-                    frame === "frame-eclipse-first-cell" ||
-                    frame === "frame-genesis-engine" ||
-                    frame === "frame-paradox-architecture"
-                      ? "6s"
-                      : "10s"
+                <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="10s" repeatCount="indefinite" />
+                <polygon
+                  points="0,-49 5,-42 0,-36 -5,-42"
+                  fill={
+                    frame === "frame-jade-resonance" ? "#34D399"
+                      : frame === "frame-cobalt-pulse" ? "#38BDF8"
+                        : frame === "frame-chrono-dial" ? "#93C5FD"
+                          : frame === "frame-tidal-glass" ? "#22D3EE"
+                            : frame === "frame-obsidian-pendulum" ? "#A78BFA"
+                              : frame === "frame-magnetic-flux" ? "#E879F9"
+                                : frame === "frame-deepfield-atlas" ? "#60A5FA"
+                                  : frame === "frame-ember-sigil" ? "#FB923C"
+                                    : frame === "frame-verdant-circuit" ? "#4ADE80"
+                                      : frame === "frame-aurora-meridian" ? "#2DD4BF"
+                                        : frame === "frame-mosaic-current" ? "#FDE047"
+                                          : "#F8FAFC"
                   }
-                  repeatCount="indefinite"
                 />
-                <circle
-                  r="47"
-                  fill="none"
-                  stroke={
-                    frame === "frame-infinite-loom" || frame === "frame-paradox-architecture"
-                      ? "#F0ABFC"
-                      : frame === "frame-abyssal-resonance"
-                        ? "#38BDF8"
-                        : frame === "frame-eclipse-first-cell"
-                          ? "#FDE047"
-                          : frame === "frame-genesis-engine"
-                            ? "#22D3EE"
-                            : "#94A3B8"
-                  }
-                  strokeWidth="1.5"
-                  strokeDasharray="10 7"
-                  opacity="0.85"
-                />
-                <circle cx="0" cy="-47" r="2.8" fill="#FFFFFF" />
+                <circle r="46" fill="none" stroke="currentColor" strokeOpacity="0.35" strokeWidth="1.2" strokeDasharray="8 6" />
               </g>
             </g>
           </svg>
