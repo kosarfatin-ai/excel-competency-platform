@@ -1611,7 +1611,7 @@ export default function PlatformAppPage() {
     total: number;
     passed: boolean;
     passingScore: number;
-    items: { id: string; q: string; options: string[]; answer: number; chosen: number; explain: string }[];
+    items: { id: string; prompt: string; options: string[]; answer: number; chosen: number; explain: string }[];
   } | null>(null);
   const [assessmentHistory, setAssessmentHistory] = useState<Record<string, { score: number; correct: number; total: number; passed: boolean; date: string; type: "mastery" | "challenge" }>>({});
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
@@ -3307,7 +3307,7 @@ export default function PlatformAppPage() {
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <div className="text-xs sm:text-sm font-bold">
-                                  {idx + 1}. {item.q}
+                                  {idx + 1}. {item.prompt}
                                 </div>
                                 <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isCorrect ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-rose-500/15 text-rose-700 dark:text-rose-300"}`}>
                                   {isCorrect ? "✓ Benar" : "✗ Salah"}
