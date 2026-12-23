@@ -258,6 +258,7 @@ interface UserProgress {
   earnedBadgeIds: string[];
   highlighted: string[];
   frame: AvatarFrame;
+  avatarIcon?: string;
   excelVer: string;
   consents: { learning: boolean; project: boolean; ai: boolean; analytics: boolean };
   lbOptIn: boolean;
@@ -1036,8 +1037,19 @@ function buildVerticalBadgeSVG(a: Achievement, isLocked = false): string {
   const isMythic = a.rarity === "Mythical";
   const isLeg = a.rarity === "Legendary";
   const isIce = a.id === "a27";
-  const title = a.title.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  const desc = a.desc.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const escXml = (val: string) =>
+    String(val ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&apos;");
+  const title26 = escXml(a.title.slice(0, 26));
+  const title25 = escXml(a.title.slice(0, 25));
+  const desc = escXml(a.desc);
+  const catEsc = escXml(a.cat.toUpperCase());
+  const iconEsc = escXml(a.icon);
+  const frameLabelEsc = a.frameLabel ? escXml(a.frameLabel.toUpperCase()) : "";
   const lockedStamp = isLocked
     ? `<g>
         <rect x="0" y="0" width="340" height="520" rx="28" fill="#0B1220" fill-opacity="0.28"/>
@@ -1058,9 +1070,9 @@ function buildVerticalBadgeSVG(a: Achievement, isLocked = false): string {
       <rect x="18" y="18" width="304" height="484" rx="14" fill="none" stroke="#94A3B8" stroke-width="1" stroke-dasharray="4 4"/>
       <text x="170" y="56" text-anchor="middle" fill="#64748B" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="800" letter-spacing="2.4">COMMON • ${pts} PTS</text>
       <circle cx="170" cy="162" r="56" fill="#E2E8F0" stroke="#94A3B8" stroke-width="2"/>
-      <text x="170" y="180" text-anchor="middle" font-size="50"${iconAlpha}>${a.icon}</text>
-      <text x="170" y="274" text-anchor="middle" fill="#0F172A" font-family="Inter,Arial,sans-serif" font-size="19" font-weight="900">${title.slice(0, 26)}</text>
-      <text x="170" y="300" text-anchor="middle" fill="#64748B" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">${a.cat.toUpperCase()}</text>
+      <text x="170" y="180" text-anchor="middle" font-size="50"${iconAlpha}>${iconEsc}</text>
+      <text x="170" y="274" text-anchor="middle" fill="#0F172A" font-family="Inter,Arial,sans-serif" font-size="19" font-weight="900">${title26}</text>
+      <text x="170" y="300" text-anchor="middle" fill="#64748B" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">${catEsc}</text>
       <foreignObject x="32" y="328" width="276" height="100"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#475569;font-family:Inter,Arial,sans-serif;font-size:13px;line-height:1.45;text-align:center;">${desc}</div></foreignObject>
       <line x1="48" y1="454" x2="292" y2="454" stroke="#CBD5E1"/>
       ${lockedStamp}
@@ -1079,9 +1091,9 @@ function buildVerticalBadgeSVG(a: Achievement, isLocked = false): string {
       <path d="M22 52 V22 H52 M288 22 H318 V52 M22 468 V498 H52 M288 498 H318 V468" fill="none" stroke="#5EEAD4" stroke-width="2.5" stroke-linecap="round"/>
       <text x="170" y="56" text-anchor="middle" fill="#5EEAD4" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="800" letter-spacing="2.4">UNCOMMON • ${pts} PTS</text>
       <rect x="114" y="106" width="112" height="112" rx="26" transform="rotate(45 170 162)" fill="#14B8A6" fill-opacity="0.16" stroke="#5EEAD4" stroke-width="2"/>
-      <text x="170" y="180" text-anchor="middle" font-size="50"${iconAlpha}>${a.icon}</text>
-      <text x="170" y="276" text-anchor="middle" fill="#ECFDF5" font-family="Inter,Arial,sans-serif" font-size="19" font-weight="900">${title.slice(0, 26)}</text>
-      <text x="170" y="302" text-anchor="middle" fill="#5EEAD4" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">${a.cat.toUpperCase()}</text>
+      <text x="170" y="180" text-anchor="middle" font-size="50"${iconAlpha}>${iconEsc}</text>
+      <text x="170" y="276" text-anchor="middle" fill="#ECFDF5" font-family="Inter,Arial,sans-serif" font-size="19" font-weight="900">${title26}</text>
+      <text x="170" y="302" text-anchor="middle" fill="#5EEAD4" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">${catEsc}</text>
       <foreignObject x="32" y="328" width="276" height="100"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#CCFBF1;font-family:Inter,Arial,sans-serif;font-size:13px;line-height:1.45;text-align:center;">${desc}</div></foreignObject>
       <line x1="48" y1="454" x2="292" y2="454" stroke="#5EEAD4" stroke-opacity="0.35"/>
       ${lockedStamp}
@@ -1104,9 +1116,9 @@ function buildVerticalBadgeSVG(a: Achievement, isLocked = false): string {
       <polygon points="308,480 314,488 308,496 302,488" fill="#93C5FD"/>
       <text x="170" y="58" text-anchor="middle" fill="#93C5FD" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="800" letter-spacing="2.4">RARE • ${pts} PTS</text>
       <polygon points="170,96 226,128 226,192 170,224 114,192 114,128" fill="#2563EB" fill-opacity="0.22" stroke="#93C5FD" stroke-width="2.5"/>
-      <text x="170" y="180" text-anchor="middle" font-size="50"${iconAlpha}>${a.icon}</text>
-      <text x="170" y="276" text-anchor="middle" fill="#EFF6FF" font-family="Inter,Arial,sans-serif" font-size="19" font-weight="900">${title.slice(0, 26)}</text>
-      <text x="170" y="302" text-anchor="middle" fill="#93C5FD" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">${a.cat.toUpperCase()}</text>
+      <text x="170" y="180" text-anchor="middle" font-size="50"${iconAlpha}>${iconEsc}</text>
+      <text x="170" y="276" text-anchor="middle" fill="#EFF6FF" font-family="Inter,Arial,sans-serif" font-size="19" font-weight="900">${title26}</text>
+      <text x="170" y="302" text-anchor="middle" fill="#93C5FD" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">${catEsc}</text>
       <foreignObject x="32" y="328" width="276" height="100"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#DBEAFE;font-family:Inter,Arial,sans-serif;font-size:13px;line-height:1.45;text-align:center;">${desc}</div></foreignObject>
       <line x1="56" y1="452" x2="284" y2="452" stroke="#60A5FA" stroke-opacity="0.45"/>
       ${lockedStamp}
@@ -1128,9 +1140,9 @@ function buildVerticalBadgeSVG(a: Achievement, isLocked = false): string {
       <text x="170" y="72" text-anchor="middle" fill="#E9D5FF" font-family="Inter,Arial,sans-serif" font-size="11.5" font-weight="800" letter-spacing="2.4">EPIC • ${pts} PTS</text>
       <circle cx="170" cy="170" r="62" fill="none" stroke="#D8B4FE" stroke-width="1.2" stroke-dasharray="6 4"/>
       <circle cx="170" cy="170" r="52" fill="#9333EA" fill-opacity="0.26" stroke="#E879F9" stroke-width="2.5"/>
-      <text x="170" y="188" text-anchor="middle" font-size="50"${iconAlpha}>${a.icon}</text>
-      <text x="170" y="278" text-anchor="middle" fill="#FAF5FF" font-family="Inter,Arial,sans-serif" font-size="19" font-weight="900">${title.slice(0, 26)}</text>
-      <text x="170" y="304" text-anchor="middle" fill="#D8B4FE" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">${a.cat.toUpperCase()}</text>
+      <text x="170" y="188" text-anchor="middle" font-size="50"${iconAlpha}>${iconEsc}</text>
+      <text x="170" y="278" text-anchor="middle" fill="#FAF5FF" font-family="Inter,Arial,sans-serif" font-size="19" font-weight="900">${title26}</text>
+      <text x="170" y="304" text-anchor="middle" fill="#D8B4FE" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">${catEsc}</text>
       <foreignObject x="36" y="330" width="268" height="96"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#E9D5FF;font-family:Inter,Arial,sans-serif;font-size:13px;line-height:1.45;text-align:center;">${desc}</div></foreignObject>
       <line x1="52" y1="452" x2="288" y2="452" stroke="#E879F9" stroke-opacity="0.4"/>
       ${lockedStamp}
@@ -1185,14 +1197,14 @@ function buildVerticalBadgeSVG(a: Achievement, isLocked = false): string {
       <text x="170" y="72" text-anchor="middle" fill="#FDE68A" font-family="Inter,Arial,sans-serif" font-size="11.5" font-weight="900" letter-spacing="2.4">★ LEGENDARY • ${pts} PTS ★</text>
       <circle cx="170" cy="170" r="66" fill="none" stroke="#FDE68A" stroke-width="1" stroke-dasharray="3 5" stroke-opacity="0.75"/>
       <circle cx="170" cy="170" r="54" fill="#D97706" fill-opacity="0.24" stroke="url(#legEdge)" stroke-width="3"/>
-      <text x="170" y="188" text-anchor="middle" font-size="52"${iconAlpha}>${a.icon}</text>
-      <text x="170" y="278" text-anchor="middle" fill="#FEF3C7" font-family="Inter,Arial,sans-serif" font-size="19.5" font-weight="900">${title.slice(0, 25)}</text>
+      <text x="170" y="188" text-anchor="middle" font-size="52"${iconAlpha}>${iconEsc}</text>
+      <text x="170" y="278" text-anchor="middle" fill="#FEF3C7" font-family="Inter,Arial,sans-serif" font-size="19.5" font-weight="900">${title25}</text>
       <rect x="88" y="292" width="164" height="22" rx="11" fill="#F59E0B" fill-opacity="0.22" stroke="#FBBF24" stroke-opacity="0.5"/>
-      <text x="170" y="307" text-anchor="middle" fill="#FDE68A" font-family="Inter,Arial,sans-serif" font-size="10.5" font-weight="800">${a.cat.toUpperCase()}</text>
+      <text x="170" y="307" text-anchor="middle" fill="#FDE68A" font-family="Inter,Arial,sans-serif" font-size="10.5" font-weight="800">${catEsc}</text>
       <foreignObject x="42" y="330" width="256" height="94"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#FEF3C7;font-family:Inter,Arial,sans-serif;font-size:12.5px;line-height:1.45;text-align:center;">${desc}</div></foreignObject>
       <line x1="60" y1="444" x2="280" y2="444" stroke="#FBBF24" stroke-opacity="0.45"/>
       ${lockedStamp}
-      <text x="170" y="468" text-anchor="middle" fill="#FDE68A" font-family="Inter,Arial,sans-serif" font-size="9.5" font-weight="800" letter-spacing="1.6">${a.frameLabel ? `FUNCEL • ${a.frameLabel.toUpperCase()}` : "FUNCEL • IMPERIAL GOLD"}</text>
+      <text x="170" y="468" text-anchor="middle" fill="#FDE68A" font-family="Inter,Arial,sans-serif" font-size="9.5" font-weight="800" letter-spacing="1.6">${frameLabelEsc ? `FUNCEL • ${frameLabelEsc}` : "FUNCEL • IMPERIAL GOLD"}</text>
     </svg>`;
   }
 
@@ -1322,13 +1334,13 @@ function buildVerticalBadgeSVG(a: Achievement, isLocked = false): string {
     <path d="M170 24 L296 72 V400 L170 490 L44 400 V72 Z" fill="none" stroke="url(#holo)" stroke-width="1.3" stroke-opacity="0.65"/>
     <text x="170" y="76" text-anchor="middle" fill="url(#holo)" font-family="Inter,Arial,sans-serif" font-size="11.5" font-weight="900" letter-spacing="2.4">◆ MYTHICAL • ${pts} PTS ◆</text>
     <polygon points="170,104 226,136 226,198 170,230 114,198 114,136" fill="${mTheme.hexFill}" fill-opacity="0.3" stroke="url(#holo)" stroke-width="2.5"/>
-    <text x="170" y="185" text-anchor="middle" font-size="52"${iconAlpha}>${a.icon}</text>
-    <text x="170" y="274" text-anchor="middle" fill="url(#holo)" font-family="Inter,Arial,sans-serif" font-size="19.5" font-weight="900">${title.slice(0, 25)}</text>
-    <text x="170" y="300" text-anchor="middle" fill="${mTheme.accent}" font-family="Inter,Arial,sans-serif" font-size="10.5" font-weight="800">${a.cat.toUpperCase()}</text>
+    <text x="170" y="185" text-anchor="middle" font-size="52"${iconAlpha}>${iconEsc}</text>
+    <text x="170" y="274" text-anchor="middle" fill="url(#holo)" font-family="Inter,Arial,sans-serif" font-size="19.5" font-weight="900">${title25}</text>
+    <text x="170" y="300" text-anchor="middle" fill="${mTheme.accent}" font-family="Inter,Arial,sans-serif" font-size="10.5" font-weight="800">${catEsc}</text>
     <foreignObject x="44" y="324" width="252" height="90"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#E2E8F0;font-family:Inter,Arial,sans-serif;font-size:12.5px;line-height:1.42;text-align:center;">${desc}</div></foreignObject>
     <line x1="76" y1="426" x2="264" y2="426" stroke="url(#holo)" stroke-opacity="0.5"/>
     ${lockedStamp}
-    <text x="170" y="452" text-anchor="middle" fill="${mTheme.sub}" font-family="Inter,Arial,sans-serif" font-size="9.5" font-weight="800" letter-spacing="1.4">${mTheme.label}</text>
+    <text x="170" y="452" text-anchor="middle" fill="${mTheme.sub}" font-family="Inter,Arial,sans-serif" font-size="9.5" font-weight="800" letter-spacing="1.4">${escXml(mTheme.label)}</text>
   </svg>`;
 }
 
@@ -1387,9 +1399,9 @@ const BadgeCardStage = memo(function BadgeCardStage({ badge, isLocked = false }:
 
 // EXACT APPROVED SVGs FROM avatar_frame_gallery.html v5
 const EXPANSION_FRAME_ASSETS: Record<string, { mythical: boolean; ringClass: string; glossBg: string; glow: string; backSvg: string; frontSvg: string }> = {
-  "frame-admin-order": {"mythical": true, "ringClass": "", "glossBg": "none", "glow": "0 0 22px rgba(255,23,68,0.45), 0 0 22px rgba(255,215,0,0.45)", "backSvg": "<svg class=\"frame-svg\" style=\"position:absolute;inset:-26%;width:152%;height:152%;pointer-events:none;overflow:visible;\" viewBox=\"0 0 300 300\" xmlns=\"http://www.w3.org/2000/svg\">\n            <defs>\n              <filter id=\"orderWarp\" x=\"-25%\" y=\"-25%\" width=\"150%\" height=\"150%\">\n                <feTurbulence type=\"fractalNoise\" baseFrequency=\"0.018 0.024\" numOctaves=\"2\" seed=\"7\" result=\"noise\">\n                  <animate attributeName=\"baseFrequency\" values=\"0.016 0.022;0.025 0.032;0.016 0.022\" dur=\"7.5s\" repeatCount=\"indefinite\" />\n                </feTurbulence>\n                <feDisplacementMap in=\"SourceGraphic\" in2=\"noise\" scale=\"11\" xChannelSelector=\"R\" yChannelSelector=\"G\" />\n              </filter>\n              <filter id=\"orderGlowRed\" x=\"-40%\" y=\"-40%\" width=\"180%\" height=\"180%\">\n                <feGaussianBlur stdDeviation=\"5.5\" result=\"b\" />\n                <feMerge><feMergeNode in=\"b\" /><feMergeNode in=\"SourceGraphic\" /></feMerge>\n              </filter>\n              <filter id=\"orderGlowGold\" x=\"-40%\" y=\"-40%\" width=\"180%\" height=\"180%\">\n                <feGaussianBlur stdDeviation=\"5\" result=\"b\" />\n                <feMerge><feMergeNode in=\"b\" /><feMergeNode in=\"SourceGraphic\" /></feMerge>\n              </filter>\n              <linearGradient id=\"demonWingGrad\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n                <stop offset=\"0%\" stop-color=\"#14040a\" />\n                <stop offset=\"55%\" stop-color=\"#4c0519\" />\n                <stop offset=\"100%\" stop-color=\"#ff1744\" />\n              </linearGradient>\n              <linearGradient id=\"angelWingGrad\" x1=\"1\" y1=\"0\" x2=\"0\" y2=\"1\">\n                <stop offset=\"0%\" stop-color=\"#ffffff\" />\n                <stop offset=\"48%\" stop-color=\"#fef3c7\" />\n                <stop offset=\"100%\" stop-color=\"#f59e0b\" />\n              </linearGradient>\n              <linearGradient id=\"splitAura\" x1=\"0\" y1=\"0.5\" x2=\"1\" y2=\"0.5\">\n                <stop offset=\"0%\" stop-color=\"#ff1744\" stop-opacity=\"0.88\" />\n                <stop offset=\"47%\" stop-color=\"#7f1d1d\" stop-opacity=\"0.45\" />\n                <stop offset=\"50%\" stop-color=\"#ffffff\" stop-opacity=\"0.95\" />\n                <stop offset=\"54%\" stop-color=\"#ffd700\" stop-opacity=\"0.72\" />\n                <stop offset=\"100%\" stop-color=\"#fef08a\" stop-opacity=\"0.9\" />\n              </linearGradient>\n              <linearGradient id=\"abyssStroke\" x1=\"0\" y1=\"0\" x2=\"0.5\" y2=\"1\">\n                <stop offset=\"0%\" stop-color=\"#ff4d6d\" />\n                <stop offset=\"50%\" stop-color=\"#990018\" />\n                <stop offset=\"100%\" stop-color=\"#090308\" />\n              </linearGradient>\n              <linearGradient id=\"angelStroke\" x1=\"0.5\" y1=\"0\" x2=\"1\" y2=\"1\">\n                <stop offset=\"0%\" stop-color=\"#ffffff\" />\n                <stop offset=\"45%\" stop-color=\"#ffd700\" />\n                <stop offset=\"100%\" stop-color=\"#d97706\" />\n              </linearGradient>\n            </defs>\n\n            <!-- Organic Liquid Distorted Split Aura -->\n            <g filter=\"url(#orderWarp)\" class=\"order-aura-warp\">\n              <circle cx=\"150\" cy=\"150\" r=\"88\" fill=\"none\" stroke=\"url(#splitAura)\" stroke-width=\"18\" opacity=\"0.55\" />\n              <circle cx=\"150\" cy=\"150\" r=\"76\" fill=\"none\" stroke=\"url(#splitAura)\" stroke-width=\"6\" opacity=\"0.85\" />\n            </g>\n\n            <!-- LEFT: Demon / Abyssal Wing -->\n            <g class=\"order-wing-left\" filter=\"url(#orderGlowRed)\">\n              <path d=\"M128,128 C98,108 66,86 30,90 C44,108 42,126 24,136 C48,142 54,158 38,176 C62,172 72,184 62,202 C86,192 104,190 124,174 Z\"\n                    fill=\"url(#demonWingGrad)\" stroke=\"#ff4d6d\" stroke-width=\"1.6\" />\n              <!-- Glowing Abyssal Veins -->\n              <path d=\"M122,136 C96,118 68,104 42,98 M118,150 C88,140 64,138 38,136 M118,162 C92,162 72,168 50,174\"\n                    fill=\"none\" stroke=\"#ff6b81\" stroke-width=\"1.4\" stroke-linecap=\"round\" opacity=\"0.9\" />\n              <!-- Secondary inner dark spike -->\n              <path d=\"M124,116 C108,88 86,68 62,62 C72,78 74,94 64,104 C88,106 106,116 122,130 Z\"\n                    fill=\"#16040b\" stroke=\"#ff1744\" stroke-width=\"1.3\" />\n            </g>\n\n            <!-- RIGHT: Angel / Seraphic Wing -->\n            <g class=\"order-wing-right\" filter=\"url(#orderGlowGold)\">\n              <path d=\"M172,128 C202,102 238,76 276,84 C264,100 248,112 228,118 C252,118 268,124 278,134 C256,142 236,146 216,146 C240,152 256,160 264,172 C240,176 218,172 198,164 C216,178 228,190 232,202 C208,198 188,186 174,170 Z\"\n                    fill=\"url(#angelWingGrad)\" stroke=\"#ffffff\" stroke-width=\"1.4\" />\n              <!-- Feather lines -->\n              <path d=\"M180,134 C210,114 238,100 262,94 M180,148 C212,138 240,134 264,132 M180,160 C208,160 232,166 252,172\"\n                    fill=\"none\" stroke=\"#fef9c3\" stroke-width=\"1.4\" stroke-linecap=\"round\" />\n              <!-- Upper angelic pinion -->\n              <path d=\"M176,116 C192,86 216,66 244,58 C236,76 226,90 212,100 C200,110 188,118 176,128 Z\"\n                    fill=\"#fffbeb\" stroke=\"#ffd700\" stroke-width=\"1.4\" />\n            </g>\n\n            <!-- Subtle rotating sacred balance seal -->\n            <g class=\"order-spin-slow\" opacity=\"0.65\">\n              <circle cx=\"150\" cy=\"150\" r=\"98\" fill=\"none\" stroke=\"url(#splitAura)\" stroke-width=\"0.9\" stroke-dasharray=\"6 14 2 10\" />\n              <circle cx=\"150\" cy=\"150\" r=\"106\" fill=\"none\" stroke=\"#ffd700\" stroke-width=\"0.6\" stroke-dasharray=\"2 24\" />\n            </g>\n          </svg>", "frontSvg": "<svg class=\"frame-svg\" style=\"position:absolute;inset:-26%;width:152%;height:152%;pointer-events:none;overflow:visible;\" viewBox=\"0 0 300 300\" xmlns=\"http://www.w3.org/2000/svg\">\n            <!-- Left Half Ring: Fractured Obsidian & Crimson -->\n            <path d=\"M150,82 A68,68 0 0,0 150,218\" fill=\"none\" stroke=\"url(#abyssStroke)\" stroke-width=\"8\" stroke-linecap=\"round\" filter=\"url(#orderGlowRed)\" />\n            <path d=\"M150,86 A64,64 0 0,0 150,214\" fill=\"none\" stroke=\"#0b040a\" stroke-width=\"3.2\" />\n            <path d=\"M122,92 L114,79 L132,87 M84,150 L70,146 L84,158 M112,205 L100,218 L120,211\"\n                  fill=\"#12040a\" stroke=\"#ff4d6d\" stroke-width=\"1.3\" stroke-linejoin=\"round\" />\n\n            <!-- Right Half Ring: Celestial Ivory & Liquid Gold -->\n            <path d=\"M150,82 A68,68 0 0,1 150,218\" fill=\"none\" stroke=\"url(#angelStroke)\" stroke-width=\"8\" stroke-linecap=\"round\" filter=\"url(#orderGlowGold)\" />\n            <path d=\"M150,86 A64,64 0 0,1 150,214\" fill=\"none\" stroke=\"#fffef5\" stroke-width=\"2\" />\n            <!-- Sacred gold rays (non-repetitive sizes) -->\n            <path d=\"M178,90 L185,77 L170,86 M218,144 L232,144 L218,150 M186,208 L195,219 L178,213\"\n                  fill=\"#fef08a\" stroke=\"#f59e0b\" stroke-width=\"1\" />\n\n            <!-- Top Obsidian Demon Horn (Left) -->\n            <g class=\"order-horn\">\n              <path d=\"M134,84 C118,64 114,44 128,28 C126,48 134,62 144,82 Z\"\n                    fill=\"#12040a\" stroke=\"#ff1744\" stroke-width=\"1.6\" />\n              <path d=\"M136,80 C125,62 122,48 128,36\" fill=\"none\" stroke=\"#ff6b81\" stroke-width=\"1.1\" opacity=\"0.85\" />\n            </g>\n\n            <!-- Top Tilted Angel Halo (Right) -->\n            <g class=\"order-halo\" filter=\"url(#orderGlowGold)\">\n              <ellipse cx=\"178\" cy=\"64\" rx=\"28\" ry=\"8\" fill=\"none\" stroke=\"#ffd700\" stroke-width=\"3.6\" />\n              <ellipse cx=\"178\" cy=\"64\" rx=\"24\" ry=\"5.5\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"1.3\" />\n            </g>\n\n            <!-- Center Equilibrium Seam Diamonds -->\n            <g class=\"order-seam\">\n              <polygon points=\"150,68 156,82 150,96 144,82\" fill=\"#ffffff\" stroke=\"#ffd700\" stroke-width=\"1.2\" />\n              <polygon points=\"150,204 156,218 150,232 144,218\" fill=\"#180610\" stroke=\"#ff4d6d\" stroke-width=\"1.2\" />\n              <circle cx=\"150\" cy=\"82\" r=\"2.6\" fill=\"#ffd700\" />\n              <circle cx=\"150\" cy=\"218\" r=\"2.6\" fill=\"#ff1744\" />\n            </g>\n\n            <!-- Floating Crimson Embers (Left) -->\n            <circle class=\"order-ember-1\" cx=\"96\" cy=\"186\" r=\"2.8\" fill=\"#ff4d6d\" />\n            <circle class=\"order-ember-2\" cx=\"82\" cy=\"138\" r=\"2.1\" fill=\"#ff1744\" />\n            <!-- Floating Golden Light Motes (Right) -->\n            <circle class=\"order-mote-1\" cx=\"206\" cy=\"182\" r=\"2.6\" fill=\"#fffbeb\" />\n            <circle class=\"order-mote-2\" cx=\"222\" cy=\"136\" r=\"2.2\" fill=\"#ffd700\" />\n          </svg>"},
-  "frame-admin-singularity": {"mythical": true, "ringClass": "", "glossBg": "none", "glow": "0 0 24px rgba(56,189,248,0.5), 0 0 22px rgba(168,85,247,0.45)", "backSvg": "<svg class=\"frame-svg\" style=\"position:absolute;inset:-26%;width:152%;height:152%;pointer-events:none;overflow:visible;\" viewBox=\"0 0 300 300\" xmlns=\"http://www.w3.org/2000/svg\">\n            <defs>\n              <filter id=\"singWarp\" x=\"-30%\" y=\"-30%\" width=\"160%\" height=\"160%\">\n                <feTurbulence type=\"fractalNoise\" baseFrequency=\"0.015 0.02\" numOctaves=\"2\" seed=\"19\">\n                  <animate attributeName=\"baseFrequency\" values=\"0.014 0.019;0.023 0.029;0.014 0.019\" dur=\"8.2s\" repeatCount=\"indefinite\" />\n                </feTurbulence>\n                <feDisplacementMap in=\"SourceGraphic\" scale=\"13\" />\n              </filter>\n              <filter id=\"singGlow\" x=\"-40%\" y=\"-40%\" width=\"180%\" height=\"180%\">\n                <feGaussianBlur stdDeviation=\"5\" result=\"b\" />\n                <feMerge><feMergeNode in=\"b\" /><feMergeNode in=\"SourceGraphic\" /></feMerge>\n              </filter>\n              <linearGradient id=\"accretionGrad\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0.4\">\n                <stop offset=\"0%\" stop-color=\"#38bdf8\" />\n                <stop offset=\"35%\" stop-color=\"#e0f2fe\" />\n                <stop offset=\"65%\" stop-color=\"#a855f7\" />\n                <stop offset=\"100%\" stop-color=\"#fb7185\" />\n              </linearGradient>\n              <linearGradient id=\"eventRim\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n                <stop offset=\"0%\" stop-color=\"#7dd3fc\" />\n                <stop offset=\"48%\" stop-color=\"#ffffff\" />\n                <stop offset=\"100%\" stop-color=\"#c084fc\" />\n              </linearGradient>\n            </defs>\n\n            <!-- Warped Event Horizon Lensing Halo -->\n            <g filter=\"url(#singWarp)\" class=\"sing-lens-warp\">\n              <circle cx=\"150\" cy=\"150\" r=\"82\" fill=\"none\" stroke=\"url(#accretionGrad)\" stroke-width=\"14\" opacity=\"0.52\" />\n              <circle cx=\"150\" cy=\"150\" r=\"96\" fill=\"none\" stroke=\"#38bdf8\" stroke-width=\"2\" stroke-dasharray=\"28 18 6 22\" opacity=\"0.65\" />\n            </g>\n\n            <!-- Rear Tilted Accretion Disk Arc -->\n            <g class=\"sing-disk-spin\" filter=\"url(#singGlow)\">\n              <path d=\"M26,150 A124,38 0 0,1 274,150\" fill=\"none\" stroke=\"url(#accretionGrad)\" stroke-width=\"11\" stroke-linecap=\"round\" opacity=\"0.88\" />\n              <path d=\"M40,150 A110,30 0 0,1 260,150\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2.2\" opacity=\"0.8\" />\n            </g>\n\n            <!-- Outer Asymmetric Astrolabe -->\n            <g class=\"sing-orrery-ccw\" opacity=\"0.72\">\n              <circle cx=\"150\" cy=\"150\" r=\"110\" fill=\"none\" stroke=\"#a855f7\" stroke-width=\"0.9\" stroke-dasharray=\"3 18 14 12\" />\n              <polygon points=\"150,28 156,42 150,48 144,42\" fill=\"#7dd3fc\" />\n              <circle cx=\"256\" cy=\"182\" r=\"4\" fill=\"#fde68a\" />\n              <circle cx=\"52\" cy=\"112\" r=\"3\" fill=\"#c084fc\" />\n            </g>\n          </svg>", "frontSvg": "<svg class=\"frame-svg\" style=\"position:absolute;inset:-26%;width:152%;height:152%;pointer-events:none;overflow:visible;\" viewBox=\"0 0 300 300\" xmlns=\"http://www.w3.org/2000/svg\">\n            <!-- Core Photon Ring -->\n            <circle cx=\"150\" cy=\"150\" r=\"68\" fill=\"none\" stroke=\"url(#eventRim)\" stroke-width=\"5.5\" filter=\"url(#singGlow)\" />\n            <circle cx=\"150\" cy=\"150\" r=\"63\" fill=\"none\" stroke=\"#030014\" stroke-width=\"2.8\" />\n\n            <!-- Front Sweeping Accretion Disk Arc (passes IN FRONT of avatar!) -->\n            <g class=\"sing-disk-spin\" filter=\"url(#singGlow)\">\n              <path d=\"M274,150 A124,38 0 0,1 26,150\" fill=\"none\" stroke=\"url(#accretionGrad)\" stroke-width=\"9\" stroke-linecap=\"round\" opacity=\"0.95\" />\n              <path d=\"M258,150 A108,29 0 0,1 42,150\" fill=\"none\" stroke=\"#e0f2fe\" stroke-width=\"2.2\" stroke-dasharray=\"48 16 14 20\" />\n            </g>\n\n            <!-- Counter-rotating Precision Geometric Arcs -->\n            <g class=\"sing-orrery-cw\">\n              <path d=\"M150,58 A92,92 0 0,1 232,108\" fill=\"none\" stroke=\"#38bdf8\" stroke-width=\"1.8\" stroke-linecap=\"round\" />\n              <path d=\"M68,192 A92,92 0 0,1 150,242\" fill=\"none\" stroke=\"#fb7185\" stroke-width=\"1.8\" stroke-linecap=\"round\" />\n              <polygon points=\"232,108 242,102 238,113\" fill=\"#e0f2fe\" />\n              <circle cx=\"150\" cy=\"58\" r=\"3.4\" fill=\"#ffffff\" />\n            </g>\n\n            <!-- Subtle Lensing Star Flare -->\n            <g class=\"sing-flare\" filter=\"url(#singGlow)\">\n              <path d=\"M88,88 L92,100 L104,104 L92,108 L88,120 L84,108 L72,104 L84,100 Z\" fill=\"#ffffff\" opacity=\"0.92\" />\n              <path d=\"M214,196 L216.5,204 L224.5,206.5 L216.5,209 L214,217 L211.5,209 L203.5,206.5 L211.5,204 Z\" fill=\"#fde68a\" opacity=\"0.88\" />\n            </g>\n          </svg>"},
-  "frame-admin-kronos": {"mythical": true, "ringClass": "", "glossBg": "none", "glow": "0 0 24px rgba(16,185,129,0.48), 0 0 22px rgba(234,179,8,0.48)", "backSvg": "<svg class=\"frame-svg\" style=\"position:absolute;inset:-26%;width:152%;height:152%;pointer-events:none;overflow:visible;\" viewBox=\"0 0 300 300\" xmlns=\"http://www.w3.org/2000/svg\">\n            <defs>\n              <filter id=\"kronWarp\" x=\"-25%\" y=\"-25%\" width=\"150%\" height=\"150%\">\n                <feTurbulence type=\"fractalNoise\" baseFrequency=\"0.014 0.018\" numOctaves=\"2\" seed=\"31\">\n                  <animate attributeName=\"baseFrequency\" values=\"0.012 0.016;0.02 0.026;0.012 0.016\" dur=\"9s\" repeatCount=\"indefinite\" />\n                </feTurbulence>\n                <feDisplacementMap in=\"SourceGraphic\" scale=\"8\" />\n              </filter>\n              <filter id=\"kronGlowGold\" x=\"-35%\" y=\"-35%\" width=\"170%\" height=\"170%\">\n                <feGaussianBlur stdDeviation=\"4.5\" result=\"b\" />\n                <feMerge><feMergeNode in=\"b\" /><feMergeNode in=\"SourceGraphic\" /></feMerge>\n              </filter>\n              <linearGradient id=\"gold24k\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n                <stop offset=\"0%\" stop-color=\"#fef9c3\" />\n                <stop offset=\"32%\" stop-color=\"#eab308\" />\n                <stop offset=\"68%\" stop-color=\"#b45309\" />\n                <stop offset=\"100%\" stop-color=\"#fde047\" />\n              </linearGradient>\n              <linearGradient id=\"jadeGrad\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n                <stop offset=\"0%\" stop-color=\"#6ee7b7\" />\n                <stop offset=\"45%\" stop-color=\"#059669\" />\n                <stop offset=\"100%\" stop-color=\"#022c22\" />\n              </linearGradient>\n              <linearGradient id=\"kronSheen\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0\">\n                <stop offset=\"0%\" stop-color=\"#eab308\" stop-opacity=\"0\" />\n                <stop offset=\"48%\" stop-color=\"#ffffff\" stop-opacity=\"0.95\" />\n                <stop offset=\"56%\" stop-color=\"#fef08a\" stop-opacity=\"0.6\" />\n                <stop offset=\"100%\" stop-color=\"#eab308\" stop-opacity=\"0\" />\n              </linearGradient>\n            </defs>\n\n            <!-- Soft Organic Emerald Aura -->\n            <g filter=\"url(#kronWarp)\">\n              <circle cx=\"150\" cy=\"150\" r=\"84\" fill=\"none\" stroke=\"url(#jadeGrad)\" stroke-width=\"15\" opacity=\"0.52\" />\n            </g>\n\n            <!-- Counter-rotating Horological Outer Compass -->\n            <g class=\"kron-gear-cw\" opacity=\"0.82\">\n              <circle cx=\"150\" cy=\"150\" r=\"102\" fill=\"none\" stroke=\"url(#gold24k)\" stroke-width=\"1.2\" stroke-dasharray=\"14 8 2 8\" />\n              <circle cx=\"150\" cy=\"150\" r=\"93\" fill=\"none\" stroke=\"#34d399\" stroke-width=\"0.9\" stroke-dasharray=\"3 11\" />\n            </g>\n            <g class=\"kron-gear-ccw\" opacity=\"0.9\">\n              <polygon points=\"150,40 162,56 150,62 138,56\" fill=\"url(#gold24k)\" />\n              <polygon points=\"260,150 244,162 238,150 244,138\" fill=\"#10b981\" stroke=\"#fde047\" stroke-width=\"0.9\" />\n              <polygon points=\"40,150 56,162 62,150 56,138\" fill=\"#10b981\" stroke=\"#fde047\" stroke-width=\"0.9\" />\n              <polygon points=\"150,260 162,244 150,238 138,244\" fill=\"url(#gold24k)\" />\n            </g>\n          </svg>", "frontSvg": "<svg class=\"frame-svg\" style=\"position:absolute;inset:-26%;width:152%;height:152%;pointer-events:none;overflow:visible;\" viewBox=\"0 0 300 300\" xmlns=\"http://www.w3.org/2000/svg\">\n            <!-- Beveled Main Ring -->\n            <circle cx=\"150\" cy=\"150\" r=\"69\" fill=\"none\" stroke=\"url(#gold24k)\" stroke-width=\"7.5\" filter=\"url(#kronGlowGold)\" />\n            <circle cx=\"150\" cy=\"150\" r=\"63.5\" fill=\"none\" stroke=\"#022c22\" stroke-width=\"3\" />\n            <circle cx=\"150\" cy=\"150\" r=\"74\" fill=\"none\" stroke=\"#34d399\" stroke-width=\"1.2\" stroke-dasharray=\"22 10 4 10\" />\n\n            <!-- Sweeping Liquid Gold Sheen Arc -->\n            <g class=\"kron-sheen\">\n              <path d=\"M150,81 A69,69 0 0,1 217,132\" fill=\"none\" stroke=\"url(#kronSheen)\" stroke-width=\"8\" stroke-linecap=\"round\" />\n            </g>\n\n            <!-- Floating Imperial Crown -->\n            <g class=\"kron-crown\" filter=\"url(#kronGlowGold)\">\n              <path d=\"M112,80 L120,44 L138,62 L150,28 L162,62 L180,44 L188,80 Z\"\n                    fill=\"url(#gold24k)\" stroke=\"#fffbeb\" stroke-width=\"1.2\" stroke-linejoin=\"round\" />\n              <rect x=\"112\" y=\"76\" width=\"76\" height=\"8\" rx=\"3\" fill=\"#b45309\" stroke=\"#fde047\" stroke-width=\"1\" />\n              <!-- Emerald Core Gemstone -->\n              <polygon class=\"kron-gem\" points=\"150,48 158,62 150,74 142,62\" fill=\"url(#jadeGrad)\" stroke=\"#fef9c3\" stroke-width=\"1.2\" />\n              <circle cx=\"120\" cy=\"42\" r=\"3\" fill=\"#fef9c3\" />\n              <circle cx=\"180\" cy=\"42\" r=\"3\" fill=\"#fef9c3\" />\n            </g>\n\n            <!-- Lower Sculpted Sovereign Counterweight -->\n            <g class=\"kron-lower\" filter=\"url(#kronGlowGold)\">\n              <path d=\"M126,216 L150,248 L174,216 L158,224 L150,214 L142,224 Z\"\n                    fill=\"url(#gold24k)\" stroke=\"#fffbeb\" stroke-width=\"1\" stroke-linejoin=\"round\" />\n              <polygon class=\"kron-gem\" points=\"150,221 155,230 150,238 145,230\" fill=\"#10b981\" stroke=\"#fef9c3\" stroke-width=\"1\" />\n            </g>\n          </svg>"},
+  "frame-admin-order": {"mythical": true, "ringClass": "", "glossBg": "none", "glow": "0 0 22px rgba(255,23,68,0.45), 0 0 22px rgba(255,215,0,0.45)", "backSvg": "<svg class=\"frame-svg\" style=\"position:absolute;inset:-59%;width:218%;height:218%;pointer-events:none;overflow:visible;\" viewBox=\"0 0 300 300\" xmlns=\"http://www.w3.org/2000/svg\">\n            <defs>\n              <filter id=\"orderWarp\" x=\"-25%\" y=\"-25%\" width=\"150%\" height=\"150%\">\n                <feTurbulence type=\"fractalNoise\" baseFrequency=\"0.018 0.024\" numOctaves=\"2\" seed=\"7\" result=\"noise\">\n                  <animate attributeName=\"baseFrequency\" values=\"0.016 0.022;0.025 0.032;0.016 0.022\" dur=\"7.5s\" repeatCount=\"indefinite\" />\n                </feTurbulence>\n                <feDisplacementMap in=\"SourceGraphic\" in2=\"noise\" scale=\"11\" xChannelSelector=\"R\" yChannelSelector=\"G\" />\n              </filter>\n              <filter id=\"orderGlowRed\" x=\"-40%\" y=\"-40%\" width=\"180%\" height=\"180%\">\n                <feGaussianBlur stdDeviation=\"5.5\" result=\"b\" />\n                <feMerge><feMergeNode in=\"b\" /><feMergeNode in=\"SourceGraphic\" /></feMerge>\n              </filter>\n              <filter id=\"orderGlowGold\" x=\"-40%\" y=\"-40%\" width=\"180%\" height=\"180%\">\n                <feGaussianBlur stdDeviation=\"5\" result=\"b\" />\n                <feMerge><feMergeNode in=\"b\" /><feMergeNode in=\"SourceGraphic\" /></feMerge>\n              </filter>\n              <linearGradient id=\"demonWingGrad\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n                <stop offset=\"0%\" stop-color=\"#14040a\" />\n                <stop offset=\"55%\" stop-color=\"#4c0519\" />\n                <stop offset=\"100%\" stop-color=\"#ff1744\" />\n              </linearGradient>\n              <linearGradient id=\"angelWingGrad\" x1=\"1\" y1=\"0\" x2=\"0\" y2=\"1\">\n                <stop offset=\"0%\" stop-color=\"#ffffff\" />\n                <stop offset=\"48%\" stop-color=\"#fef3c7\" />\n                <stop offset=\"100%\" stop-color=\"#f59e0b\" />\n              </linearGradient>\n              <linearGradient id=\"splitAura\" x1=\"0\" y1=\"0.5\" x2=\"1\" y2=\"0.5\">\n                <stop offset=\"0%\" stop-color=\"#ff1744\" stop-opacity=\"0.88\" />\n                <stop offset=\"47%\" stop-color=\"#7f1d1d\" stop-opacity=\"0.45\" />\n                <stop offset=\"50%\" stop-color=\"#ffffff\" stop-opacity=\"0.95\" />\n                <stop offset=\"54%\" stop-color=\"#ffd700\" stop-opacity=\"0.72\" />\n                <stop offset=\"100%\" stop-color=\"#fef08a\" stop-opacity=\"0.9\" />\n              </linearGradient>\n              <linearGradient id=\"abyssStroke\" x1=\"0\" y1=\"0\" x2=\"0.5\" y2=\"1\">\n                <stop offset=\"0%\" stop-color=\"#ff4d6d\" />\n                <stop offset=\"50%\" stop-color=\"#990018\" />\n                <stop offset=\"100%\" stop-color=\"#090308\" />\n              </linearGradient>\n              <linearGradient id=\"angelStroke\" x1=\"0.5\" y1=\"0\" x2=\"1\" y2=\"1\">\n                <stop offset=\"0%\" stop-color=\"#ffffff\" />\n                <stop offset=\"45%\" stop-color=\"#ffd700\" />\n                <stop offset=\"100%\" stop-color=\"#d97706\" />\n              </linearGradient>\n            </defs>\n\n            <!-- Organic Liquid Distorted Split Aura -->\n            <g filter=\"url(#orderWarp)\" class=\"order-aura-warp\">\n              <circle cx=\"150\" cy=\"150\" r=\"88\" fill=\"none\" stroke=\"url(#splitAura)\" stroke-width=\"18\" opacity=\"0.55\" />\n              <circle cx=\"150\" cy=\"150\" r=\"76\" fill=\"none\" stroke=\"url(#splitAura)\" stroke-width=\"6\" opacity=\"0.85\" />\n            </g>\n\n            <!-- LEFT: Demon / Abyssal Wing -->\n            <g class=\"order-wing-left\" filter=\"url(#orderGlowRed)\">\n              <path d=\"M128,128 C98,108 66,86 30,90 C44,108 42,126 24,136 C48,142 54,158 38,176 C62,172 72,184 62,202 C86,192 104,190 124,174 Z\"\n                    fill=\"url(#demonWingGrad)\" stroke=\"#ff4d6d\" stroke-width=\"1.6\" />\n              <!-- Glowing Abyssal Veins -->\n              <path d=\"M122,136 C96,118 68,104 42,98 M118,150 C88,140 64,138 38,136 M118,162 C92,162 72,168 50,174\"\n                    fill=\"none\" stroke=\"#ff6b81\" stroke-width=\"1.4\" stroke-linecap=\"round\" opacity=\"0.9\" />\n              <!-- Secondary inner dark spike -->\n              <path d=\"M124,116 C108,88 86,68 62,62 C72,78 74,94 64,104 C88,106 106,116 122,130 Z\"\n                    fill=\"#16040b\" stroke=\"#ff1744\" stroke-width=\"1.3\" />\n            </g>\n\n            <!-- RIGHT: Angel / Seraphic Wing -->\n            <g class=\"order-wing-right\" filter=\"url(#orderGlowGold)\">\n              <path d=\"M172,128 C202,102 238,76 276,84 C264,100 248,112 228,118 C252,118 268,124 278,134 C256,142 236,146 216,146 C240,152 256,160 264,172 C240,176 218,172 198,164 C216,178 228,190 232,202 C208,198 188,186 174,170 Z\"\n                    fill=\"url(#angelWingGrad)\" stroke=\"#ffffff\" stroke-width=\"1.4\" />\n              <!-- Feather lines -->\n              <path d=\"M180,134 C210,114 238,100 262,94 M180,148 C212,138 240,134 264,132 M180,160 C208,160 232,166 252,172\"\n                    fill=\"none\" stroke=\"#fef9c3\" stroke-width=\"1.4\" stroke-linecap=\"round\" />\n              <!-- Upper angelic pinion -->\n              <path d=\"M176,116 C192,86 216,66 244,58 C236,76 226,90 212,100 C200,110 188,118 176,128 Z\"\n                    fill=\"#fffbeb\" stroke=\"#ffd700\" stroke-width=\"1.4\" />\n            </g>\n\n            <!-- Subtle rotating sacred balance seal -->\n            <g class=\"order-spin-slow\" opacity=\"0.65\">\n              <circle cx=\"150\" cy=\"150\" r=\"98\" fill=\"none\" stroke=\"url(#splitAura)\" stroke-width=\"0.9\" stroke-dasharray=\"6 14 2 10\" />\n              <circle cx=\"150\" cy=\"150\" r=\"106\" fill=\"none\" stroke=\"#ffd700\" stroke-width=\"0.6\" stroke-dasharray=\"2 24\" />\n            </g>\n          </svg>", "frontSvg": "<svg class=\"frame-svg\" style=\"position:absolute;inset:-59%;width:218%;height:218%;pointer-events:none;overflow:visible;\" viewBox=\"0 0 300 300\" xmlns=\"http://www.w3.org/2000/svg\">\n            <!-- Left Half Ring: Fractured Obsidian & Crimson -->\n            <path d=\"M150,82 A68,68 0 0,0 150,218\" fill=\"none\" stroke=\"url(#abyssStroke)\" stroke-width=\"8\" stroke-linecap=\"round\" filter=\"url(#orderGlowRed)\" />\n            <path d=\"M150,86 A64,64 0 0,0 150,214\" fill=\"none\" stroke=\"#0b040a\" stroke-width=\"3.2\" />\n            <path d=\"M122,92 L114,79 L132,87 M84,150 L70,146 L84,158 M112,205 L100,218 L120,211\"\n                  fill=\"#12040a\" stroke=\"#ff4d6d\" stroke-width=\"1.3\" stroke-linejoin=\"round\" />\n\n            <!-- Right Half Ring: Celestial Ivory & Liquid Gold -->\n            <path d=\"M150,82 A68,68 0 0,1 150,218\" fill=\"none\" stroke=\"url(#angelStroke)\" stroke-width=\"8\" stroke-linecap=\"round\" filter=\"url(#orderGlowGold)\" />\n            <path d=\"M150,86 A64,64 0 0,1 150,214\" fill=\"none\" stroke=\"#fffef5\" stroke-width=\"2\" />\n            <!-- Sacred gold rays (non-repetitive sizes) -->\n            <path d=\"M178,90 L185,77 L170,86 M218,144 L232,144 L218,150 M186,208 L195,219 L178,213\"\n                  fill=\"#fef08a\" stroke=\"#f59e0b\" stroke-width=\"1\" />\n\n            <!-- Top Obsidian Demon Horn (Left) -->\n            <g class=\"order-horn\">\n              <path d=\"M134,84 C118,64 114,44 128,28 C126,48 134,62 144,82 Z\"\n                    fill=\"#12040a\" stroke=\"#ff1744\" stroke-width=\"1.6\" />\n              <path d=\"M136,80 C125,62 122,48 128,36\" fill=\"none\" stroke=\"#ff6b81\" stroke-width=\"1.1\" opacity=\"0.85\" />\n            </g>\n\n            <!-- Top Tilted Angel Halo (Right) -->\n            <g class=\"order-halo\" filter=\"url(#orderGlowGold)\">\n              <ellipse cx=\"178\" cy=\"64\" rx=\"28\" ry=\"8\" fill=\"none\" stroke=\"#ffd700\" stroke-width=\"3.6\" />\n              <ellipse cx=\"178\" cy=\"64\" rx=\"24\" ry=\"5.5\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"1.3\" />\n            </g>\n\n            <!-- Center Equilibrium Seam Diamonds -->\n            <g class=\"order-seam\">\n              <polygon points=\"150,68 156,82 150,96 144,82\" fill=\"#ffffff\" stroke=\"#ffd700\" stroke-width=\"1.2\" />\n              <polygon points=\"150,204 156,218 150,232 144,218\" fill=\"#180610\" stroke=\"#ff4d6d\" stroke-width=\"1.2\" />\n              <circle cx=\"150\" cy=\"82\" r=\"2.6\" fill=\"#ffd700\" />\n              <circle cx=\"150\" cy=\"218\" r=\"2.6\" fill=\"#ff1744\" />\n            </g>\n\n            <!-- Floating Crimson Embers (Left) -->\n            <circle class=\"order-ember-1\" cx=\"96\" cy=\"186\" r=\"2.8\" fill=\"#ff4d6d\" />\n            <circle class=\"order-ember-2\" cx=\"82\" cy=\"138\" r=\"2.1\" fill=\"#ff1744\" />\n            <!-- Floating Golden Light Motes (Right) -->\n            <circle class=\"order-mote-1\" cx=\"206\" cy=\"182\" r=\"2.6\" fill=\"#fffbeb\" />\n            <circle class=\"order-mote-2\" cx=\"222\" cy=\"136\" r=\"2.2\" fill=\"#ffd700\" />\n          </svg>"},
+  "frame-admin-singularity": {"mythical": true, "ringClass": "", "glossBg": "none", "glow": "0 0 24px rgba(56,189,248,0.5), 0 0 22px rgba(168,85,247,0.45)", "backSvg": "<svg class=\"frame-svg\" style=\"position:absolute;inset:-59%;width:218%;height:218%;pointer-events:none;overflow:visible;\" viewBox=\"0 0 300 300\" xmlns=\"http://www.w3.org/2000/svg\">\n            <defs>\n              <filter id=\"singWarp\" x=\"-30%\" y=\"-30%\" width=\"160%\" height=\"160%\">\n                <feTurbulence type=\"fractalNoise\" baseFrequency=\"0.015 0.02\" numOctaves=\"2\" seed=\"19\">\n                  <animate attributeName=\"baseFrequency\" values=\"0.014 0.019;0.023 0.029;0.014 0.019\" dur=\"8.2s\" repeatCount=\"indefinite\" />\n                </feTurbulence>\n                <feDisplacementMap in=\"SourceGraphic\" scale=\"13\" />\n              </filter>\n              <filter id=\"singGlow\" x=\"-40%\" y=\"-40%\" width=\"180%\" height=\"180%\">\n                <feGaussianBlur stdDeviation=\"5\" result=\"b\" />\n                <feMerge><feMergeNode in=\"b\" /><feMergeNode in=\"SourceGraphic\" /></feMerge>\n              </filter>\n              <linearGradient id=\"accretionGrad\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0.4\">\n                <stop offset=\"0%\" stop-color=\"#38bdf8\" />\n                <stop offset=\"35%\" stop-color=\"#e0f2fe\" />\n                <stop offset=\"65%\" stop-color=\"#a855f7\" />\n                <stop offset=\"100%\" stop-color=\"#fb7185\" />\n              </linearGradient>\n              <linearGradient id=\"eventRim\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n                <stop offset=\"0%\" stop-color=\"#7dd3fc\" />\n                <stop offset=\"48%\" stop-color=\"#ffffff\" />\n                <stop offset=\"100%\" stop-color=\"#c084fc\" />\n              </linearGradient>\n            </defs>\n\n            <!-- Warped Event Horizon Lensing Halo -->\n            <g filter=\"url(#singWarp)\" class=\"sing-lens-warp\">\n              <circle cx=\"150\" cy=\"150\" r=\"82\" fill=\"none\" stroke=\"url(#accretionGrad)\" stroke-width=\"14\" opacity=\"0.52\" />\n              <circle cx=\"150\" cy=\"150\" r=\"96\" fill=\"none\" stroke=\"#38bdf8\" stroke-width=\"2\" stroke-dasharray=\"28 18 6 22\" opacity=\"0.65\" />\n            </g>\n\n            <!-- Rear Tilted Accretion Disk Arc -->\n            <g class=\"sing-disk-spin\" filter=\"url(#singGlow)\">\n              <path d=\"M26,150 A124,38 0 0,1 274,150\" fill=\"none\" stroke=\"url(#accretionGrad)\" stroke-width=\"11\" stroke-linecap=\"round\" opacity=\"0.88\" />\n              <path d=\"M40,150 A110,30 0 0,1 260,150\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2.2\" opacity=\"0.8\" />\n            </g>\n\n            <!-- Outer Asymmetric Astrolabe -->\n            <g class=\"sing-orrery-ccw\" opacity=\"0.72\">\n              <circle cx=\"150\" cy=\"150\" r=\"110\" fill=\"none\" stroke=\"#a855f7\" stroke-width=\"0.9\" stroke-dasharray=\"3 18 14 12\" />\n              <polygon points=\"150,28 156,42 150,48 144,42\" fill=\"#7dd3fc\" />\n              <circle cx=\"256\" cy=\"182\" r=\"4\" fill=\"#fde68a\" />\n              <circle cx=\"52\" cy=\"112\" r=\"3\" fill=\"#c084fc\" />\n            </g>\n          </svg>", "frontSvg": "<svg class=\"frame-svg\" style=\"position:absolute;inset:-59%;width:218%;height:218%;pointer-events:none;overflow:visible;\" viewBox=\"0 0 300 300\" xmlns=\"http://www.w3.org/2000/svg\">\n            <!-- Core Photon Ring -->\n            <circle cx=\"150\" cy=\"150\" r=\"68\" fill=\"none\" stroke=\"url(#eventRim)\" stroke-width=\"5.5\" filter=\"url(#singGlow)\" />\n            <circle cx=\"150\" cy=\"150\" r=\"63\" fill=\"none\" stroke=\"#030014\" stroke-width=\"2.8\" />\n\n            <!-- Front Sweeping Accretion Disk Arc (passes IN FRONT of avatar!) -->\n            <g class=\"sing-disk-spin\" filter=\"url(#singGlow)\">\n              <path d=\"M274,150 A124,38 0 0,1 26,150\" fill=\"none\" stroke=\"url(#accretionGrad)\" stroke-width=\"9\" stroke-linecap=\"round\" opacity=\"0.95\" />\n              <path d=\"M258,150 A108,29 0 0,1 42,150\" fill=\"none\" stroke=\"#e0f2fe\" stroke-width=\"2.2\" stroke-dasharray=\"48 16 14 20\" />\n            </g>\n\n            <!-- Counter-rotating Precision Geometric Arcs -->\n            <g class=\"sing-orrery-cw\">\n              <path d=\"M150,58 A92,92 0 0,1 232,108\" fill=\"none\" stroke=\"#38bdf8\" stroke-width=\"1.8\" stroke-linecap=\"round\" />\n              <path d=\"M68,192 A92,92 0 0,1 150,242\" fill=\"none\" stroke=\"#fb7185\" stroke-width=\"1.8\" stroke-linecap=\"round\" />\n              <polygon points=\"232,108 242,102 238,113\" fill=\"#e0f2fe\" />\n              <circle cx=\"150\" cy=\"58\" r=\"3.4\" fill=\"#ffffff\" />\n            </g>\n\n            <!-- Subtle Lensing Star Flare -->\n            <g class=\"sing-flare\" filter=\"url(#singGlow)\">\n              <path d=\"M88,88 L92,100 L104,104 L92,108 L88,120 L84,108 L72,104 L84,100 Z\" fill=\"#ffffff\" opacity=\"0.92\" />\n              <path d=\"M214,196 L216.5,204 L224.5,206.5 L216.5,209 L214,217 L211.5,209 L203.5,206.5 L211.5,204 Z\" fill=\"#fde68a\" opacity=\"0.88\" />\n            </g>\n          </svg>"},
+  "frame-admin-kronos": {"mythical": true, "ringClass": "", "glossBg": "none", "glow": "0 0 24px rgba(16,185,129,0.48), 0 0 22px rgba(234,179,8,0.48)", "backSvg": "<svg class=\"frame-svg\" style=\"position:absolute;inset:-59%;width:218%;height:218%;pointer-events:none;overflow:visible;\" viewBox=\"0 0 300 300\" xmlns=\"http://www.w3.org/2000/svg\">\n            <defs>\n              <filter id=\"kronWarp\" x=\"-25%\" y=\"-25%\" width=\"150%\" height=\"150%\">\n                <feTurbulence type=\"fractalNoise\" baseFrequency=\"0.014 0.018\" numOctaves=\"2\" seed=\"31\">\n                  <animate attributeName=\"baseFrequency\" values=\"0.012 0.016;0.02 0.026;0.012 0.016\" dur=\"9s\" repeatCount=\"indefinite\" />\n                </feTurbulence>\n                <feDisplacementMap in=\"SourceGraphic\" scale=\"8\" />\n              </filter>\n              <filter id=\"kronGlowGold\" x=\"-35%\" y=\"-35%\" width=\"170%\" height=\"170%\">\n                <feGaussianBlur stdDeviation=\"4.5\" result=\"b\" />\n                <feMerge><feMergeNode in=\"b\" /><feMergeNode in=\"SourceGraphic\" /></feMerge>\n              </filter>\n              <linearGradient id=\"gold24k\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n                <stop offset=\"0%\" stop-color=\"#fef9c3\" />\n                <stop offset=\"32%\" stop-color=\"#eab308\" />\n                <stop offset=\"68%\" stop-color=\"#b45309\" />\n                <stop offset=\"100%\" stop-color=\"#fde047\" />\n              </linearGradient>\n              <linearGradient id=\"jadeGrad\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n                <stop offset=\"0%\" stop-color=\"#6ee7b7\" />\n                <stop offset=\"45%\" stop-color=\"#059669\" />\n                <stop offset=\"100%\" stop-color=\"#022c22\" />\n              </linearGradient>\n              <linearGradient id=\"kronSheen\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0\">\n                <stop offset=\"0%\" stop-color=\"#eab308\" stop-opacity=\"0\" />\n                <stop offset=\"48%\" stop-color=\"#ffffff\" stop-opacity=\"0.95\" />\n                <stop offset=\"56%\" stop-color=\"#fef08a\" stop-opacity=\"0.6\" />\n                <stop offset=\"100%\" stop-color=\"#eab308\" stop-opacity=\"0\" />\n              </linearGradient>\n            </defs>\n\n            <!-- Soft Organic Emerald Aura -->\n            <g filter=\"url(#kronWarp)\">\n              <circle cx=\"150\" cy=\"150\" r=\"84\" fill=\"none\" stroke=\"url(#jadeGrad)\" stroke-width=\"15\" opacity=\"0.52\" />\n            </g>\n\n            <!-- Counter-rotating Horological Outer Compass -->\n            <g class=\"kron-gear-cw\" opacity=\"0.82\">\n              <circle cx=\"150\" cy=\"150\" r=\"102\" fill=\"none\" stroke=\"url(#gold24k)\" stroke-width=\"1.2\" stroke-dasharray=\"14 8 2 8\" />\n              <circle cx=\"150\" cy=\"150\" r=\"93\" fill=\"none\" stroke=\"#34d399\" stroke-width=\"0.9\" stroke-dasharray=\"3 11\" />\n            </g>\n            <g class=\"kron-gear-ccw\" opacity=\"0.9\">\n              <polygon points=\"150,40 162,56 150,62 138,56\" fill=\"url(#gold24k)\" />\n              <polygon points=\"260,150 244,162 238,150 244,138\" fill=\"#10b981\" stroke=\"#fde047\" stroke-width=\"0.9\" />\n              <polygon points=\"40,150 56,162 62,150 56,138\" fill=\"#10b981\" stroke=\"#fde047\" stroke-width=\"0.9\" />\n              <polygon points=\"150,260 162,244 150,238 138,244\" fill=\"url(#gold24k)\" />\n            </g>\n          </svg>", "frontSvg": "<svg class=\"frame-svg\" style=\"position:absolute;inset:-59%;width:218%;height:218%;pointer-events:none;overflow:visible;\" viewBox=\"0 0 300 300\" xmlns=\"http://www.w3.org/2000/svg\">\n            <!-- Beveled Main Ring -->\n            <circle cx=\"150\" cy=\"150\" r=\"69\" fill=\"none\" stroke=\"url(#gold24k)\" stroke-width=\"7.5\" filter=\"url(#kronGlowGold)\" />\n            <circle cx=\"150\" cy=\"150\" r=\"63.5\" fill=\"none\" stroke=\"#022c22\" stroke-width=\"3\" />\n            <circle cx=\"150\" cy=\"150\" r=\"74\" fill=\"none\" stroke=\"#34d399\" stroke-width=\"1.2\" stroke-dasharray=\"22 10 4 10\" />\n\n            <!-- Sweeping Liquid Gold Sheen Arc -->\n            <g class=\"kron-sheen\">\n              <path d=\"M150,81 A69,69 0 0,1 217,132\" fill=\"none\" stroke=\"url(#kronSheen)\" stroke-width=\"8\" stroke-linecap=\"round\" />\n            </g>\n\n            <!-- Floating Imperial Crown -->\n            <g class=\"kron-crown\" filter=\"url(#kronGlowGold)\">\n              <path d=\"M112,80 L120,44 L138,62 L150,28 L162,62 L180,44 L188,80 Z\"\n                    fill=\"url(#gold24k)\" stroke=\"#fffbeb\" stroke-width=\"1.2\" stroke-linejoin=\"round\" />\n              <rect x=\"112\" y=\"76\" width=\"76\" height=\"8\" rx=\"3\" fill=\"#b45309\" stroke=\"#fde047\" stroke-width=\"1\" />\n              <!-- Emerald Core Gemstone -->\n              <polygon class=\"kron-gem\" points=\"150,48 158,62 150,74 142,62\" fill=\"url(#jadeGrad)\" stroke=\"#fef9c3\" stroke-width=\"1.2\" />\n              <circle cx=\"120\" cy=\"42\" r=\"3\" fill=\"#fef9c3\" />\n              <circle cx=\"180\" cy=\"42\" r=\"3\" fill=\"#fef9c3\" />\n            </g>\n\n            <!-- Lower Sculpted Sovereign Counterweight -->\n            <g class=\"kron-lower\" filter=\"url(#kronGlowGold)\">\n              <path d=\"M126,216 L150,248 L174,216 L158,224 L150,214 L142,224 Z\"\n                    fill=\"url(#gold24k)\" stroke=\"#fffbeb\" stroke-width=\"1\" stroke-linejoin=\"round\" />\n              <polygon class=\"kron-gem\" points=\"150,221 155,230 150,238 145,230\" fill=\"#10b981\" stroke=\"#fef9c3\" stroke-width=\"1\" />\n            </g>\n          </svg>"},
 
   "frame-jade-resonance": {
     "mythical": false,
@@ -1529,15 +1541,37 @@ const EXPANSION_FRAME_ASSETS: Record<string, { mythical: boolean; ringClass: str
   }
 };
 
+const FRUIT_AVATAR_ICONS = [
+  { key: "strawberry", emoji: "🍓", label: "Berry Spark", desc: "Stroberi ceria & berani", bg: "bg-gradient-to-br from-rose-500 to-red-700" },
+  { key: "peach", emoji: "🍑", label: "Peach Glow", desc: "Persik hangat & elegan", bg: "bg-gradient-to-br from-orange-300 via-rose-400 to-pink-500" },
+  { key: "citrus", emoji: "🍊", label: "Yuzu Zest", desc: "Jeruk segar & energik", bg: "bg-gradient-to-br from-amber-400 to-orange-600" },
+  { key: "grape", emoji: "🍇", label: "Grape Nova", desc: "Anggur mistis & tajam", bg: "bg-gradient-to-br from-violet-500 to-purple-900" },
+  { key: "kiwi", emoji: "🥝", label: "Kiwi Mint", desc: "Kiwi fresh & fokus", bg: "bg-gradient-to-br from-emerald-400 to-teal-700" },
+] as const;
+
 function AvatarWithFrame({
   initials,
   frame,
   size = "sm",
+  avatarIcon = "",
 }: {
   initials: string;
   frame: AvatarFrame;
   size?: "sm" | "lg";
+  avatarIcon?: string;
 }) {
+  const fruitObj = avatarIcon ? FRUIT_AVATAR_ICONS.find((i) => i.key === avatarIcon) : undefined;
+  const innerContent = fruitObj ? (
+    <span className={size === "lg" ? "text-3xl leading-none select-none" : "text-base leading-none select-none"}>
+      {fruitObj.emoji}
+    </span>
+  ) : (
+    initials
+  );
+  const expInnerBg = fruitObj ? fruitObj.bg : "bg-gradient-to-br from-indigo-950 to-indigo-700";
+  const legacyInnerBg = fruitObj ? fruitObj.bg : "bg-brand-light";
+  const isAdminFrame = frame.startsWith("frame-admin-");
+
   const expAsset = EXPANSION_FRAME_ASSETS[frame];
   if (expAsset) {
     const dim = size === "lg" ? "w-20 h-20 text-xl fe-lg" : "w-9 h-9 text-[11px]";
@@ -1548,24 +1582,28 @@ function AvatarWithFrame({
       >
         {expAsset.backSvg && (
           <div
-            className="contents"
+            className={isAdminFrame ? "absolute inset-0 pointer-events-none" : "contents"}
+            style={isAdminFrame ? { zIndex: 0 } : undefined}
             dangerouslySetInnerHTML={{ __html: expAsset.backSvg }}
           />
         )}
         <div
-          className={`avatar-ring ${expAsset.mythical ? "fe-mythic-ring" : ""} ${expAsset.ringClass}`}
+          className={`avatar-ring ${isAdminFrame ? "!p-0 !bg-transparent relative z-[2]" : ""} ${expAsset.mythical ? "fe-mythic-ring" : ""} ${expAsset.ringClass}`}
         >
-          <div
-            className={`gloss-spin ${expAsset.mythical ? "fe-mythic-gloss" : ""}`}
-            style={{ background: expAsset.glossBg }}
-          />
-          <div className="relative z-[2] w-full h-full rounded-full bg-gradient-to-br from-indigo-950 to-indigo-700 text-white font-black flex items-center justify-center">
-            {initials}
+          {!isAdminFrame && (
+            <div
+              className={`gloss-spin ${expAsset.mythical ? "fe-mythic-gloss" : ""}`}
+              style={{ background: expAsset.glossBg }}
+            />
+          )}
+          <div className={`relative z-[3] w-full h-full rounded-full ${expInnerBg} text-white font-black flex items-center justify-center`}>
+            {innerContent}
           </div>
         </div>
         {expAsset.frontSvg && (
           <div
-            className="contents"
+            className={isAdminFrame ? "absolute inset-0 pointer-events-none" : "contents"}
+            style={isAdminFrame ? { zIndex: 4 } : undefined}
             dangerouslySetInnerHTML={{ __html: expAsset.frontSvg }}
           />
         )}
@@ -1802,8 +1840,8 @@ function AvatarWithFrame({
           </svg>
         )}
       <div className={`w-full h-full rounded-full p-[3px] flex items-center justify-center ${ring}`}>
-        <div className="w-full h-full rounded-full bg-brand-light text-white font-black flex items-center justify-center">
-          {initials}
+        <div className={`w-full h-full rounded-full ${legacyInnerBg} text-white font-black flex items-center justify-center`}>
+          {innerContent}
         </div>
       </div>
     </div>
@@ -2464,6 +2502,517 @@ export default function PlatformAppPage() {
     showToast(`Ditambahkan ke Highlighted (${prog.highlighted.length + 1}/${MAX_HIGHLIGHTED_BADGES}).`);
   };
 
+  const shareTextFor = (a: Achievement) => {
+    const pts = RARITY_POINTS[a.rarity];
+    const cleanDesc = a.desc.replace(/\.+$/, "");
+    const intro =
+      a.rarity === "Mythical"
+        ? `✨ PENCAPAIAN MYTHICAL! Aku baru saja meraih badge "${a.title}" (+${pts} pts) di FUNCEL!`
+        : a.rarity === "Legendary"
+          ? `🏆 PENCAPAIAN LEGENDARY! Aku baru saja meraih badge "${a.title}" (+${pts} pts) di FUNCEL!`
+          : `🎉 Aku baru saja mendapatkan badge ${a.rarity} "${a.title}" (+${pts} pts) di FUNCEL!`;
+    return `${intro}\n\nDidapatkan dari: ${cleanDesc}.\nYuk asah skill Excel lewat studi kasus bisnis nyata di excel-competency-platform.vercel.app 🚀\n\n#FUNCEL #BelajarExcel #ExcelIndonesia #Achievement`;
+  };
+
+  const drawWrappedCanvasText = (
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    x: number,
+    y: number,
+    maxWidth: number,
+    lineHeight: number,
+    maxLines: number,
+    align: CanvasTextAlign = "left"
+  ): number => {
+    ctx.textAlign = align;
+    const words = String(text || "").split(/\s+/).filter(Boolean);
+    const lines: string[] = [];
+    let current = "";
+    for (const w of words) {
+      const test = current ? `${current} ${w}` : w;
+      if (ctx.measureText(test).width > maxWidth && current) {
+        lines.push(current);
+        current = w;
+        if (lines.length >= maxLines) break;
+      } else {
+        current = test;
+      }
+    }
+    if (lines.length < maxLines && current) lines.push(current);
+    if (lines.length === maxLines && words.length > 0) {
+      const joined = lines.join(" ");
+      if (joined.length < text.length) {
+        lines[maxLines - 1] = lines[maxLines - 1].replace(/[.,;:!?\s]+$/, "") + "…";
+      }
+    }
+    lines.forEach((ln, i) => ctx.fillText(ln, x, y + i * lineHeight));
+    return y + lines.length * lineHeight;
+  };
+
+  const drawRoundedRect = (
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    r: number
+  ) => {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  };
+
+  const downloadShareTemplate = (a: Achievement, orientation: "portrait" | "landscape") => {
+    if (!prog.earnedBadgeIds.includes(a.id)) {
+      showToast("Kartu masih terkunci! Raih badge ini dulu untuk mendownload.");
+      return;
+    }
+    const W = orientation === "portrait" ? 1080 : 1920;
+    const H = orientation === "portrait" ? 1920 : 1080;
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const pts = RARITY_POINTS[a.rarity];
+    const isMythic = a.rarity === "Mythical";
+    const isLeg = a.rarity === "Legendary";
+    const isPortrait = orientation === "portrait";
+    const learnerName = (displayName || "Learner FUNCEL").trim();
+    const earnedDate = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+
+    // Palette per tier (Mythical > Legendary > Default rarity-tinted)
+    const rarityMeta: Record<string, { primary: string; secondary: string; glow: string; bg1: string; bg2: string; seal: string }> = {
+      Mythical: {
+        primary: "#E879F9",
+        secondary: "#38BDF8",
+        glow: "rgba(192,132,252,0.48)",
+        bg1: "#090418",
+        bg2: "#170B33",
+        seal: "◆  MYTHICAL TIER  •  MASTERPIECE  ◆",
+      },
+      Legendary: {
+        primary: "#FDE047",
+        secondary: "#F59E0B",
+        glow: "rgba(251,191,36,0.42)",
+        bg1: "#180E03",
+        bg2: "#2C1804",
+        seal: "★  LEGENDARY TIER  •  PRESTIGE  ★",
+      },
+      Epic: {
+        primary: "#C084FC",
+        secondary: "#818CF8",
+        glow: "rgba(168,85,247,0.28)",
+        bg1: "#0F0A1F",
+        bg2: "#1E1438",
+        seal: "FUNCEL  •  EPIC ACHIEVEMENT",
+      },
+      Rare: {
+        primary: "#60A5FA",
+        secondary: "#38BDF8",
+        glow: "rgba(59,130,246,0.28)",
+        bg1: "#071226",
+        bg2: "#0F254A",
+        seal: "FUNCEL  •  RARE ACHIEVEMENT",
+      },
+      Uncommon: {
+        primary: "#34D399",
+        secondary: "#2DD4BF",
+        glow: "rgba(20,184,166,0.25)",
+        bg1: "#051B19",
+        bg2: "#0A302C",
+        seal: "FUNCEL  •  UNCOMMON ACHIEVEMENT",
+      },
+      Common: {
+        primary: "#94A3B8",
+        secondary: "#CBD5E1",
+        glow: "rgba(148,163,184,0.2)",
+        bg1: "#0B1120",
+        bg2: "#162036",
+        seal: "FUNCEL  •  ACHIEVEMENT",
+      },
+    };
+    const theme = rarityMeta[a.rarity] || rarityMeta.Common;
+
+    // 1. Background gradient
+    const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+    bgGrad.addColorStop(0, theme.bg1);
+    bgGrad.addColorStop(0.55, theme.bg2);
+    bgGrad.addColorStop(1, theme.bg1);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // 2. Center medallion coordinates
+    const cardCx = isPortrait ? W / 2 : 520;
+    const cardCy = isPortrait ? 650 : H / 2 - 10;
+
+    // 3. Rarity-specific atmospheric background overlays
+    if (isMythic) {
+      // Sweeping dual aurora ribbons
+      const aur1 = ctx.createRadialGradient(cardCx - 160, cardCy - 180, 40, cardCx, cardCy, isPortrait ? 760 : 880);
+      aur1.addColorStop(0, "rgba(232,121,249,0.40)");
+      aur1.addColorStop(0.45, "rgba(56,189,248,0.22)");
+      aur1.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = aur1;
+      ctx.fillRect(0, 0, W, H);
+
+      const aur2 = ctx.createRadialGradient(W * 0.84, H * 0.78, 30, W * 0.84, H * 0.78, 680);
+      aur2.addColorStop(0, "rgba(253,224,71,0.22)");
+      aur2.addColorStop(0.5, "rgba(168,85,247,0.16)");
+      aur2.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = aur2;
+      ctx.fillRect(0, 0, W, H);
+
+      // Celestial stardust & 4-point starbursts
+      for (let i = 0; i < 95; i++) {
+        const sx = ((i * 397 + 113) % 1000) / 1000 * W;
+        const sy = ((i * 613 + 71) % 1000) / 1000 * H;
+        const sr = (i % 4 === 0 ? 3.2 : 1.6);
+        ctx.fillStyle = i % 3 === 0 ? "rgba(253,224,71,0.72)" : i % 2 === 0 ? "rgba(125,211,252,0.7)" : "rgba(245,208,254,0.75)";
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const drawStar = (x: number, y: number, r: number, color: string) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.lineTo(r * 0.24, -r * 0.24);
+        ctx.lineTo(r, 0);
+        ctx.lineTo(r * 0.24, r * 0.24);
+        ctx.lineTo(0, r);
+        ctx.lineTo(-r * 0.24, r * 0.24);
+        ctx.lineTo(-r, 0);
+        ctx.lineTo(-r * 0.24, -r * 0.24);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      };
+      drawStar(isPortrait ? 180 : 190, isPortrait ? 270 : 190, 26, "#FDE047");
+      drawStar(isPortrait ? 900 : 1710, isPortrait ? 310 : 210, 22, "#7DD3FC");
+      drawStar(isPortrait ? 880 : 1680, isPortrait ? 1560 : 860, 24, "#F5D0FE");
+      drawStar(isPortrait ? 200 : 230, isPortrait ? 1520 : 880, 18, "#E879F9");
+    } else if (isLeg) {
+      // Imperial warm radial golden glow
+      const goldHalo = ctx.createRadialGradient(cardCx, cardCy, 50, cardCx, cardCy, isPortrait ? 780 : 860);
+      goldHalo.addColorStop(0, "rgba(253,224,71,0.36)");
+      goldHalo.addColorStop(0.42, "rgba(245,158,11,0.20)");
+      goldHalo.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = goldHalo;
+      ctx.fillRect(0, 0, W, H);
+
+      // 16 rotating-feel golden sunrays behind the medallion
+      ctx.save();
+      ctx.translate(cardCx, cardCy);
+      for (let i = 0; i < 16; i++) {
+        ctx.rotate((Math.PI * 2) / 16);
+        ctx.fillStyle = i % 2 === 0 ? "rgba(254,240,138,0.065)" : "rgba(245,158,11,0.04)";
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-34, -900);
+        ctx.lineTo(34, -900);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Warm gold ember flecks
+      for (let i = 0; i < 55; i++) {
+        const ex = ((i * 521 + 89) % 1000) / 1000 * W;
+        const ey = ((i * 337 + 43) % 1000) / 1000 * H;
+        ctx.fillStyle = i % 2 === 0 ? "rgba(254,240,138,0.55)" : "rgba(245,158,11,0.45)";
+        ctx.beginPath();
+        ctx.arc(ex, ey, i % 3 === 0 ? 3.5 : 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      // Refined default editorial ambient glow + subtle dot grid
+      const amb = ctx.createRadialGradient(cardCx, cardCy, 40, cardCx, cardCy, isPortrait ? 650 : 720);
+      amb.addColorStop(0, theme.glow);
+      amb.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = amb;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.fillStyle = "rgba(255,255,255,0.045)";
+      for (let x = 60; x < W; x += 64) {
+        for (let y = 60; y < H; y += 64) {
+          ctx.beginPath();
+          ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // 4. Outer Luxury Frame Borders
+    const pad = isPortrait ? 48 : 44;
+    if (isMythic) {
+      const holoGrad = ctx.createLinearGradient(0, 0, W, H);
+      holoGrad.addColorStop(0, "#FF7CE5");
+      holoGrad.addColorStop(0.33, "#38BDF8");
+      holoGrad.addColorStop(0.66, "#FDE047");
+      holoGrad.addColorStop(1, "#A855F7");
+      ctx.strokeStyle = holoGrad;
+      ctx.lineWidth = 8;
+      drawRoundedRect(ctx, pad, pad, W - pad * 2, H - pad * 2, 40);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(255,255,255,0.32)";
+      ctx.lineWidth = 2;
+      drawRoundedRect(ctx, pad + 18, pad + 18, W - (pad + 18) * 2, H - (pad + 18) * 2, 30);
+      ctx.stroke();
+    } else if (isLeg) {
+      const goldGrad = ctx.createLinearGradient(0, 0, W, H);
+      goldGrad.addColorStop(0, "#FEF08A");
+      goldGrad.addColorStop(0.5, "#D97706");
+      goldGrad.addColorStop(1, "#FDE047");
+      ctx.strokeStyle = goldGrad;
+      ctx.lineWidth = 7;
+      drawRoundedRect(ctx, pad, pad, W - pad * 2, H - pad * 2, 36);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(251,191,36,0.38)";
+      ctx.lineWidth = 2;
+      drawRoundedRect(ctx, pad + 18, pad + 18, W - (pad + 18) * 2, H - (pad + 18) * 2, 26);
+      ctx.stroke();
+
+      // Corner gold diamond studs
+      const studs: [number, number][] = [
+        [pad + 18, pad + 18],
+        [W - pad - 18, pad + 18],
+        [pad + 18, H - pad - 18],
+        [W - pad - 18, H - pad - 18],
+      ];
+      studs.forEach(([cx, cy]) => {
+        ctx.fillStyle = "#FEF08A";
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 12);
+        ctx.lineTo(cx + 12, cy);
+        ctx.lineTo(cx, cy + 12);
+        ctx.lineTo(cx - 12, cy);
+        ctx.closePath();
+        ctx.fill();
+      });
+    } else {
+      ctx.strokeStyle = theme.primary + "66";
+      ctx.lineWidth = 3.5;
+      drawRoundedRect(ctx, pad, pad, W - pad * 2, H - pad * 2, 32);
+      ctx.stroke();
+    }
+
+    // 5. Badge Medallion Showcase Card (Left in Landscape, Top in Portrait)
+    const medW = isPortrait ? 520 : 540;
+    const medH = isPortrait ? 640 : 690;
+    const medX = cardCx - medW / 2;
+    const medY = cardCy - medH / 2;
+
+    // Medallion glass backdrop
+    const medFill = ctx.createLinearGradient(medX, medY, medX, medY + medH);
+    medFill.addColorStop(0, isMythic ? "rgba(26,11,56,0.92)" : isLeg ? "rgba(44,24,4,0.92)" : "rgba(15,23,42,0.88)");
+    medFill.addColorStop(1, "rgba(7,10,20,0.94)");
+    ctx.fillStyle = medFill;
+    drawRoundedRect(ctx, medX, medY, medW, medH, 38);
+    ctx.fill();
+
+    const medBorder = ctx.createLinearGradient(medX, medY, medX + medW, medY + medH);
+    if (isMythic) {
+      medBorder.addColorStop(0, "#FF7CE5");
+      medBorder.addColorStop(0.5, "#38BDF8");
+      medBorder.addColorStop(1, "#FDE047");
+    } else if (isLeg) {
+      medBorder.addColorStop(0, "#FEF08A");
+      medBorder.addColorStop(0.5, "#D97706");
+      medBorder.addColorStop(1, "#FDE68A");
+    } else {
+      medBorder.addColorStop(0, theme.primary);
+      medBorder.addColorStop(1, theme.secondary);
+    }
+    ctx.strokeStyle = medBorder;
+    ctx.lineWidth = isMythic ? 6 : isLeg ? 5 : 3;
+    drawRoundedRect(ctx, medX, medY, medW, medH, 38);
+    ctx.stroke();
+
+    // Inner sacred ring / dashed halo around icon
+    const iconY = medY + (isPortrait ? 250 : 265);
+    ctx.save();
+    ctx.strokeStyle = theme.primary + (isMythic || isLeg ? "AA" : "66");
+    ctx.lineWidth = isMythic || isLeg ? 3 : 2;
+    if (isMythic) {
+      ctx.setLineDash([16, 10]);
+      ctx.beginPath();
+      ctx.arc(cardCx, iconY, 138, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = "#38BDF8AA";
+      ctx.beginPath();
+      ctx.arc(cardCx, iconY, 118, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (isLeg) {
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.arc(cardCx, iconY, 130, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.fillStyle = theme.primary + "22";
+    ctx.beginPath();
+    ctx.arc(cardCx, iconY, 102, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = medBorder;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.restore();
+
+    // Rarity label top inside medallion
+    ctx.fillStyle = theme.primary;
+    ctx.font = "900 22px Inter, Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`${a.rarity.toUpperCase()}  •  +${pts} PTS`, cardCx, medY + 72);
+
+    // Emoji Icon
+    ctx.font = "112px 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(a.icon || "🏆", cardCx, iconY + 4);
+    ctx.textBaseline = "alphabetic";
+
+    // Category pill inside medallion
+    ctx.fillStyle = theme.primary + "26";
+    drawRoundedRect(ctx, cardCx - 175, medY + medH - 190, 350, 48, 24);
+    ctx.fill();
+    ctx.strokeStyle = theme.primary + "66";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = "#F8FAFC";
+    ctx.font = "800 18px Inter, Arial, sans-serif";
+    ctx.fillText(a.cat.toUpperCase().slice(0, 26), cardCx, medY + medH - 160);
+
+    // Tier seal bottom inside medallion
+    ctx.fillStyle = theme.primary;
+    ctx.font = "800 17px Inter, Arial, sans-serif";
+    ctx.fillText(theme.seal, cardCx, medY + medH - 58);
+
+    // 6. Narrative Copy Block (Below medallion in Portrait, Right side in Landscape)
+    const tx = isPortrait ? W / 2 : 910;
+    const align: CanvasTextAlign = isPortrait ? "center" : "left";
+    const maxTextW = isPortrait ? 860 : 880;
+    let curY = isPortrait ? 1090 : 210;
+
+    // Eyebrow pill
+    const eyebrowText = "PENCAPAIAN BARU  •  FUNCEL";
+    ctx.font = "800 20px Inter, Arial, sans-serif";
+    const ebW = ctx.measureText(eyebrowText).width + 52;
+    const ebX = isPortrait ? tx - ebW / 2 : tx;
+    ctx.fillStyle = theme.primary + "22";
+    drawRoundedRect(ctx, ebX, curY - 30, ebW, 44, 22);
+    ctx.fill();
+    ctx.strokeStyle = theme.primary + "80";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = theme.primary;
+    ctx.textAlign = "center";
+    ctx.fillText(eyebrowText, ebX + ebW / 2, curY - 1);
+    curY += 68;
+
+    // Lead-in sentence
+    ctx.fillStyle = "#CBD5E1";
+    ctx.font = isPortrait ? "600 32px Inter, Arial, sans-serif" : "600 30px Inter, Arial, sans-serif";
+    ctx.textAlign = align;
+    ctx.fillText("Aku baru saja mendapatkan badge", tx, curY);
+    curY += isPortrait ? 66 : 64;
+
+    // Big Badge Title
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = isPortrait ? "900 56px Inter, Arial, sans-serif" : "900 54px Inter, Arial, sans-serif";
+    curY = drawWrappedCanvasText(ctx, a.title, tx, curY, maxTextW, isPortrait ? 68 : 66, 2, align);
+    curY += 22;
+
+    // Story line: what the user actually did to earn it
+    ctx.fillStyle = "#E2E8F0";
+    ctx.font = isPortrait ? "500 29px Inter, Arial, sans-serif" : "500 27px Inter, Arial, sans-serif";
+    const storyLine = `dari menyelesaikan: ${a.desc}`;
+    curY = drawWrappedCanvasText(ctx, storyLine, tx, curY + 12, maxTextW, 42, 3, align);
+    curY += 46;
+
+    // Stats / metadata pills row
+    const pills = [
+      { label: "RARITY", val: a.rarity },
+      { label: "REWARD", val: `+${pts} PTS` },
+      { label: "TANGGAL", val: earnedDate },
+    ];
+    const pillW = isPortrait ? 268 : 262;
+    const pillH = 92;
+    const gap = 22;
+    const totalPillsW = pillW * 3 + gap * 2;
+    const startPillX = isPortrait ? tx - totalPillsW / 2 : tx;
+    pills.forEach((p, idx) => {
+      const px = startPillX + idx * (pillW + gap);
+      ctx.fillStyle = "rgba(255,255,255,0.06)";
+      drawRoundedRect(ctx, px, curY, pillW, pillH, 18);
+      ctx.fill();
+      ctx.strokeStyle = theme.primary + "44";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#94A3B8";
+      ctx.font = "800 15px Inter, Arial, sans-serif";
+      ctx.fillText(p.label, px + 22, curY + 34);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "900 23px Inter, Arial, sans-serif";
+      ctx.fillText(p.val.slice(0, 18), px + 22, curY + 68);
+    });
+    curY += pillH + 58;
+
+    // Divider line
+    ctx.strokeStyle = "rgba(255,255,255,0.14)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (isPortrait) {
+      ctx.moveTo(140, curY);
+      ctx.lineTo(W - 140, curY);
+    } else {
+      ctx.moveTo(tx, curY);
+      ctx.lineTo(W - 120, curY);
+    }
+    ctx.stroke();
+    curY += 54;
+
+    // Learner Credit & Brand Footer
+    ctx.textAlign = align;
+    ctx.fillStyle = "#F8FAFC";
+    ctx.font = "800 28px Inter, Arial, sans-serif";
+    ctx.fillText(`Diraih oleh ${learnerName}`, tx, curY);
+    ctx.fillStyle = theme.primary;
+    ctx.font = "700 22px Inter, Arial, sans-serif";
+    ctx.fillText("FUNCEL : Learn Excel with Fun  •  excel-competency-platform.vercel.app", tx, curY + 38);
+
+    // 7. Export PNG
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        showToast("Gagal membuat gambar template.");
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `funcel-${a.id}-${a.rarity.toLowerCase()}-${orientation}.png`;
+      link.click();
+      URL.revokeObjectURL(url);
+      showToast(
+        orientation === "portrait"
+          ? "Template Portrait (IG Story 1080×1920) berhasil diunduh!"
+          : "Template Landscape (Presentasi 1920×1080) berhasil diunduh!"
+      );
+    }, "image/png");
+  };
+
   const downloadSvg = (a: Achievement) => {
     if (!prog.earnedBadgeIds.includes(a.id)) {
       showToast("Kartu masih terkunci! Raih badge ini dulu untuk mendownload.");
@@ -2476,11 +3025,8 @@ export default function PlatformAppPage() {
     link.download = `badge-vertical-${a.id}-${a.rarity.toLowerCase()}.svg`;
     link.click();
     URL.revokeObjectURL(url);
-    showToast("Kartu badge vertikal berhasil diunduh!");
+    showToast("Kartu badge SVG berhasil diunduh!");
   };
-
-  const shareTextFor = (a: Achievement) =>
-    `Baru meraih badge ${a.rarity} "${a.title}" (+${RARITY_POINTS[a.rarity]} pts) di FUNCEL : Learn Excel with Fun!`;
 
   const copyShareCaption = async (a: Achievement) => {
     try {
@@ -2488,7 +3034,7 @@ export default function PlatformAppPage() {
     } catch {
       // noop
     }
-    showToast("Caption disalin — siap ditempel di Instagram / TikTok!");
+    showToast("Caption disalin — siap ditempel di IG Story / LinkedIn / X!");
   };
 
   // Restore user profile & progress from Supabase on login / new device (union merge — zero progress loss!)
@@ -2877,7 +3423,7 @@ export default function PlatformAppPage() {
 
         <div className="p-4 border-t border-slate-200/70 dark:border-slate-700/60 space-y-3">
           <div className="flex items-center gap-2.5">
-            <AvatarWithFrame initials={displayInitials} frame={effectiveFrame} size="sm" />
+            <AvatarWithFrame initials={displayInitials} frame={effectiveFrame} size="sm" avatarIcon={prog.avatarIcon || ""} />
             <div className="min-w-0 flex-1">
               <div className="text-xs font-extrabold truncate">{displayName}</div>
               <div className="text-[10px] text-slate-500 truncate">
@@ -5209,7 +5755,7 @@ export default function PlatformAppPage() {
             <div className="space-y-6">
               <div className="glass-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
                 <div className="flex items-center gap-4">
-                  <AvatarWithFrame initials={displayInitials} frame={effectiveFrame} size="lg" />
+                  <AvatarWithFrame initials={displayInitials} frame={effectiveFrame} size="lg" avatarIcon={prog.avatarIcon || ""} />
                   <div className="min-w-0">
                     <h1 className="text-lg sm:text-xl font-black truncate">{displayName}</h1>
                     <p className="text-xs text-slate-500 truncate">
@@ -5219,6 +5765,59 @@ export default function PlatformAppPage() {
                       Frame aktif: <strong>{ALL_FRAME_DEFINITIONS.find((f) => f.key === effectiveFrame)?.label || "Default Frame"}</strong>
                     </p>
                   </div>
+                </div>
+              </div>
+
+              {/* Profile Icon Picker (Initials or 5 Fruit Characters) */}
+              <div className="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-extrabold">Ikon Profil</h2>
+                    <p className="text-xs text-slate-500">
+                      Pilih tampilkan inisial namamu atau salah satu dari 5 karakter buah eksklusif.
+                    </p>
+                  </div>
+                  <span className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-700/50">
+                    {FRUIT_AVATAR_ICONS.find((i) => i.key === prog.avatarIcon)?.label || `Inisial (${displayInitials})`}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setProg((prev) => ({ ...prev, avatarIcon: "" }))}
+                    className={`p-3 rounded-xl border text-center transition flex flex-col items-center gap-1.5 ${
+                      !prog.avatarIcon
+                        ? "border-brand-light bg-indigo-50/70 dark:bg-indigo-950/40 ring-2 ring-brand-light/30"
+                        : "border-slate-200 dark:border-slate-700 hover:border-brand-light"
+                    }`}
+                  >
+                    <div className="w-10 h-10 rounded-full bg-brand-light text-white font-black text-sm flex items-center justify-center shadow-sm">
+                      {displayInitials}
+                    </div>
+                    <div className="text-xs font-extrabold leading-tight">Inisial Nama</div>
+                    <div className="text-[10px] text-slate-500 leading-tight">{!prog.avatarIcon ? "Aktif" : "Default"}</div>
+                  </button>
+                  {FRUIT_AVATAR_ICONS.map((icon) => {
+                    const active = prog.avatarIcon === icon.key;
+                    return (
+                      <button
+                        key={icon.key}
+                        type="button"
+                        onClick={() => setProg((prev) => ({ ...prev, avatarIcon: icon.key }))}
+                        className={`p-3 rounded-xl border text-center transition flex flex-col items-center gap-1.5 ${
+                          active
+                            ? "border-brand-light bg-indigo-50/70 dark:bg-indigo-950/40 ring-2 ring-brand-light/30"
+                            : "border-slate-200 dark:border-slate-700 hover:border-brand-light"
+                        }`}
+                      >
+                        <div className={`w-10 h-10 rounded-full ${icon.bg} text-white text-xl flex items-center justify-center shadow-sm`}>
+                          {icon.emoji}
+                        </div>
+                        <div className="text-xs font-extrabold leading-tight">{icon.label}</div>
+                        <div className="text-[10px] text-slate-500 leading-tight">{active ? "Aktif" : icon.desc}</div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -5268,7 +5867,7 @@ export default function PlatformAppPage() {
                                 : "border-slate-200 dark:border-slate-800 opacity-65 cursor-not-allowed bg-slate-100/60 dark:bg-slate-900/40"
                         }`}
                       >
-                        <AvatarWithFrame initials={displayInitials} frame={f.key} size="sm" />
+                        <AvatarWithFrame initials={displayInitials} frame={f.key} size="sm" avatarIcon={prog.avatarIcon || ""} />
                         <div className="min-w-0 flex-1">
                           <div className="text-xs font-extrabold flex items-center justify-between gap-2">
                             <span className="truncate">{f.label}</span>
@@ -5550,6 +6149,7 @@ export default function PlatformAppPage() {
                   initials={displayInitials}
                   frame={selectedAch.frameId}
                   size="sm"
+                  avatarIcon={prog.avatarIcon || ""}
                 />
                 <div className="min-w-0 flex-1">
                   <div
@@ -5711,15 +6311,68 @@ export default function PlatformAppPage() {
                     : `+ Add to Highlighted (${prog.highlighted.length}/3)`}
             </button>
 
-            <button
-              onClick={() => downloadSvg(selectedAch)}
-              disabled={!prog.earnedBadgeIds.includes(selectedAch.id)}
-              className="bouncy-btn w-full py-2.5 rounded-xl text-xs font-bold bg-brand-light text-white shadow-md disabled:opacity-45 disabled:cursor-not-allowed disabled:bg-slate-400 dark:disabled:bg-slate-700"
-            >
-              {prog.earnedBadgeIds.includes(selectedAch.id)
-                ? "Download Card (SVG)"
-                : "🔒 Selesaikan Badge untuk Download"}
-            </button>
+            {/* Download Social Share Templates (Portrait IG Story / Landscape Presentasi / Card SVG) */}
+            <div className="space-y-2">
+              <div className="text-[11px] font-bold text-slate-500 flex items-center justify-between">
+                <span>Download Template Bagikan (PNG):</span>
+                <span className="text-[10px] font-extrabold text-brand-light">
+                  {selectedAch.rarity === "Mythical"
+                    ? "✨ Overlay Mythical"
+                    : selectedAch.rarity === "Legendary"
+                      ? "★ Overlay Legendary"
+                      : "Overlay Default"}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  onClick={() => downloadShareTemplate(selectedAch, "portrait")}
+                  disabled={!prog.earnedBadgeIds.includes(selectedAch.id)}
+                  className="bouncy-btn py-2.5 px-3 rounded-xl text-xs font-bold bg-brand-light text-white shadow-md disabled:opacity-45 disabled:cursor-not-allowed disabled:bg-slate-400 dark:disabled:bg-slate-700"
+                >
+                  {prog.earnedBadgeIds.includes(selectedAch.id)
+                    ? "📱 Portrait · IG Story (PNG)"
+                    : "🔒 Terkunci"}
+                </button>
+                <button
+                  onClick={() => downloadShareTemplate(selectedAch, "landscape")}
+                  disabled={!prog.earnedBadgeIds.includes(selectedAch.id)}
+                  className="bouncy-btn py-2.5 px-3 rounded-xl text-xs font-bold bg-indigo-600 dark:bg-indigo-500 text-white shadow-md disabled:opacity-45 disabled:cursor-not-allowed disabled:bg-slate-400 dark:disabled:bg-slate-700"
+                >
+                  {prog.earnedBadgeIds.includes(selectedAch.id)
+                    ? "🖥️ Landscape · Presentasi (PNG)"
+                    : "🔒 Terkunci"}
+                </button>
+              </div>
+              <button
+                onClick={() => downloadSvg(selectedAch)}
+                disabled={!prog.earnedBadgeIds.includes(selectedAch.id)}
+                className="bouncy-btn w-full py-2 rounded-xl text-[11px] font-bold glass-card text-slate-700 dark:text-slate-200 disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                {prog.earnedBadgeIds.includes(selectedAch.id)
+                  ? "Download Kartu Saja (SVG Valid XML)"
+                  : "🔒 Selesaikan Badge untuk Download"}
+              </button>
+            </div>
+
+            {/* Copyable Social Caption */}
+            <div className="space-y-1.5 pt-1 border-t border-slate-200/70 dark:border-slate-700/60">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-slate-500">Caption siap posting:</span>
+                <button
+                  onClick={() => copyShareCaption(selectedAch)}
+                  className="text-[11px] font-extrabold text-brand-light hover:underline"
+                >
+                  📋 Salin Caption
+                </button>
+              </div>
+              <textarea
+                readOnly
+                rows={3}
+                value={shareTextFor(selectedAch)}
+                onClick={(e) => (e.currentTarget as HTMLTextAreaElement).select()}
+                className="w-full rounded-xl p-2.5 text-[11px] leading-relaxed bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 resize-none focus:outline-none focus:ring-2 focus:ring-brand-light/40"
+              />
+            </div>
 
             {/* Real Social Share Targets */}
             <div className="space-y-2 pt-1 border-t border-slate-200/70 dark:border-slate-700/60">
