@@ -17,7 +17,7 @@ export interface GeneratedProjectPack {
   storyBackground: string;
   businessProblem: string;
   kpiTargets: string[];
-  taskOverrides: Record<string, ProjectTaskOverride>;
+ taskOverrides: Record<string, ProjectTaskOverride>;
   rowCount: number;
   columns: string[];
   previewRows: (string | number)[][];
@@ -46,7 +46,7 @@ function createRng(seed: number): () => number {
   };
 }
 
-function pick&lt;T&gt;(rng: () => number, arr: readonly T[]): T {
+function pick<T>(rng: () => number, arr: readonly T[]): T {
   return arr[Math.floor(rng() * arr.length)];
 }
 
