@@ -480,3 +480,86 @@ body {
     transition: none !important;
   }
 }
+
+/* ==================== ADMIN SOVEREIGN AVATAR FRAMES (EXCLUSIVE) ==================== */
+.order-aura-warp { transform-origin: 150px 150px; animation: adminOrderAuraPulse 5.2s ease-in-out infinite; }
+.order-wing-left { transform-origin: 130px 152px; animation: adminDemonWingBreathe 4.6s ease-in-out infinite; }
+.order-wing-right { transform-origin: 170px 152px; animation: adminAngelWingBreathe 4.6s ease-in-out infinite; }
+.order-halo { transform-origin: 178px 66px; animation: adminHaloFloat 3.8s ease-in-out infinite; }
+.order-horn { transform-origin: 122px 72px; animation: adminHornPulse 4.2s ease-in-out infinite; }
+.order-seam { animation: adminSeamPulse 3.2s ease-in-out infinite; }
+.order-spin-slow { transform-origin: 150px 150px; animation: adminSpinCW 26s linear infinite; }
+.order-ember-1 { animation: adminEmberRise 3.8s ease-in-out infinite; }
+.order-ember-2 { animation: adminEmberRise 4.9s ease-in-out 1.1s infinite; }
+.order-mote-1  { animation: adminMoteFloat 4.1s ease-in-out infinite; }
+.order-mote-2  { animation: adminMoteFloat 5.2s ease-in-out 1.4s infinite; }
+
+.sing-lens-warp { transform-origin: 150px 150px; animation: adminSpinCW 18s linear infinite; }
+.sing-disk-spin { transform-origin: 150px 150px; animation: adminDiskBreath 6.2s ease-in-out infinite; }
+.sing-orrery-ccw { transform-origin: 150px 150px; animation: adminSpinCCW 22s linear infinite; }
+.sing-orrery-cw { transform-origin: 150px 150px; animation: adminSpinCW 14s linear infinite; }
+.sing-flare { transform-origin: 150px 150px; animation: adminFlareBreathe 4.4s ease-in-out infinite; }
+
+.kron-crown { transform-origin: 150px 58px; animation: adminCrownLevitate 4.4s ease-in-out infinite; }
+.kron-lower { transform-origin: 150px 236px; animation: adminLowerLevitate 4.4s ease-in-out infinite; }
+.kron-gear-cw { transform-origin: 150px 150px; animation: adminSpinCW 32s linear infinite; }
+.kron-gear-ccw { transform-origin: 150px 150px; animation: adminSpinCCW 24s linear infinite; }
+.kron-sheen { transform-origin: 150px 150px; animation: adminSpinCW 7.5s linear infinite; }
+.kron-gem { animation: adminGemGlow 3.6s ease-in-out infinite; }
+
+@keyframes adminDemonWingBreathe {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(-4.5deg) scale(1.035); }
+}
+@keyframes adminAngelWingBreathe {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(4.5deg) scale(1.035); }
+}
+@keyframes adminOrderAuraPulse {
+  0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.92; }
+  50% { transform: scale(1.04) rotate(2deg); opacity: 1; }
+}
+@keyframes adminHaloFloat {
+  0%, 100% { transform: translateY(0px) rotate(12deg); opacity: 0.95; }
+  50% { transform: translateY(-4px) rotate(15deg); opacity: 1; }
+}
+@keyframes adminHornPulse {
+  0%, 100% { transform: translateY(0px); filter: drop-shadow(0 0 6px #ff1744); }
+  50% { transform: translateY(-2.5px); filter: drop-shadow(0 0 13px #ff4d6d); }
+}
+@keyframes adminSeamPulse {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+@keyframes adminEmberRise {
+  0% { transform: translate(0, 6px) scale(0.7); opacity: 0; }
+  35% { opacity: 0.95; }
+  100% { transform: translate(-10px, -28px) scale(1.1); opacity: 0; }
+}
+@keyframes adminMoteFloat {
+  0% { transform: translate(0, 5px) scale(0.7); opacity: 0; }
+  40% { opacity: 1; }
+  100% { transform: translate(11px, -26px) scale(1.15); opacity: 0; }
+}
+@keyframes adminDiskBreath {
+  0%, 100% { transform: rotate(-18deg) scale(1); }
+  50% { transform: rotate(-14deg) scale(1.03); }
+}
+@keyframes adminFlareBreathe {
+  0%, 100% { opacity: 0.72; transform: scale(0.96); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+@keyframes adminCrownLevitate {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4.5px); }
+}
+@keyframes adminLowerLevitate {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(3.5px); }
+}
+@keyframes adminGemGlow {
+  0%, 100% { opacity: 0.85; filter: drop-shadow(0 0 6px #10b981); }
+  50% { opacity: 1; filter: drop-shadow(0 0 14px #34d399); }
+}
+@keyframes adminSpinCW { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes adminSpinCCW { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
