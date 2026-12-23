@@ -116,10 +116,78 @@ export interface LeaderboardRow {
   display_name: string;
   initials: string;
   avatar_frame: string;
+  highlighted_badges?: string[];
   total_points: number;
   streak_days: number;
   avg_project_score: number | null;
   badge_count: number;
+}
+
+export interface CloudSyncPayload {
+  display_name: string;
+  email: string;
+  initials: string;
+  avatar_frame: string;
+  excel_ver: string;
+  lb_opt_in: boolean;
+  highlighted_badges: string[];
+  completed_module_parts: Record<string, number[]>;
+  solved_modules: string[];
+  completed_projects: unknown[];
+  earned_badge_ids: string[];
+  streak_days: number;
+  total_points: number;
+  avg_project_score: number | null;
+}
+
+/** Syncs profile & progress to Supabase so the user appears globally on Leaderboard (when lb_opt_in is true) */
+export async function syncCloudUserSnapshot(
+  session: CloudSession,
+  payload: CloudSyncPayload
+): Promise&lt;boolean&gt; {
+  if (!isSupabaseConfigured() || !session.accessToken || !session.userId) return false;
+  const headers = {
+    apikey: SUPABASE_ANON_KEY,
+    Authorization: `Bearer ${session.accessToken}`,
+    "Content-Type": "application/json",
+    Prefer: "resolution=merge-duplicates,return=minimal",
+  };
+  try {
+    const now = new Date().toISOString();
+    const profileRes = await fetch(`${SUPABASE_URL}/rest/v1/funcel_profiles?on_conflict=user_id`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        user_id: session.userId,
+        display_name: payload.display_name,
+        email: payload.email,
+        initials: payload.initials,
+        avatar_frame: payload.avatar_frame,
+        excel_ver: payload.excel_ver,
+        lb_opt_in: payload.lb_opt_in,
+        highlighted_badges: payload.highlighted_badges.slice(0, 3),
+        updated_at: now,
+      }),
+    });
+    const progressRes = await fetch(`${SUPABASE_URL}/rest/v1/funcel_progress?on_conflict=user_id`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        user_id: session.userId,
+        completed_module_parts: payload.completed_module_parts,
+        solved_modules: payload.solved_modules,
+        completed_projects: payload.completed_projects,
+        earned_badge_ids: payload.earned_badge_ids,
+        streak_days: payload.streak_days,
+        total_points: payload.total_points,
+        avg_project_score: payload.avg_project_score,
+        updated_at: now,
+      }),
+    });
+    return profileRes.ok && progressRes.ok;
+  } catch {
+    return false;
+  }
 }
 
 export async function fetchCloudLeaderboard(): Promise<LeaderboardRow[]> {
@@ -127,9 +195,11 @@ export async function fetchCloudLeaderboard(): Promise<LeaderboardRow[]> {
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/funcel_leaderboard_view?select=*&limit=50`, {
       headers: { apikey: SUPABASE_ANON_KEY },
+      cache: "no-store",
     });
     if (!res.ok) return [];
-    return (await res.json()) as LeaderboardRow[];
+    const data = await res.json();
+    return Array.isArray(data) ? (data as LeaderboardRow[]) : [];
   } catch {
     return [];
   }
