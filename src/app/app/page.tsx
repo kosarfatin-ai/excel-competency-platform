@@ -599,7 +599,7 @@ function buildVerticalBadgeSVG(a: Achievement): string {
 function AvatarWithFrame({
   initials,
   frame,
-  size = "md",
+  size = "sm",
 }: {
   initials: string;
   frame: AvatarFrame;
