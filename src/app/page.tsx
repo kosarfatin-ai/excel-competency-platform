@@ -15,6 +15,26 @@ interface StoredUser {
 }
 
 const STORAGE_KEY = "excel_grid_user";
+const ACCOUNTS_KEY = "excel_grid_accounts";
+
+interface LocalAccount {
+  name: string;
+  email: string;
+  password: string;
+  initials: string;
+  createdAt: string;
+}
+
+function readLocalAccounts(): LocalAccount[] {
+  try {
+    const raw = localStorage.getItem(ACCOUNTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 function getInitials(name: string): string {
   const parts = name
@@ -114,17 +134,48 @@ export default function LandingPage() {
       return;
     }
 
+    const accounts = readLocalAccounts();
+    const existing = accounts.find((a) => a.email === cleanEmail);
+
     let displayName = fullName.trim();
+    let createdAt = new Date().toISOString();
+
     if (authMode === "signup") {
       if (displayName.length < 2) {
         setFormError("Nama lengkap minimal 2 karakter.");
         return;
       }
+      if (existing) {
+        setFormError("Email ini sudah terdaftar. Silakan pindah ke tab Masuk ya.");
+        return;
+      }
+      const nextAccount: LocalAccount = {
+        name: displayName,
+        email: cleanEmail,
+        password,
+        initials: getInitials(displayName),
+        createdAt,
+      };
+      try {
+        localStorage.setItem(ACCOUNTS_KEY, JSON.stringify([...accounts, nextAccount]));
+      } catch {
+        // ignore storage errors
+      }
     } else {
-      displayName =
-        user?.email === cleanEmail
-          ? user.name
-          : cleanEmail.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+      if (existing) {
+        if (existing.password !== password) {
+          setFormError("Password tidak cocok. Silakan cek kembali password kamu.");
+          return;
+        }
+        displayName = existing.name;
+        createdAt = existing.createdAt;
+      } else if (user?.mode === "registered" && user.email === cleanEmail) {
+        displayName = user.name;
+        createdAt = user.createdAt;
+      } else {
+        setFormError("Email ini belum terdaftar. Silakan buat akun dulu di tab Daftar Gratis.");
+        return;
+      }
     }
 
     const nextUser: StoredUser = {
@@ -132,7 +183,7 @@ export default function LandingPage() {
       email: cleanEmail,
       initials: getInitials(displayName),
       mode: "registered",
-      createdAt: new Date().toISOString(),
+      createdAt,
     };
 
     try {
