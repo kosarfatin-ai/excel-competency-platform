@@ -197,7 +197,7 @@ export async function fetchCloudUserSnapshot(session: CloudSession): Promise<Clo
 export async function syncCloudUserSnapshot(
   session: CloudSession,
   payload: CloudSyncPayload
-): Promise&lt;boolean&gt; {
+): Promise<boolean> {
   if (!isSupabaseConfigured() || !session.accessToken || !session.userId) return false;
   const headers = {
     apikey: SUPABASE_ANON_KEY,
