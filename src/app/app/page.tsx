@@ -18,7 +18,14 @@ import {
   type FormulaDiagnosis,
 } from "@/data/learnExercises";
 import { generateProjectPack } from "@/data/projectGenerator";
-import { consumeOAuthSession } from "@/lib/supabaseClient";
+import {
+  consumeOAuthSession,
+  fetchCloudLeaderboard,
+  isSupabaseConfigured,
+  syncCloudUserSnapshot,
+  type CloudSession,
+  type LeaderboardRow,
+} from "@/lib/supabaseClient";
 import {
   CURRICULUM_MODULES,
   CURRICULUM_CATEGORIES,
@@ -58,7 +65,100 @@ const CORE_EXERCISE_MAP: Record<string, string> = {
 };
 
 type RouteKey = "dashboard" | "competencies" | "learn" | "projects" | "achievements" | "leaderboard" | "profile";
-type AvatarFrame = "default" | AvatarFrameId;
+type ExpansionFrameId =
+  | "frame-jade-resonance"
+  | "frame-cobalt-pulse"
+  | "frame-chrono-dial"
+  | "frame-tidal-glass"
+  | "frame-obsidian-pendulum"
+  | "frame-magnetic-flux"
+  | "frame-deepfield-atlas"
+  | "frame-ember-sigil"
+  | "frame-verdant-circuit"
+  | "frame-aurora-meridian"
+  | "frame-mosaic-current"
+  | "frame-pearlshift"
+  | "frame-infinite-loom"
+  | "frame-abyssal-resonance"
+  | "frame-eclipse-first-cell"
+  | "frame-genesis-engine"
+  | "frame-paradox-architecture";
+type AvatarFrame = "default" | AvatarFrameId | ExpansionFrameId;
+
+const EXPANSION_ICON_MAP: Record<string, string> = {
+  a40: "🎓",
+  a41: "🧙",
+  a42: "🧭",
+  a43: "💼",
+  a44: "🛠️",
+  a45: "🌐",
+  a46: "🛡️",
+  a47: "⚖️",
+  a48: "📅",
+  a49: "📊",
+  a50: "🖼️",
+  a51: "🔍",
+  a52: "🌌",
+  a53: "🔱",
+  a54: "☀️",
+  a55: "👑",
+  a56: "🏛️",
+};
+
+const EXPANSION_FRAME_LABEL_MAP: Record<string, string> = {
+  jade_resonance: "Jade Resonance",
+  cobalt_pulse: "Cobalt Pulse",
+  chrono_dial: "Chrono Dial",
+  tidal_glass: "Tidal Glass",
+  obsidian_pendulum: "Obsidian Pendulum",
+  magnetic_flux: "Magnetic Flux",
+  deepfield_atlas: "Deepfield Atlas",
+  ember_sigil: "Ember Sigil",
+  verdant_circuit: "Verdant Circuit",
+  aurora_meridian: "Aurora Meridian",
+  mosaic_current: "Mosaic Current",
+  pearlshift: "Pearlshift",
+  infinite_loom: "Infinite Loom",
+  abyssal_resonance: "Abyssal Resonance",
+  eclipse_first_cell: "Eclipse First Cell",
+  genesis_engine: "Genesis Engine",
+  paradox_architecture: "Paradox Architecture",
+};
+
+const ALL_ACHIEVEMENTS: Achievement[] = [
+  ...ACHIEVEMENTS,
+  ...EXPANSION_ACHIEVEMENTS.map((e) => ({
+    id: e.id,
+    title: e.title,
+    titleEn: e.title,
+    cat: e.category,
+    rarity: e.rarity,
+    icon: EXPANSION_ICON_MAP[e.id] || (e.rarity === "Mythical" ? "✨" : "🏆"),
+    earned: false,
+    desc: e.criteria_short,
+    descEn: e.criteria_short,
+    frameId: (`frame-${e.frame_key.replace(/_/g, "-")}` as unknown) as AvatarFrameId,
+    frameLabel: EXPANSION_FRAME_LABEL_MAP[e.frame_key] || e.frame_key,
+    unlockMode: "steps" as const,
+    unlockSteps: [e.criteria],
+  })),
+];
+
+const ALL_FRAME_DEFINITIONS: { key: AvatarFrame; label: string; badgeId?: string; req: string; rarity?: string }[] = [
+  { key: "default", label: "Default Frame", req: "Tersedia untuk semua akun" },
+  { key: "frame-gold-halo", label: "Golden Halo Ring ✨", badgeId: "a19", req: 'Legendary: "Konsultan Tarif Mahal"', rarity: "Legendary" },
+  { key: "frame-amber-prism", label: "Amber Prism Rim 💎", badgeId: "a21", req: 'Legendary: "Dewa Dashboard & Pivot"', rarity: "Legendary" },
+  { key: "frame-solar-gleam", label: "Solar Crown Gleam 👑", badgeId: "a10", req: 'Legendary: "Anak Emas Spreadsheet"', rarity: "Legendary" },
+  { key: "frame-purple-flame", label: "Purple Flame 🔥", badgeId: "a12", req: 'Mythical: "Kembaran Albert Einstein"', rarity: "Mythical" },
+  { key: "frame-glitch-ice", label: "Glitch Ice 🧊", badgeId: "a27", req: 'Mythical: "Penguasa Tahta Excel"', rarity: "Mythical" },
+  ...EXPANSION_ACHIEVEMENTS.map((e) => ({
+    key: (`frame-${e.frame_key.replace(/_/g, "-")}` as AvatarFrame),
+    label: `${EXPANSION_ICON_MAP[e.id] || (e.rarity === "Mythical" ? "✨" : "🏆")} ${EXPANSION_FRAME_LABEL_MAP[e.frame_key] || e.frame_key}`,
+    badgeId: e.id,
+    req: `${e.rarity}: "${e.title}"`,
+    rarity: e.rarity,
+  })),
+];
 type AuthMode = "login" | "signup";
 
 interface StoredUser {
@@ -955,7 +1055,41 @@ function AvatarWithFrame({
             ? "bg-gradient-to-br from-emerald-500 via-teal-200 to-cyan-600 shadow-sm shadow-teal-400/40"
             : frame === "frame-solar-gleam"
               ? "bg-gradient-to-tr from-rose-500 via-orange-200 to-pink-500 shadow-sm shadow-rose-400/40"
-              : "bg-slate-300 dark:bg-slate-700";
+              : frame === "frame-jade-resonance"
+                ? "bg-gradient-to-tr from-emerald-600 via-teal-200 to-emerald-400 shadow-sm shadow-emerald-400/50"
+                : frame === "frame-cobalt-pulse"
+                  ? "bg-gradient-to-tr from-blue-700 via-sky-300 to-indigo-500 shadow-sm shadow-blue-400/50"
+                  : frame === "frame-chrono-dial"
+                    ? "bg-gradient-to-tr from-slate-500 via-sky-200 to-blue-600 shadow-sm shadow-sky-400/40"
+                    : frame === "frame-tidal-glass"
+                      ? "bg-gradient-to-tr from-cyan-600 via-teal-100 to-sky-400 shadow-sm shadow-cyan-400/50"
+                      : frame === "frame-obsidian-pendulum"
+                        ? "bg-gradient-to-tr from-zinc-900 via-violet-400 to-slate-600 shadow-sm shadow-violet-500/40"
+                        : frame === "frame-magnetic-flux"
+                          ? "bg-gradient-to-tr from-indigo-600 via-fuchsia-300 to-cyan-400 shadow-sm shadow-indigo-400/50"
+                          : frame === "frame-deepfield-atlas"
+                            ? "bg-gradient-to-tr from-slate-900 via-blue-400 to-indigo-700 shadow-sm shadow-blue-500/45"
+                            : frame === "frame-ember-sigil"
+                              ? "bg-gradient-to-tr from-red-600 via-amber-300 to-orange-500 shadow-sm shadow-orange-400/50"
+                              : frame === "frame-verdant-circuit"
+                                ? "bg-gradient-to-tr from-green-600 via-lime-300 to-emerald-500 shadow-sm shadow-emerald-400/50"
+                                : frame === "frame-aurora-meridian"
+                                  ? "bg-gradient-to-tr from-teal-400 via-indigo-400 to-purple-500 shadow-sm shadow-teal-400/50"
+                                  : frame === "frame-mosaic-current"
+                                    ? "bg-gradient-to-tr from-sky-400 via-amber-200 to-violet-500 shadow-sm shadow-sky-400/45"
+                                    : frame === "frame-pearlshift"
+                                      ? "bg-gradient-to-tr from-rose-200 via-white to-sky-300 shadow-sm shadow-slate-300/60"
+                                      : frame === "frame-infinite-loom"
+                                        ? "bg-gradient-to-tr from-fuchsia-400 via-amber-200 to-violet-500 fe-fx-silk"
+                                        : frame === "frame-abyssal-resonance"
+                                          ? "bg-gradient-to-tr from-cyan-400 via-blue-600 to-indigo-900 fe-fx-abyss"
+                                          : frame === "frame-eclipse-first-cell"
+                                            ? "bg-gradient-to-tr from-amber-300 via-slate-950 to-yellow-500 fe-fx-solar"
+                                            : frame === "frame-genesis-engine"
+                                              ? "bg-gradient-to-tr from-cyan-300 via-rose-500 to-fuchsia-500 fe-fx-glitch"
+                                              : frame === "frame-paradox-architecture"
+                                                ? "bg-gradient-to-tr from-amber-200 via-purple-400 to-cyan-300 fe-fx-silk"
+                                                : "bg-slate-300 dark:bg-slate-700";
 
   return (
     <div className={`relative shrink-0 ${dim}`}>
@@ -1037,6 +1171,54 @@ function AvatarWithFrame({
           </rect>
         </svg>
       )}
+      {frame !== "default" &&
+        frame !== "frame-gold-halo" &&
+        frame !== "frame-amber-prism" &&
+        frame !== "frame-solar-gleam" &&
+        frame !== "frame-purple-flame" &&
+        frame !== "frame-glitch-ice" && (
+          <svg viewBox="0 0 100 100" className="absolute -inset-1.5 w-[calc(100%+12px)] h-[calc(100%+12px)] pointer-events-none z-10 overflow-visible">
+            <g transform="translate(50,50)">
+              <g>
+                <animateTransform
+                  attributeName="transform"
+                  type="rotate"
+                  from="0"
+                  to="360"
+                  dur={
+                    frame === "frame-infinite-loom" ||
+                    frame === "frame-abyssal-resonance" ||
+                    frame === "frame-eclipse-first-cell" ||
+                    frame === "frame-genesis-engine" ||
+                    frame === "frame-paradox-architecture"
+                      ? "6s"
+                      : "10s"
+                  }
+                  repeatCount="indefinite"
+                />
+                <circle
+                  r="47"
+                  fill="none"
+                  stroke={
+                    frame === "frame-infinite-loom" || frame === "frame-paradox-architecture"
+                      ? "#F0ABFC"
+                      : frame === "frame-abyssal-resonance"
+                        ? "#38BDF8"
+                        : frame === "frame-eclipse-first-cell"
+                          ? "#FDE047"
+                          : frame === "frame-genesis-engine"
+                            ? "#22D3EE"
+                            : "#94A3B8"
+                  }
+                  strokeWidth="1.5"
+                  strokeDasharray="10 7"
+                  opacity="0.85"
+                />
+                <circle cx="0" cy="-47" r="2.8" fill="#FFFFFF" />
+              </g>
+            </g>
+          </svg>
+        )}
       <div className={`w-full h-full rounded-full p-[3px] flex items-center justify-center ${ring}`}>
         <div className="w-full h-full rounded-full bg-brand-light text-white font-black flex items-center justify-center">
           {initials}
@@ -1089,8 +1271,20 @@ export default function PlatformAppPage() {
 
   useEffect(() => {
     document.title = "FUNCEL : Learn Excel with Fun";
+    try {
+      const savedSess = sessionStorage.getItem("funcel_cloud_session");
+      if (savedSess) setCloudSession(JSON.parse(savedSess) as CloudSession);
+    } catch {
+      // ignore
+    }
     consumeOAuthSession().then((cloud) => {
       if (!cloud) return;
+      setCloudSession(cloud);
+      try {
+        sessionStorage.setItem("funcel_cloud_session", JSON.stringify(cloud));
+      } catch {
+        // ignore
+      }
       const gUser: StoredUser = {
         name: cloud.fullName,
         email: cloud.email,
@@ -1164,9 +1358,12 @@ export default function PlatformAppPage() {
   const [achCat, setAchCat] = useState<string>("All");
   const [selectedAch, setSelectedAch] = useState<Achievement | null>(null);
 
-  // Leaderboard state
+  // Leaderboard & Cloud Sync state
   const [lbCat, setLbCat] = useState<string>("Project Performance");
   const [lbPeriod, setLbPeriod] = useState<string>("Monthly");
+  const [cloudSession, setCloudSession] = useState<CloudSession | null>(null);
+  const [cloudLbRows, setCloudLbRows] = useState<LeaderboardRow[]>([]);
+  const [cloudLbLoading, setCloudLbLoading] = useState<boolean>(false);
 
   // Load user & theme on mount
   useEffect(() => {
@@ -1234,7 +1431,7 @@ export default function PlatformAppPage() {
       showToast("Daftar / Masuk gratis untuk meraih badge dan menyimpan progres!");
       return;
     }
-    const a = ACHIEVEMENTS.find((x) => x.id === badgeId);
+    const a = ALL_ACHIEVEMENTS.find((x) => x.id === badgeId);
     if (!a) return;
     setProg((prev) => {
       if (prev.earnedBadgeIds.includes(badgeId)) return prev;
@@ -1355,7 +1552,7 @@ export default function PlatformAppPage() {
   );
   const learningPct = Math.round((completedPartsCount / Math.max(1, totalPartsCount)) * 100);
   const earnedList = useMemo(
-    () => ACHIEVEMENTS.filter((a) => prog.earnedBadgeIds.includes(a.id)),
+    () => ALL_ACHIEVEMENTS.filter((a) => prog.earnedBadgeIds.includes(a.id)),
     [prog.earnedBadgeIds]
   );
   const earnedPoints = useMemo(
@@ -1380,24 +1577,15 @@ export default function PlatformAppPage() {
               ? "Intermediate"
               : "Developing";
 
-  // Strictly enforce Legendary & Mythical avatar frame unlock requirements
-  const ownsGoldHalo = prog.earnedBadgeIds.includes("a19");
-  const ownsAmberPrism = prog.earnedBadgeIds.includes("a21");
-  const ownsSolarGleam = prog.earnedBadgeIds.includes("a10");
-  const ownsPurpleFlame = prog.earnedBadgeIds.includes("a12");
-  const ownsGlitchIce = prog.earnedBadgeIds.includes("a27");
+  // Strictly enforce all 22 Legendary & Mythical avatar frame unlock requirements
+  const effectiveFrameDef = ALL_FRAME_DEFINITIONS.find((f) => f.key === prog.frame);
   const effectiveFrame: AvatarFrame =
-    prog.frame === "frame-purple-flame" && ownsPurpleFlame
-      ? "frame-purple-flame"
-      : prog.frame === "frame-glitch-ice" && ownsGlitchIce
-        ? "frame-glitch-ice"
-        : prog.frame === "frame-gold-halo" && ownsGoldHalo
-          ? "frame-gold-halo"
-          : prog.frame === "frame-amber-prism" && ownsAmberPrism
-            ? "frame-amber-prism"
-            : prog.frame === "frame-solar-gleam" && ownsSolarGleam
-              ? "frame-solar-gleam"
-              : "default";
+    effectiveFrameDef && (!effectiveFrameDef.badgeId || prog.earnedBadgeIds.includes(effectiveFrameDef.badgeId))
+      ? effectiveFrameDef.key
+      : "default";
+  const unlockedFramesCount = ALL_FRAME_DEFINITIONS.filter(
+    (f) => !f.badgeId || prog.earnedBadgeIds.includes(f.badgeId)
+  ).length;
 
   // Learn helpers
   const activeMod = MODULES.find((m) => m.id === activeModId) || MODULES[0];
@@ -1675,30 +1863,156 @@ export default function PlatformAppPage() {
     showToast("Caption disalin — siap ditempel di Instagram / TikTok!");
   };
 
+  // Sync current registered user snapshot to Supabase for global Leaderboard
+  useEffect(() => {
+    if (!cloudSession || !isRegistered) return;
+    const timer = setTimeout(() => {
+      syncCloudUserSnapshot(cloudSession, {
+        display_name: displayName,
+        email: user?.email || cloudSession.email,
+        initials: displayInitials,
+        avatar_frame: effectiveFrame,
+        excel_ver: prog.excelVer,
+        lb_opt_in: prog.lbOptIn,
+        highlighted_badges: prog.highlighted,
+        completed_module_parts: prog.completedModuleParts,
+        solved_modules: prog.solvedModules,
+        completed_projects: prog.completedProjects,
+        earned_badge_ids: prog.earnedBadgeIds,
+        streak_days: prog.streakDays,
+        total_points: earnedPoints,
+        avg_project_score: avgProjectScore,
+      }).then((ok) => {
+        if (ok && route === "leaderboard") {
+          fetchCloudLeaderboard().then(setCloudLbRows);
+        }
+      });
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [
+    cloudSession,
+    isRegistered,
+    displayName,
+    displayInitials,
+    effectiveFrame,
+    prog.excelVer,
+    prog.lbOptIn,
+    prog.highlighted,
+    prog.completedModuleParts,
+    prog.solvedModules,
+    prog.completedProjects,
+    prog.earnedBadgeIds,
+    prog.streakDays,
+    earnedPoints,
+    avgProjectScore,
+    user?.email,
+    route,
+  ]);
+
+  // Fetch global Leaderboard rows from Supabase when opening leaderboard
+  useEffect(() => {
+    if (!isSupabaseConfigured()) return;
+    if (route !== "leaderboard" && cloudLbRows.length > 0) return;
+    setCloudLbLoading(true);
+    fetchCloudLeaderboard()
+      .then((rows) => setCloudLbRows(rows))
+      .finally(() => setCloudLbLoading(false));
+  }, [route]);
+
   const filteredAch = useMemo(
-    () => ACHIEVEMENTS.filter((a) => achCat === "All" || a.cat === achCat),
+    () => ALL_ACHIEVEMENTS.filter((a) => achCat === "All" || a.cat === achCat),
     [achCat]
   );
 
-  // Real local leaderboard (NO fake prototype names!)
+  // Global Supabase Leaderboard merged with current user (ZERO fake users!)
   const realLbRows = useMemo(() => {
-    if (!prog.lbOptIn) return [];
-    const scoreStr =
+    const scoreForSelf =
       lbCat === "Achievement Points"
-        ? `${earnedPoints} pts`
+        ? earnedPoints
         : lbCat === "Consistent Progress"
-          ? `${prog.streakDays} hari`
+          ? prog.streakDays
+          : avgProjectScore ?? 0;
+    const formatScore = (num: number | null) =>
+      lbCat === "Achievement Points"
+        ? `${num ?? 0} pts`
+        : lbCat === "Consistent Progress"
+          ? `${num ?? 0} hari`
           : lbCat === "Competency Mastery"
-            ? avgProjectScore !== null
-              ? `${avgProjectScore}`
+            ? num !== null
+              ? `${num}`
               : "—"
-            : lbCat === "Accuracy & Efficiency"
-              ? `${prog.solvedModules.length}/${MODULES.length}`
-              : avgProjectScore !== null
-                ? `${avgProjectScore}`
-                : "0";
-    return [{ name: displayName, score: scoreStr, trend: "—", me: true, badges: prog.highlighted }];
-  }, [prog.lbOptIn, lbCat, earnedPoints, prog.streakDays, avgProjectScore, prog.solvedModules.length, displayName, prog.highlighted]);
+            : `${num ?? 0}`;
+
+    const rows: {
+      id: string;
+      name: string;
+      initials: string;
+      frame: AvatarFrame;
+      scoreNum: number;
+      score: string;
+      me: boolean;
+      badges: string[];
+    }[] = [];
+
+    const selfUid = cloudSession?.userId || "";
+    const mappedCloud = cloudLbRows.map((c) => {
+      const isMe = Boolean(selfUid && c.user_id === selfUid);
+      const rawScore =
+        lbCat === "Achievement Points"
+          ? c.total_points || 0
+          : lbCat === "Consistent Progress"
+            ? c.streak_days || 0
+            : c.avg_project_score ?? 0;
+      const validFrame = ALL_FRAME_DEFINITIONS.some((f) => f.key === c.avatar_frame)
+        ? (c.avatar_frame as AvatarFrame)
+        : "default";
+      return {
+        id: c.user_id,
+        name: isMe ? displayName : c.display_name,
+        initials: isMe ? displayInitials : c.initials || getInitials(c.display_name),
+        frame: isMe ? effectiveFrame : validFrame,
+        scoreNum: Number(rawScore) || 0,
+        score: formatScore(rawScore),
+        me: isMe,
+        badges: isMe ? prog.highlighted : Array.isArray(c.highlighted_badges) ? c.highlighted_badges.slice(0, 3) : [],
+      };
+    });
+
+    rows.push(...mappedCloud);
+
+    const hasSelf = rows.some((r) => r.me);
+    if (prog.lbOptIn && !hasSelf) {
+      rows.push({
+        id: "self-local",
+        name: displayName,
+        initials: displayInitials,
+        frame: effectiveFrame,
+        scoreNum: scoreForSelf,
+        score:
+          lbCat === "Accuracy & Efficiency"
+            ? `${prog.solvedModules.length}/${CURRICULUM_MODULES.length}`
+            : formatScore(lbCat === "Competency Mastery" ? avgProjectScore : scoreForSelf),
+        me: true,
+        badges: prog.highlighted,
+      });
+    }
+
+    rows.sort((a, b) => b.scoreNum - a.scoreNum);
+    return rows;
+  }, [
+    prog.lbOptIn,
+    lbCat,
+    earnedPoints,
+    prog.streakDays,
+    avgProjectScore,
+    prog.solvedModules.length,
+    displayName,
+    displayInitials,
+    effectiveFrame,
+    prog.highlighted,
+    cloudLbRows,
+    cloudSession,
+  ]);
 
   const currentNavLabel = NAV_ITEMS.find((n) => n.key === route)?.label || route;
 
@@ -1962,7 +2276,7 @@ export default function PlatformAppPage() {
                   <div className="text-xs text-slate-500 font-semibold">Achievement Points</div>
                   <div className="text-2xl font-black mt-1">{earnedPoints} pts</div>
                   <div className="text-xs text-slate-500">
-                    {earnedList.length} / {ACHIEVEMENTS.length} badge terbuka
+                    {earnedList.length} / {ALL_ACHIEVEMENTS.length} badge terbuka
                   </div>
                 </div>
               </div>
@@ -1971,14 +2285,14 @@ export default function PlatformAppPage() {
                 <div className="glass-card rounded-2xl p-5 space-y-3">
                   <h2 className="text-base font-extrabold">Langkah Berikutnya</h2>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
-                    Pilih dari <strong>{MODULES.length} modul belajar</strong> (Intermediate &amp; Advanced) atau mulai salah satu dari <strong>{PROJECTS.length} simulasi proyek bisnis</strong>.
+                    Pilih dari <strong>{CURRICULUM_MODULES.length} modul belajar</strong> (Intermediate &amp; Advanced) atau mulai salah satu dari <strong>{PROJECTS.length} simulasi proyek bisnis</strong>.
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <button
                       onClick={() => setRoute("learn")}
                       className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold bg-brand-light text-white"
                     >
-                      Buka Learn ({MODULES.length} Modul) →
+                      Buka Learn ({CURRICULUM_MODULES.length} Modul) →
                     </button>
                     <button
                       onClick={() => setRoute("projects")}
@@ -2002,7 +2316,7 @@ export default function PlatformAppPage() {
                   ) : (
                     <div className="flex flex-wrap gap-2">
                       {prog.highlighted.map((id) => {
-                        const a = ACHIEVEMENTS.find((x) => x.id === id);
+                        const a = ALL_ACHIEVEMENTS.find((x) => x.id === id);
                         if (!a) return null;
                         return (
                           <button
@@ -3338,40 +3652,7 @@ export default function PlatformAppPage() {
                     </div>
                   );
                 })}
-                {(achCat === "All"
-                  ? EXPANSION_ACHIEVEMENTS
-                  : EXPANSION_ACHIEVEMENTS.filter((x) => x.category === achCat)
-                ).map((a) => {
-                  const isEarned = prog.earnedBadgeIds.includes(a.id);
-                  const outerClass =
-                    a.rarity === "Mythical"
-                      ? "mythic-holo-border rounded-2xl p-[2.5px] transition-transform duration-200 hover:-translate-y-1.5"
-                      : "legendary-foil-border rounded-2xl p-[2.5px] transition-transform duration-200 hover:-translate-y-1.5";
-                  return (
-                    <div key={a.id} className={outerClass}>
-                      <div className="bg-white/95 dark:bg-[#0F172A] rounded-[14px] p-4 h-full flex flex-col gap-2">
-                        <div className="flex justify-between text-[11px] font-bold">
-                          <span>
-                            {a.rarity} · {RARITY_POINTS[a.rarity]} pts
-                          </span>
-                          <span className={isEarned ? "text-mint-light" : "text-slate-400"}>
-                            {isEarned ? "Earned ✓" : "Locked 🔒"}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <div className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-base font-black ${a.rarity === "Mythical" ? "bg-gradient-to-tr from-fuchsia-500 to-cyan-400 text-white" : "bg-gradient-to-tr from-amber-500 to-yellow-300 text-slate-900"}`}>
-                            {a.rarity === "Mythical" ? "✦" : "★"}
-                          </div>
-                          <div>
-                            <div className="text-sm font-extrabold leading-snug">{a.title}</div>
-                            <div className="text-[10px] text-slate-500">{a.category}</div>
-                          </div>
-                        </div>
-                        <p className="text-xs text-slate-600 dark:text-slate-300 flex-1">{a.criteria_short}</p>
-                      </div>
-                    </div>
-                  );
-                })}
+
               </div>
             </div>
           )}
@@ -3429,37 +3710,53 @@ export default function PlatformAppPage() {
                         </tr>
                       ) : (
                         realLbRows.map((r, i) => (
-                          <tr key={r.name} className="bg-indigo-50/60 dark:bg-indigo-950/30 font-semibold">
-                            <td className="px-4 py-3">#{String(i + 1).padStart(2, "0")}</td>
+                          <tr
+                            key={r.id}
+                            className={r.me ? "bg-indigo-50/60 dark:bg-indigo-950/30 font-semibold" : "hover:bg-slate-50/70 dark:hover:bg-slate-800/30"}
+                          >
+                            <td className="px-4 py-3 font-bold">#{String(i + 1).padStart(2, "0")}</td>
                             <td className="px-4 py-3">
-                              {maskDisplayName(r.name, true)}
-                              {!isRegistered && (
-                                <span className="ml-1.5 text-[10px] font-bold text-slate-400">(Tamu)</span>
-                              )}
+                              <div className="flex items-center gap-3">
+                                <AvatarWithFrame initials={r.initials} frame={r.frame} size="sm" />
+                                <div className="min-w-0">
+                                  <div className="truncate font-bold">
+                                    {maskDisplayName(r.name, r.me)}
+                                    {r.me && !isRegistered && (
+                                      <span className="ml-1.5 text-[10px] font-bold text-slate-400">(Tamu)</span>
+                                    )}
+                                  </div>
+                                  {r.frame !== "default" && (
+                                    <div className="text-[10px] text-slate-500 truncate">
+                                      {ALL_FRAME_DEFINITIONS.find((f) => f.key === r.frame)?.label || r.frame}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
                             </td>
                             <td className="px-4 py-3">
                               {r.badges.length === 0 ? (
                                 <span className="text-[11px] text-slate-400">Belum ada badge dipajang</span>
                               ) : (
-                                <div className="flex gap-1.5">
+                                <div className="flex flex-wrap gap-1.5">
                                   {r.badges.map((id) => {
-                                    const a = ACHIEVEMENTS.find((x) => x.id === id);
+                                    const a = ALL_ACHIEVEMENTS.find((x) => x.id === id);
                                     if (!a) return null;
                                     return (
                                       <button
                                         key={id}
                                         onClick={() => setSelectedAch(a)}
-                                        title={a.title}
-                                        className="bouncy-btn px-2 py-0.5 rounded-full text-xs border border-slate-300 dark:border-slate-600 bg-white/80 dark:bg-slate-800"
+                                        title={`${a.title} (${a.rarity})`}
+                                        className="bouncy-btn inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border border-slate-300 dark:border-slate-600 bg-white/80 dark:bg-slate-800"
                                       >
-                                        {a.icon}
+                                        <span>{a.icon}</span>
+                                        <span className="hidden sm:inline max-w-[90px] truncate text-[10px] font-semibold">{a.title}</span>
                                       </button>
                                     );
                                   })}
                                 </div>
                               )}
                             </td>
-                            <td className="px-4 py-3 text-right font-bold">{r.score}</td>
+                            <td className="px-4 py-3 text-right font-black tabular-nums">{r.score}</td>
                           </tr>
                         ))
                       )}
@@ -3476,7 +3773,7 @@ export default function PlatformAppPage() {
                     <span>Tampilkan saya di Leaderboard (opt-in)</span>
                   </label>
                   <span className="text-slate-500">
-                    Menunggu koneksi database online (Supabase) untuk peserta lain · Periode: {lbPeriod}
+                    {cloudLbLoading ? "Memuat leaderboard global..." : isSupabaseConfigured() ? `Tersinkron live dengan Supabase (${cloudLbRows.length} peserta global) · Periode: ${lbPeriod}` : `Menunggu koneksi database online (Supabase) · Periode: ${lbPeriod}`}
                   </span>
                 </div>
               </div>
@@ -3495,7 +3792,7 @@ export default function PlatformAppPage() {
                       {isRegistered ? user?.email : "Mode Tamu — isi namamu di bawah atau daftar gratis"}
                     </p>
                     <p className="text-[11px] text-slate-500 mt-0.5">
-                      Frame aktif: <strong>{effectiveFrame}</strong>
+                      Frame aktif: <strong>{ALL_FRAME_DEFINITIONS.find((f) => f.key === effectiveFrame)?.label || "Default Frame"}</strong>
                     </p>
                   </div>
                 </div>
@@ -3503,73 +3800,47 @@ export default function PlatformAppPage() {
 
               {/* Strictly Locked Exclusive Avatar Frames */}
               <div className="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
-                <div>
-                  <h2 className="text-base font-extrabold">Avatar Frame Eksklusif</h2>
-                  <p className="text-xs text-slate-500">
-                    Frame animasi terbuka otomatis saat kamu meraih badge Legendary (elegan &amp; halus) atau Mythical (efek elemen penuh).
-                  </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-extrabold">Avatar Frame Eksklusif</h2>
+                    <p className="text-xs text-slate-500">
+                      Frame animasi terbuka otomatis saat kamu meraih badge Legendary (elegan &amp; halus) atau Mythical (efek elemen penuh).
+                    </p>
+                  </div>
+                  <span className="text-xs font-bold px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-brand-light border border-indigo-200/70">
+                    {unlockedFramesCount} / {ALL_FRAME_DEFINITIONS.length} terbuka
+                  </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {[
-                    {
-                      key: "default" as AvatarFrame,
-                      label: "Default Frame",
-                      unlocked: true,
-                      req: "Tersedia untuk semua akun",
-                    },
-                    {
-                      key: "frame-gold-halo" as AvatarFrame,
-                      label: "Golden Halo Ring ✨",
-                      unlocked: ownsGoldHalo,
-                      req: 'Legendary: "Konsultan Tarif Mahal"',
-                    },
-                    {
-                      key: "frame-amber-prism" as AvatarFrame,
-                      label: "Amber Prism Rim 💎",
-                      unlocked: ownsAmberPrism,
-                      req: 'Legendary: "Dewa Dashboard & Pivot"',
-                    },
-                    {
-                      key: "frame-solar-gleam" as AvatarFrame,
-                      label: "Solar Crown Gleam 👑",
-                      unlocked: ownsSolarGleam,
-                      req: 'Legendary: "Anak Emas Spreadsheet"',
-                    },
-                    {
-                      key: "frame-purple-flame" as AvatarFrame,
-                      label: "Purple Flame 🔥",
-                      unlocked: ownsPurpleFlame,
-                      req: 'Mythical: "Kembaran Albert Einstein"',
-                    },
-                    {
-                      key: "frame-glitch-ice" as AvatarFrame,
-                      label: "Glitch Ice 🧊",
-                      unlocked: ownsGlitchIce,
-                      req: 'Mythical: "Penguasa Tahta Excel"',
-                    },
-                  ].map((f) => (
-                    <button
-                      key={f.key}
-                      disabled={!f.unlocked}
-                      onClick={() => {
-                        setProg((prev) => ({ ...prev, frame: f.key }));
-                        showToast(`Avatar frame diubah ke ${f.label}.`);
-                      }}
-                      className={`p-3.5 rounded-2xl border text-left transition ${
-                        effectiveFrame === f.key
-                          ? "border-brand-light bg-indigo-50/70 dark:bg-indigo-950/40"
-                          : f.unlocked
-                            ? "border-slate-200 dark:border-slate-700 hover:border-brand-light"
-                            : "border-slate-200 dark:border-slate-800 opacity-55 cursor-not-allowed bg-slate-100/60 dark:bg-slate-900/40"
-                      }`}
-                    >
-                      <div className="text-xs font-extrabold flex items-center justify-between">
-                        <span>{f.label}</span>
-                        <span>{f.unlocked ? (effectiveFrame === f.key ? "Aktif" : "Terbuka") : "🔒"}</span>
-                      </div>
-                      <div className="text-[11px] text-slate-500 mt-1">{f.req}</div>
-                    </button>
-                  ))}
+                  {ALL_FRAME_DEFINITIONS.map((f) => {
+                    const unlocked = !f.badgeId || prog.earnedBadgeIds.includes(f.badgeId);
+                    return (
+                      <button
+                        key={f.key}
+                        disabled={!unlocked}
+                        onClick={() => {
+                          setProg((prev) => ({ ...prev, frame: f.key }));
+                          showToast(`Avatar frame diubah ke ${f.label}.`);
+                        }}
+                        className={`p-3.5 rounded-2xl border text-left transition flex items-center gap-3 ${
+                          effectiveFrame === f.key
+                            ? "border-brand-light bg-indigo-50/70 dark:bg-indigo-950/40"
+                            : unlocked
+                              ? "border-slate-200 dark:border-slate-700 hover:border-brand-light"
+                              : "border-slate-200 dark:border-slate-800 opacity-65 cursor-not-allowed bg-slate-100/60 dark:bg-slate-900/40"
+                        }`}
+                      >
+                        <AvatarWithFrame initials={displayInitials} frame={f.key} size="sm" />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-extrabold flex items-center justify-between gap-2">
+                            <span className="truncate">{f.label}</span>
+                            <span className="shrink-0">{unlocked ? (effectiveFrame === f.key ? "Aktif" : "Terbuka") : "🔒"}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-0.5 truncate">{f.req}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
