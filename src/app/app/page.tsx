@@ -887,11 +887,11 @@ function AvatarWithFrame({
       : frame === "frame-glitch-ice"
         ? "frame-glitch-ice"
         : frame === "frame-gold-halo"
-          ? "bg-gradient-to-tr from-amber-500 via-yellow-200 to-amber-600 shadow-sm shadow-amber-400/40"
+          ? "bg-gradient-to-tr from-amber-500 via-yellow-100 to-amber-600 shadow-sm shadow-amber-400/40"
           : frame === "frame-amber-prism"
-            ? "bg-gradient-to-br from-orange-500 via-amber-300 to-yellow-600 shadow-sm shadow-orange-400/35"
+            ? "bg-gradient-to-br from-emerald-500 via-teal-200 to-cyan-600 shadow-sm shadow-teal-400/40"
             : frame === "frame-solar-gleam"
-              ? "bg-gradient-to-tr from-yellow-500 via-amber-100 to-yellow-600 shadow-sm shadow-yellow-300/40"
+              ? "bg-gradient-to-tr from-rose-500 via-orange-200 to-pink-500 shadow-sm shadow-rose-400/40"
               : "bg-slate-300 dark:bg-slate-700";
 
   return (
@@ -899,39 +899,40 @@ function AvatarWithFrame({
       {frame === "frame-gold-halo" && (
         <svg viewBox="0 0 100 100" className="absolute -inset-1.5 w-[calc(100%+12px)] h-[calc(100%+12px)] pointer-events-none z-10 overflow-visible">
           <g transform="translate(50,50)">
-            <circle r="48" fill="none" stroke="#FDE68A" strokeWidth="1.5" strokeDasharray="8 6" opacity="0.85">
-              <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="14s" repeatCount="indefinite" />
-            </circle>
+            <g>
+              <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="12s" repeatCount="indefinite" />
+              <circle r="48" fill="none" stroke="#FDE68A" strokeWidth="1.6" strokeDasharray="8 6" opacity="0.9" />
+              <circle cx="0" cy="-48" r="2.8" fill="#FEF9C3" />
+            </g>
           </g>
-          <circle cx="50" cy="2" r="2.6" fill="#FEF08A">
-            <animate attributeName="opacity" values="0.5;1;0.5" dur="2.6s" repeatCount="indefinite" />
-          </circle>
         </svg>
       )}
       {frame === "frame-amber-prism" && (
         <svg viewBox="0 0 100 100" className="absolute -inset-1.5 w-[calc(100%+12px)] h-[calc(100%+12px)] pointer-events-none z-10 overflow-visible">
-          <polygon points="50,-1 53.5,5 50,10 46.5,5" fill="#FDE68A">
-            <animate attributeName="opacity" values="0.45;1;0.45" dur="2.4s" repeatCount="indefinite" />
+          <circle cx="50" cy="50" r="47.5" fill="none" stroke="#5EEAD4" strokeWidth="1" opacity="0.55" />
+          <polygon points="50,-2 54,4.5 50,11 46,4.5" fill="#99F6E4">
+            <animate attributeName="opacity" values="0.35;1;0.35" dur="2.1s" repeatCount="indefinite" />
           </polygon>
-          <polygon points="50,90 53.5,95 50,101 46.5,95" fill="#F59E0B">
-            <animate attributeName="opacity" values="0.45;1;0.45" dur="2.4s" begin="-1.2s" repeatCount="indefinite" />
+          <polygon points="50,89 54,95.5 50,102 46,95.5" fill="#14B8A6">
+            <animate attributeName="opacity" values="0.35;1;0.35" dur="2.1s" begin="-1.05s" repeatCount="indefinite" />
           </polygon>
-          <polygon points="1,50 6,46.5 11,50 6,53.5" fill="#FBBF24">
-            <animate attributeName="opacity" values="0.4;0.95;0.4" dur="2.8s" begin="-0.6s" repeatCount="indefinite" />
+          <polygon points="0,50 5.5,46 11,50 5.5,54" fill="#2DD4BF">
+            <animate attributeName="opacity" values="0.3;0.95;0.3" dur="2.4s" begin="-0.5s" repeatCount="indefinite" />
           </polygon>
-          <polygon points="89,50 94,46.5 99,50 94,53.5" fill="#FBBF24">
-            <animate attributeName="opacity" values="0.4;0.95;0.4" dur="2.8s" begin="-1.8s" repeatCount="indefinite" />
+          <polygon points="89,50 94.5,46 100,50 94.5,54" fill="#67E8F9">
+            <animate attributeName="opacity" values="0.3;0.95;0.3" dur="2.4s" begin="-1.7s" repeatCount="indefinite" />
           </polygon>
         </svg>
       )}
       {frame === "frame-solar-gleam" && (
         <svg viewBox="0 0 100 100" className="absolute -inset-1.5 w-[calc(100%+12px)] h-[calc(100%+12px)] pointer-events-none z-10 overflow-visible">
-          <circle cx="50" cy="50" r="47" fill="none" stroke="#FDE047" strokeWidth="1.2">
-            <animate attributeName="opacity" values="0.2;0.75;0.2" dur="3.2s" repeatCount="indefinite" />
+          <circle cx="50" cy="50" r="47.5" fill="none" stroke="#FDA4AF" strokeWidth="1.4">
+            <animate attributeName="opacity" values="0.22;0.82;0.22" dur="2.8s" repeatCount="indefinite" />
           </circle>
-          <path d="M43 4 L46 -1 L50 3 L54 -1 L57 4 Z" fill="#FDE68A" stroke="#D97706" strokeWidth="0.8">
-            <animate attributeName="opacity" values="0.7;1;0.7" dur="2.2s" repeatCount="indefinite" />
-          </path>
+          <g>
+            <animateTransform attributeName="transform" type="translate" values="0 0;0 -2.5;0 0" dur="2.2s" repeatCount="indefinite" />
+            <path d="M41 5 L44 -1.5 L50 3 L56 -1.5 L59 5 Z" fill="#FDBA74" stroke="#E11D48" strokeWidth="0.9" />
+          </g>
         </svg>
       )}
       {frame === "frame-purple-flame" && (
@@ -2949,7 +2950,11 @@ export default function PlatformAppPage() {
                 className={`p-3.5 rounded-2xl border flex items-center gap-4 ${
                   selectedAch.rarity === "Mythical"
                     ? "bg-gradient-to-r from-purple-50/80 to-indigo-50/80 dark:from-purple-950/40 dark:to-slate-900/60 border-purple-200/80 dark:border-purple-800/60"
-                    : "bg-gradient-to-r from-amber-50/80 to-yellow-50/80 dark:from-amber-950/30 dark:to-slate-900/60 border-amber-300/80 dark:border-amber-700/60"
+                    : selectedAch.frameId === "frame-amber-prism"
+                      ? "bg-gradient-to-r from-emerald-50/80 to-cyan-50/80 dark:from-emerald-950/30 dark:to-slate-900/60 border-teal-300/80 dark:border-teal-700/60"
+                      : selectedAch.frameId === "frame-solar-gleam"
+                        ? "bg-gradient-to-r from-rose-50/80 to-orange-50/80 dark:from-rose-950/30 dark:to-slate-900/60 border-rose-300/80 dark:border-rose-700/60"
+                        : "bg-gradient-to-r from-amber-50/80 to-yellow-50/80 dark:from-amber-950/30 dark:to-slate-900/60 border-amber-300/80 dark:border-amber-700/60"
                 }`}
               >
                 <AvatarWithFrame
@@ -2962,7 +2967,11 @@ export default function PlatformAppPage() {
                     className={`text-[11px] font-black uppercase tracking-wide ${
                       selectedAch.rarity === "Mythical"
                         ? "text-purple-600 dark:text-purple-300"
-                        : "text-amber-700 dark:text-amber-300"
+                        : selectedAch.frameId === "frame-amber-prism"
+                          ? "text-teal-700 dark:text-teal-300"
+                          : selectedAch.frameId === "frame-solar-gleam"
+                            ? "text-rose-700 dark:text-rose-300"
+                            : "text-amber-700 dark:text-amber-300"
                     }`}
                   >
                     Reward {selectedAch.rarity}: Animated Avatar Frame
