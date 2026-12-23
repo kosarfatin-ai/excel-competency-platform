@@ -86,32 +86,54 @@ export default function LandingPage() {
   const [password, setPassword] = useState("");
   const [formError, setFormError] = useState("");
   const [introPhase, setIntroPhase] = useState<"visible" | "fading" | "done">("visible");
+  const [loadPct, setLoadPct] = useState(0);
 
   useEffect(() => {
     document.title = "FUNCEL : Learn Excel with Fun";
+    let rafId = 0;
+    let tExit = 0;
+    let tDone = 0;
     try {
       const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const seen = sessionStorage.getItem("funcel_intro_seen") === "1";
       if (reduced || seen) {
+        setLoadPct(100);
         setIntroPhase("done");
-      } else {
-        const t1 = window.setTimeout(() => setIntroPhase("fading"), 950);
-        const t2 = window.setTimeout(() => {
-          setIntroPhase("done");
-          try {
-            sessionStorage.setItem("funcel_intro_seen", "1");
-          } catch {
-            // ignore
-          }
-        }, 1500);
-        return () => {
-          window.clearTimeout(t1);
-          window.clearTimeout(t2);
-        };
+        return;
       }
+
+      const duration = 1900;
+      const start = performance.now();
+      const easeInOutCubic = (t: number) =>
+        t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+      const tick = (now: number) => {
+        const raw = Math.min(1, (now - start) / duration);
+        const eased = easeInOutCubic(raw);
+        setLoadPct(Math.round(eased * 100));
+        if (raw < 1) {
+          rafId = window.requestAnimationFrame(tick);
+        } else {
+          tExit = window.setTimeout(() => setIntroPhase("fading"), 240);
+          tDone = window.setTimeout(() => {
+            setIntroPhase("done");
+            try {
+              sessionStorage.setItem("funcel_intro_seen", "1");
+            } catch {
+              // ignore
+            }
+          }, 960);
+        }
+      };
+      rafId = window.requestAnimationFrame(tick);
     } catch {
       setIntroPhase("done");
     }
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      if (tExit) window.clearTimeout(tExit);
+      if (tDone) window.clearTimeout(tDone);
+    };
   }, []);
 
   useEffect(() => {
@@ -241,6 +263,7 @@ export default function LandingPage() {
 
   const skipIntro = () => {
     if (introPhase === "done") return;
+    setLoadPct(100);
     setIntroPhase("fading");
     window.setTimeout(() => {
       setIntroPhase("done");
@@ -249,39 +272,155 @@ export default function LandingPage() {
       } catch {
         // ignore
       }
-    }, 320);
+    }, 620);
   };
+
+  const loadStatus =
+    loadPct >= 100
+      ? "Siap belajar! ✓"
+      : loadPct >= 76
+        ? "Menyusun simulasi..."
+        : loadPct >= 36
+          ? "Memuat rumus & 39 badge..."
+          : "Menyiapkan grid...";
 
   return (
     <div className="min-h-screen flex flex-col">
-      {/* Smooth FUNCEL Logo Opening Splash (1x per session, click to skip) */}
+      {/* FUNCEL Opening Splash — Cubic Ease-In-Out (0.65, 0, 0.35, 1) */}
       {introPhase !== "done" && (
         <div
           onClick={skipIntro}
           role="presentation"
-          className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-gradient-to-br from-[#F8FAFF] via-[#EEF2FF] to-[#F5F3FF] dark:from-[#060A16] dark:via-[#0B1220] dark:to-[#130B29] cursor-pointer select-none transition-all duration-500 ease-out ${
-            introPhase === "fading" ? "opacity-0 scale-105 pointer-events-none" : "opacity-100 scale-100"
-          }`}
+          className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-gradient-to-br from-[#F8FAFF] via-[#EEF2FF] to-[#F5F3FF] dark:from-[#060A16] dark:via-[#0B1220] dark:to-[#130B29] cursor-pointer select-none px-6"
+          style={{
+            transform: introPhase === "fading" ? "translateY(-100%)" : "translateY(0%)",
+            opacity: introPhase === "fading" ? 0.92 : 1,
+            transition: "transform 700ms cubic-bezier(0.65, 0, 0.35, 1), opacity 700ms cubic-bezier(0.65, 0, 0.35, 1)",
+          }}
         >
-          <div className="relative flex flex-col items-center gap-4">
-            <div className="absolute -inset-10 rounded-full bg-indigo-500/20 dark:bg-indigo-500/30 blur-3xl animate-pulse pointer-events-none" />
-            <div className="relative transition-transform duration-700 ease-out scale-100">
-              <FuncelLogo className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl shadow-2xl shadow-indigo-500/35" />
+          <style>{`
+            @keyframes funcelBaseIn {
+              0% { opacity: 0; transform: scale(0.72) rotate(-8deg); }
+              100% { opacity: 1; transform: scale(1) rotate(0deg); }
+            }
+            @keyframes funcelFSlide {
+              0% { opacity: 0; transform: translate(-14px, 16px) scale(0.88); }
+              100% { opacity: 1; transform: translate(0, 0) scale(1); }
+            }
+            @keyframes funcelSparkDrop {
+              0% { opacity: 0; transform: translate(18px, -18px) scale(0.6); }
+              100% { opacity: 0.95; transform: translate(0, 0) scale(1); }
+            }
+            @keyframes funcelDotPop {
+              0% { opacity: 0; transform: scale(0); }
+              70% { opacity: 1; transform: scale(1.25); }
+              100% { opacity: 1; transform: scale(1); }
+            }
+            @keyframes funcelFloat {
+              0%, 100% { transform: translateY(0px); }
+              50% { transform: translateY(-6px); }
+            }
+            @keyframes funcelLetterUp {
+              0% { opacity: 0; transform: translateY(18px); }
+              100% { opacity: 1; transform: translateY(0); }
+            }
+            .f-base { transform-origin: center; animation: funcelBaseIn 650ms cubic-bezier(0.65, 0, 0.35, 1) both; }
+            .f-glyph { transform-origin: center; animation: funcelFSlide 700ms cubic-bezier(0.65, 0, 0.35, 1) 180ms both; }
+            .f-spark { transform-origin: center; animation: funcelSparkDrop 620ms cubic-bezier(0.65, 0, 0.35, 1) 340ms both; }
+            .f-dot { transform-origin: 88px 96px; animation: funcelDotPop 580ms cubic-bezier(0.65, 0, 0.35, 1) 460ms both; }
+            .f-float { animation: funcelFloat 2.4s cubic-bezier(0.65, 0, 0.35, 1) 700ms infinite; }
+            .f-letter { display: inline-block; animation: funcelLetterUp 560ms cubic-bezier(0.65, 0, 0.35, 1) both; }
+          `}</style>
+
+          <div className="relative flex flex-col items-center gap-5 w-full max-w-xs">
+            <div className="absolute -inset-12 rounded-full bg-indigo-500/20 dark:bg-indigo-500/30 blur-3xl pointer-events-none" />
+
+            {/* Animated Assembling FUNCEL Logo */}
+            <div className="relative f-float">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 128 128"
+                className="w-24 h-24 sm:w-28 sm:h-28 drop-shadow-2xl"
+                role="img"
+                aria-label="FUNCEL logo"
+              >
+                <defs>
+                  <linearGradient id="splashBg" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#4F46E5" />
+                    <stop offset="55%" stopColor="#6366F1" />
+                    <stop offset="100%" stopColor="#A855F7" />
+                  </linearGradient>
+                  <linearGradient id="splashSpark" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#FDE68A" />
+                    <stop offset="100%" stopColor="#38BDF8" />
+                  </linearGradient>
+                </defs>
+                <g className="f-base">
+                  <rect x="6" y="6" width="116" height="116" rx="30" fill="url(#splashBg)" />
+                  <g stroke="#FFFFFF" strokeOpacity="0.18" strokeWidth="2">
+                    <line x1="6" y1="44" x2="122" y2="44" />
+                    <line x1="6" y1="84" x2="122" y2="84" />
+                    <line x1="44" y1="6" x2="44" y2="122" />
+                    <line x1="84" y1="6" x2="84" y2="122" />
+                  </g>
+                </g>
+                <rect className="f-spark" x="86" y="20" width="22" height="18" rx="6" fill="url(#splashSpark)" />
+                <path
+                  className="f-glyph"
+                  d="M36 28 H90 C94.4 28 98 31.6 98 36 V40 C98 44.4 94.4 48 90 48 H54 V62 H82 C86.4 62 90 65.6 90 70 V72 C90 76.4 86.4 80 82 80 H54 V96 C54 100.4 50.4 104 46 104 H42 C37.6 104 34 100.4 34 96 V36 C34 31.6 37.6 28 42 28 Z"
+                  fill="#FFFFFF"
+                />
+                <circle className="f-dot" cx="88" cy="96" r="8" fill="#34D399" />
+              </svg>
             </div>
+
+            {/* Staggered Kinetic FUNCEL Wordmark */}
             <div className="relative text-center space-y-1">
-              <div className="text-2xl sm:text-3xl font-black tracking-[0.2em] text-slate-900 dark:text-white">
-                FUNCEL
+              <div className="text-3xl sm:text-4xl font-black tracking-[0.18em] text-slate-900 dark:text-white overflow-hidden">
+                {"FUNCEL".split("").map((ch, idx) => (
+                  <span
+                    key={ch + idx}
+                    className="f-letter"
+                    style={{ animationDelay: `${220 + idx * 75}ms` }}
+                  >
+                    {ch}
+                  </span>
+                ))}
               </div>
-              <div className="text-xs sm:text-sm font-semibold tracking-wide text-slate-500 dark:text-slate-300">
+              <div
+                className="f-letter text-xs sm:text-sm font-semibold tracking-wide text-slate-500 dark:text-slate-300"
+                style={{ animationDelay: "660ms" }}
+              >
                 Learn Excel with Fun
               </div>
             </div>
-            <div className="relative w-32 h-1 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden mt-1">
-              <div className="h-full w-full rounded-full bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-400 animate-pulse" />
+
+            {/* Formula Bar Boot-Up Progress (0% -> 100% cubic ease-in-out) */}
+            <div className="relative w-full rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md p-3 shadow-lg space-y-2">
+              <div className="flex items-center justify-between text-[11px] font-mono">
+                <span className="flex items-center gap-1.5 font-bold text-slate-600 dark:text-slate-300">
+                  <span className="italic font-black text-indigo-600 dark:text-indigo-400">fx</span>
+                  <span>{loadStatus}</span>
+                </span>
+                <span className="font-black text-indigo-600 dark:text-indigo-300 tabular-nums">
+                  {loadPct}%
+                </span>
+              </div>
+              <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-purple-500 to-emerald-400"
+                  style={{ width: `${loadPct}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="relative text-[10px] font-semibold text-slate-400">
+              Ketuk di mana saja untuk melewati
             </div>
           </div>
         </div>
       )}
+
       {/* Sticky Responsive Navbar */}
       <header className="sticky top-0 z-30 border-b border-slate-200/70 dark:border-slate-700/60 bg-white/75 dark:bg-[#0B1220]/75 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
