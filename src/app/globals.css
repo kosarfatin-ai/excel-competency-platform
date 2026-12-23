@@ -1,3 +1,247 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --smooth: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Funsies x Minimalist x Modern soft pastel mesh + subtle spreadsheet dot-grid */
+body {
+  background-color: #F3F5FC;
+  background-image:
+    radial-gradient(at 8% 10%, rgba(99, 102, 241, 0.14) 0px, transparent 42%),
+    radial-gradient(at 92% 12%, rgba(20, 184, 166, 0.14) 0px, transparent 40%),
+    radial-gradient(at 80% 78%, rgba(244, 114, 182, 0.11) 0px, transparent 42%),
+    radial-gradient(at 15% 86%, rgba(251, 191, 36, 0.10) 0px, transparent 40%),
+    radial-gradient(rgba(49, 94, 234, 0.08) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 26px 26px;
+  background-attachment: fixed;
+}
+
+html.dark body {
+  background-color: #0B1220;
+  background-image:
+    radial-gradient(at 10% 10%, rgba(99, 102, 241, 0.18) 0px, transparent 42%),
+    radial-gradient(at 90% 14%, rgba(20, 184, 166, 0.13) 0px, transparent 40%),
+    radial-gradient(at 75% 82%, rgba(168, 85, 247, 0.15) 0px, transparent 42%),
+    radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 26px 26px;
+}
+
+@keyframes holoFlow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes flameFlicker {
+  0%, 100% { transform: scale(1) rotate(0deg); filter: drop-shadow(0 -4px 10px rgba(168, 85, 247, 0.8)); }
+  35% { transform: scale(1.06, 1.1) rotate(-4deg); filter: drop-shadow(0 -8px 16px rgba(192, 132, 252, 0.95)); }
+  70% { transform: scale(1.02, 1.08) rotate(3deg); filter: drop-shadow(0 -6px 14px rgba(126, 34, 206, 0.9)); }
+}
+
+@keyframes iceGlitch {
+  0%, 86%, 100% { transform: translate(0, 0); box-shadow: 0 0 14px rgba(56, 189, 248, 0.75); }
+  90% { transform: translate(-2px, 1px) skew(-4deg); box-shadow: -3px 0 0 #22D3EE, 3px 0 0 #A855F7; }
+  94% { transform: translate(2px, -1px) skew(3deg); box-shadow: 3px 0 0 #06B6D4, -3px 0 0 #E0F2FE; }
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(49, 94, 234, 0.12);
+  transition: transform 0.28s var(--spring), box-shadow 0.28s var(--smooth);
+}
+
+html.dark .glass-card {
+  background: rgba(20, 31, 46, 0.82);
+  border-color: rgba(148, 163, 184, 0.14);
+}
+
+.glass-card:hover {
+  transform: translateY(-4px) scale(1.012);
+  box-shadow: 0 16px 32px -14px rgba(49, 94, 234, 0.22);
+}
+
+.mythic-holo-border {
+  background: linear-gradient(125deg, #FF7CE5, #A855F7, #38BDF8, #34D399, #FDE047, #FF7CE5);
+  background-size: 320% 320%;
+  animation: holoFlow 4.2s linear infinite;
+  padding: 2.5px;
+}
+
+.holo-text {
+  background: linear-gradient(90deg, #F9A8D4, #C4B5FD, #7DD3FC, #6EE7B7, #FDE68A, #F9A8D4);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: holoFlow 3.5s linear infinite;
+}
+
+.legendary-foil-border {
+  background: linear-gradient(135deg, #D99B26, #F6D365, #B7791F, #F6D365);
+  background-size: 260% 260%;
+  animation: holoFlow 5.5s ease infinite;
+  padding: 2px;
+}
+
+.bouncy-btn {
+  transition: transform 0.22s var(--spring), box-shadow 0.22s var(--smooth);
+}
+.bouncy-btn:hover { transform: translateY(-2px); }
+.bouncy-btn:active { transform: scale(0.94); }
+
+.frame-purple-flame {
+  background: conic-gradient(from 180deg, #581C87, #A855F7, #E879F9, #7E22CE, #C084FC, #581C87);
+  animation: flameFlicker 1.3s ease-in-out infinite;
+}
+
+.frame-glitch-ice {
+  background: linear-gradient(135deg, #E0F2FE, #38BDF8, #0284C7, #67E8F9);
+  background-size: 200% 200%;
+  animation: iceGlitch 2.4s steps(2, end) infinite, holoFlow 4s linear infinite;
+}
+
+/* === FUNCEL Midnight Aurora Design System & Motion Tokens v1.0 === */
+/* Append this block to src/app/globals.css (keeps existing expansion_frames.css intact). */
+
+:root {
+  /* Soft Aurora — Light Theme (not harsh pure white) */
+  --ma-bg-canvas: #F0F3FA;
+  --ma-bg-gradient-end: #E6ECF8;
+  --ma-surface-1: #FAFBFF;
+  --ma-surface-2: #E9EEF8;
+  --ma-surface-3: #E0E7F3;
+  --ma-border-subtle: #D5DDEC;
+  --ma-text-primary: #1C2740;
+  --ma-text-secondary: #53627D;
+  --ma-text-muted: #73819A;
+  --ma-accent-primary: #5965D9;
+  --ma-accent-secondary: #147F83;
+  --ma-accent-violet: #7657B6;
+  --ma-accent-amber: #A96D1B;
+  --ma-status-success: #167D5A;
+  --ma-status-warning: #94600F;
+  --ma-status-danger: #B83F55;
+
+  /* Rarity semantic tokens */
+  --ma-rarity-common: #8492AD;
+  --ma-rarity-uncommon: #48D8C5;
+  --ma-rarity-rare: #5BB9EE;
+  --ma-rarity-epic: #A98BFF;
+  --ma-rarity-legendary: #F2BB62;
+  --ma-rarity-mythical: #C09AFF;
+
+  /* Motion tokens */
+  --ma-dur-fast: 120ms;
+  --ma-dur-base: 200ms;
+  --ma-dur-page: 260ms;
+  --ma-dur-celebration: 650ms;
+  --ma-ease-standard: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ma-ease-emphasis: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dark {
+  /* Midnight Aurora — Dark Theme */
+  --ma-bg-canvas: #0B1020;
+  --ma-bg-gradient-end: #111A2D;
+  --ma-surface-1: #121B2E;
+  --ma-surface-2: #19263B;
+  --ma-surface-3: #22324A;
+  --ma-border-subtle: #2B3A52;
+  --ma-text-primary: #F3F5FC;
+  --ma-text-secondary: #B6C1D5;
+  --ma-text-muted: #8492AD;
+  --ma-accent-primary: #858BFF;
+  --ma-accent-secondary: #48D8C5;
+  --ma-accent-violet: #C09AFF;
+  --ma-accent-amber: #F2BB62;
+  --ma-status-success: #4BD2A0;
+  --ma-status-warning: #F0B45A;
+  --ma-status-danger: #F27C8A;
+}
+
+body {
+  background: linear-gradient(160deg, var(--ma-bg-canvas), var(--ma-bg-gradient-end));
+  color: var(--ma-text-primary);
+}
+
+/* Reusable Midnight Aurora Interaction Patterns */
+.ma-card-hover {
+  transition:
+    transform var(--ma-dur-base) var(--ma-ease-standard),
+    border-color var(--ma-dur-base) var(--ma-ease-standard),
+    box-shadow var(--ma-dur-base) var(--ma-ease-standard);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ma-card-hover:hover {
+    transform: translateY(-3px);
+    border-color: var(--ma-accent-primary);
+    box-shadow: 0 10px 28px -12px rgba(133, 139, 255, 0.25);
+  }
+}
+
+.ma-btn-press {
+  transition:
+    transform var(--ma-dur-fast) var(--ma-ease-standard),
+    filter var(--ma-dur-fast) var(--ma-ease-standard);
+}
+.ma-btn-press:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.ma-focus-ring:focus-visible {
+  outline: 2px solid var(--ma-accent-secondary);
+  outline-offset: 2px;
+}
+
+/* Subtle route/page entrance (non-blocking) */
+@keyframes maPageEnter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.ma-page-enter {
+  animation: maPageEnter var(--ma-dur-page) var(--ma-ease-emphasis) both;
+}
+
+/* Fine-pointer cursor ambient glow (limited to selected hero surface only) */
+.ma-hero-surface {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      420px circle at var(--mx, 20%) var(--my, 20%),
+      rgba(133, 139, 255, 0.14),
+      rgba(72, 216, 197, 0.06) 45%,
+      transparent 70%
+    ),
+    var(--ma-surface-1);
+  border: 1px solid var(--ma-border-subtle);
+}
+@media (pointer: coarse), (hover: none) {
+  .ma-hero-surface {
+    background: var(--ma-surface-1);
+  }
+}
+
+/* Global reduced-motion compliance */
+@media (prefers-reduced-motion: reduce) {
+  .ma-page-enter,
+  .ma-card-hover,
+  .ma-btn-press {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+  .ma-hero-surface {
+    background: var(--ma-surface-1) !important;
+  }
+}
+
 /* === FUNCEL Achievement Expansion v1.0 — Exact Approved Frames CSS (a40-a56) === */
 /* Ganti isi blok expansion_frames sebelumnya di bagian paling bawah src/app/globals.css */
 
@@ -222,11 +466,17 @@
       50% { transform: scale(1.05) rotate(3deg); box-shadow: 0 0 30px 7px #f0abfcdd, 0 0 42px 10px #fde68a88; }
     }
 
-    body.reduced * { animation:none !important; }
-    @media (prefers-reduced-motion:reduce) { * { animation:none !important; } }
+
 
 @media (prefers-reduced-motion: reduce) {
-  .fe-av-wrap *, .fe-av-wrap .gloss-spin, .fe-av-wrap .fx-glitch-ring, .fe-av-wrap .fx-solar-ring, .fe-av-wrap .fx-abyss-ring, .fe-av-wrap .fx-silk-ring {
+  .fe-av-wrap *,
+  .fe-av-wrap .gloss-spin,
+  .fe-av-wrap .fx-glitch-ring,
+  .fe-av-wrap .fx-solar-ring,
+  .fe-av-wrap .fx-abyss-ring,
+  .fe-av-wrap .fx-silk-ring,
+  .ma-page-enter {
     animation: none !important;
+    transition: none !important;
   }
 }
