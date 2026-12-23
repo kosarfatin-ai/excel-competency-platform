@@ -18,6 +18,7 @@ import {
   type FormulaDiagnosis,
 } from "@/data/learnExercises";
 import { generateProjectPack } from "@/data/projectGenerator";
+import { consumeOAuthSession } from "@/lib/supabaseClient";
 
 type RouteKey = "dashboard" | "competencies" | "learn" | "projects" | "achievements" | "leaderboard" | "profile";
 type AvatarFrame = "default" | AvatarFrameId;
@@ -1000,6 +1001,23 @@ export default function PlatformAppPage() {
 
   useEffect(() => {
     document.title = "FUNCEL : Learn Excel with Fun";
+    consumeOAuthSession().then((cloud) => {
+      if (!cloud) return;
+      const gUser: StoredUser = {
+        name: cloud.fullName,
+        email: cloud.email,
+        initials: getInitials(cloud.fullName),
+        mode: "registered",
+        createdAt: new Date().toISOString(),
+      };
+      try {
+        localStorage.setItem(USER_KEY, JSON.stringify(gUser));
+      } catch {
+        // ignore
+      }
+      setUser(gUser);
+      showToast(`Selamat datang, ${gUser.name}! Masuk lewat Google berhasil.`);
+    });
   }, []);
   const [notifOpen, setNotifOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
