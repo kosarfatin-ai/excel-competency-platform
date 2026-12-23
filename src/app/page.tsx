@@ -292,7 +292,7 @@ export default function LandingPage() {
       : loadPct >= 76
         ? "Menyusun simulasi..."
         : loadPct >= 36
-          ? "Memuat rumus & 39 badge..."
+          ? "Memuat rumus & 56 badge..."
           : "Menyiapkan grid...";
 
   return (
@@ -508,25 +508,36 @@ export default function LandingPage() {
             <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-xl mx-auto lg:mx-0">
               Kuasai <strong>XLOOKUP</strong>, <strong>Two-Way INDEX/MATCH</strong>, dan{" "}
               <strong>PivotTable</strong> lewat simulasi kasus perusahaan asli. Koleksi{" "}
-              <strong>39 badge witty</strong>, kartu vertikal <strong>holographic</strong>, dan{" "}
+              <strong>56 badge witty</strong>, kartu vertikal <strong>holographic</strong>, dan{" "}
               <strong>animated avatar frame</strong> eksklusif Legendary &amp; Mythical.
             </p>
             <div className="flex flex-col sm:flex-row justify-center lg:justify-start gap-3 pt-1">
-              <button
-                onClick={() => openAuth("signup")}
-                className="bouncy-btn px-6 py-3 rounded-2xl text-sm font-bold bg-gradient-to-r from-brand-light to-violetx-light text-white shadow-lg"
-              >
-                Buat Akun Gratis →
-              </button>
-              <button
-                onClick={continueAsGuest}
-                className="bouncy-btn px-6 py-3 rounded-2xl text-sm font-bold glass-card"
-              >
-                Coba sebagai Tamu
-              </button>
+              {user?.mode === "registered" ? (
+                <Link
+                  href="/app"
+                  className="bouncy-btn px-6 py-3 rounded-2xl text-sm font-bold bg-gradient-to-r from-brand-light to-violetx-light text-white shadow-lg text-center"
+                >
+                  Buka Dashboard →
+                </Link>
+              ) : (
+                <>
+                  <button
+                    onClick={() => openAuth("signup")}
+                    className="bouncy-btn px-6 py-3 rounded-2xl text-sm font-bold bg-gradient-to-r from-brand-light to-violetx-light text-white shadow-lg"
+                  >
+                    Buat Akun Gratis →
+                  </button>
+                  <button
+                    onClick={continueAsGuest}
+                    className="bouncy-btn px-6 py-3 rounded-2xl text-sm font-bold glass-card"
+                  >
+                    Coba sebagai Tamu
+                  </button>
+                </>
+              )}
             </div>
             <div className="flex flex-wrap justify-center lg:justify-start gap-2 pt-2 text-[11px] font-semibold text-slate-500">
-              <span className="px-2.5 py-1 rounded-full bg-white/60 dark:bg-slate-800/60">✓ 39 Badge Witty</span>
+              <span className="px-2.5 py-1 rounded-full bg-white/60 dark:bg-slate-800/60">✓ 56 Badge Witty</span>
               <span className="px-2.5 py-1 rounded-full bg-white/60 dark:bg-slate-800/60">✓ 6 Rarity Tier</span>
               <span className="px-2.5 py-1 rounded-full bg-white/60 dark:bg-slate-800/60">✓ Light &amp; Dark Mode</span>
             </div>
@@ -572,7 +583,7 @@ export default function LandingPage() {
             },
             {
               icon: "🏆",
-              title: "39 Badge & Showcase 3 Slot",
+              title: "56 Badge & Showcase 3 Slot",
               desc: "Pilih maks 3 badge favoritmu untuk dipajang di profil dan preview di Leaderboard.",
             },
           ].map((f) => (
@@ -627,7 +638,7 @@ export default function LandingPage() {
                   <td className="py-3 pl-4 font-bold text-mint-light">✓</td>
                 </tr>
                 <tr>
-                  <td className="py-3 pr-4">39 badge, maks 3 Highlighted &amp; Leaderboard</td>
+                  <td className="py-3 pr-4">56 badge, maks 3 Highlighted &amp; Leaderboard</td>
                   <td className="py-3 px-4 text-slate-400">—</td>
                   <td className="py-3 pl-4 font-bold text-mint-light">✓</td>
                 </tr>
