@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { isSupabaseConfigured, startGoogleSignIn } from "@/lib/supabaseClient";
 
 type AuthMode = "login" | "signup";
 
@@ -243,6 +244,16 @@ export default function LandingPage() {
     setUser(nextUser);
     setAuthOpen(false);
     router.push("/app");
+  };
+
+  const handleGoogleSignIn = () => {
+    if (isSupabaseConfigured()) {
+      startGoogleSignIn("/app");
+      return;
+    }
+    setFormError(
+      "Google Sign-In siap diaktifkan! Hubungkan dulu Supabase lewat Environment Variables di Vercel sesuai panduan Fase 4."
+    );
   };
 
   const continueAsGuest = () => {
@@ -688,6 +699,23 @@ export default function LandingPage() {
               >
                 Masuk
               </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleGoogleSignIn}
+              className="bouncy-btn w-full py-2.5 px-4 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center gap-2.5 shadow-sm"
+            >
+              <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" aria-hidden="true">
+                <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.2-1.4 3.6-5.5 3.6-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.6-2.5C16.8 3.1 14.6 2.2 12 2.2 6.6 2.2 2.2 6.6 2.2 12S6.6 21.8 12 21.8c6.9 0 9.6-4.8 9.6-7.3 0-.5-.1-.9-.1-1.3H12z" />
+              </svg>
+              <span>Lanjutkan dengan Google</span>
+            </button>
+
+            <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+              <span>atau dengan email</span>
+              <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
             </div>
 
             <form onSubmit={handleAuthSubmit} className="space-y-3.5">
