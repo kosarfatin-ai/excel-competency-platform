@@ -1746,6 +1746,9 @@ export default function PlatformAppPage() {
   const [dragStart, setDragStart] = useState<{ r: number; c: number } | null>(null);
   const [dragEnd, setDragEnd] = useState<{ r: number; c: number } | null>(null);
   const [isDraggingCells, setIsDraggingCells] = useState(false);
+  const [quickDragStart, setQuickDragStart] = useState<{ r: number; c: number } | null>(null);
+  const [quickDragEnd, setQuickDragEnd] = useState<{ r: number; c: number } | null>(null);
+  const [isQuickDragging, setIsQuickDragging] = useState(false);
   const [lastResultView, setLastResultView] = useState<{
     type: "mastery" | "challenge";
     moduleId: string;
@@ -2004,11 +2007,8 @@ export default function PlatformAppPage() {
   };
 
   // Real calculated metrics (starts at 0 for brand new user!)
-  const totalPartsCount = useMemo(() => MODULES.reduce((s, m) => s + m.parts.length, 0), []);
-  const completedPartsCount = useMemo(
-    () => Object.values(prog.completedModuleParts).reduce((s, arr) => s + arr.length, 0),
-    [prog.completedModuleParts]
-  );
+  const totalPartsCount = CURRICULUM_MODULES.length;
+  const completedPartsCount = (prog.completedLearnIds || []).length;
   const learningPct = Math.round((completedPartsCount / Math.max(1, totalPartsCount)) * 100);
   const earnedList = useMemo(
     () => ALL_ACHIEVEMENTS.filter((a) => prog.earnedBadgeIds.includes(a.id)),
@@ -2938,7 +2938,7 @@ export default function PlatformAppPage() {
                     <div className="h-full bg-brand-light transition-all" style={{ width: `${learningPct}%` }} />
                   </div>
                   <div className="text-[11px] text-slate-500 mt-1">
-                    {completedPartsCount} / {totalPartsCount} bagian selesai
+                    {completedPartsCount} / {totalPartsCount} modul · Mastery: {(prog.masteredModuleIds || []).length}/20
                   </div>
                 </div>
                 <div className="glass-card rounded-2xl p-4">
@@ -3984,12 +3984,19 @@ export default function PlatformAppPage() {
                                     <button
                                       onClick={() => {
                                         const raw = quickSimFormula.trim().toUpperCase();
-                                        const primaryFn = (activeCurrMod.functions[0] || "SUM").toUpperCase().replace(/[^A-Z0-9.]/g, "");
-                                        const altMatch = (prog.excelVer === "Excel 2016 / Older" || prog.excelVer === "Excel 2019") && primaryFn === "XLOOKUP" && (raw.includes("INDEX(") || raw.includes("VLOOKUP("));
+                                        const exFnMatch = ex.formula.toUpperCase().match(/^=([A-Z0-9.]+)\(/);
+                                        const exFn = exFnMatch ? exFnMatch[1] : "SUM";
+                                        const normRaw = raw.replace(/\s+/g, "");
+                                        const normEx = ex.formula.trim().toUpperCase().replace(/\s+/g, "");
+                                        const altMatch = (prog.excelVer === "Excel 2016 / Older" || prog.excelVer === "Excel 2019") && exFn === "XLOOKUP" && (raw.includes("INDEX(") || raw.includes("VLOOKUP("));
                                         const openP = (raw.match(/\(/g) || []).length;
                                         const closeP = (raw.match(/\)/g) || []).length;
+                                        const matchedModFn = activeCurrMod.functions.some((fn) => {
+                                          const clean = fn.toUpperCase().split(/[\s(]/)[0].replace(/[^A-Z0-9.]/g, "");
+                                          return clean.length >= 2 && raw.includes(clean + "(");
+                                        });
                                         if (!raw) {
-                                          setQuickSimFeedback({ ok: false, errCode: "#EMPTY!", detail: "Rumus masih kosong. Awali dengan tanda = lalu ketik atau klik sel di tabel.", expected: ex.formula });
+                                          setQuickSimFeedback({ ok: false, errCode: "#EMPTY!", detail: "Rumus masih kosong. Awali dengan tanda = lalu ketik atau drag sel di tabel.", expected: ex.formula });
                                           playError();
                                         } else if (!raw.startsWith("=")) {
                                           setQuickSimFeedback({ ok: false, errCode: "TEKS BIASA", detail: `Tanpa tanda = di awal, Excel menganggap "${quickSimFormula}" sebagai teks biasa.`, expected: `=${quickSimFormula.trim()}` });
@@ -4000,11 +4007,11 @@ export default function PlatformAppPage() {
                                         } else if (raw.includes("XLOOKUP") && (prog.excelVer === "Excel 2016 / Older" || prog.excelVer === "Excel 2019")) {
                                           setQuickSimFeedback({ ok: false, errCode: "#NAME?", detail: `Versi ${prog.excelVer} belum mendukung XLOOKUP sehingga muncul #NAME?!`, expected: "=INDEX(C2:C4,MATCH(A2,A2:A4,0))" });
                                           playError();
-                                        } else if (raw.includes(primaryFn) || altMatch || activeCurrMod.functions.some((fn) => raw.includes(fn.toUpperCase().replace(/[^A-Z0-9.]/g, "")))) {
+                                        } else if (normRaw === normEx || raw.includes(exFn + "(") || altMatch || matchedModFn || (raw.includes("$") && ex.columns.length > 0)) {
                                           setQuickSimFeedback({ ok: true, errCode: ex.resultValue, detail: `Benar! ${ex.explanation}`, expected: ex.formula });
                                           playSuccess();
                                         } else {
-                                          setQuickSimFeedback({ ok: false, errCode: "#VALUE!", detail: `Fungsi utama untuk modul ini adalah ${activeCurrMod.functions.slice(0, 2).join(" atau ")}.`, expected: ex.formula });
+                                          setQuickSimFeedback({ ok: false, errCode: "#VALUE!", detail: `Coba gunakan fungsi ${exFn} seperti contoh di samping (contoh: ${ex.formula}).`, expected: ex.formula });
                                           playError();
                                         }
                                       }}
@@ -4013,7 +4020,24 @@ export default function PlatformAppPage() {
                                       Jalankan &amp; Nilai
                                     </button>
                                   </div>
-                                  <div className="overflow-x-auto">
+                                  <div
+                                    className="overflow-x-auto select-none"
+                                    onMouseUp={() => {
+                                      if (isQuickDragging && quickDragStart && quickDragEnd) {
+                                        const cols = ["A", "B", "C"];
+                                        const r1 = Math.min(quickDragStart.r, quickDragEnd.r) + 2;
+                                        const r2 = Math.max(quickDragStart.r, quickDragEnd.r) + 2;
+                                        const c1 = Math.min(quickDragStart.c, quickDragEnd.c);
+                                        const c2 = Math.max(quickDragStart.c, quickDragEnd.c);
+                                        const ref = r1 === r2 && c1 === c2
+                                          ? `${cols[c1]}${r1}`
+                                          : `${cols[c1]}${r1}:${cols[c2]}${r2}`;
+                                        insertRef(ref);
+                                      }
+                                      setIsQuickDragging(false);
+                                    }}
+                                    onMouseLeave={() => setIsQuickDragging(false)}
+                                  >
                                     <table className="w-full font-mono text-[10px] border-collapse">
                                       <thead>
                                         <tr className="bg-slate-200/70 dark:bg-slate-800/80 text-slate-500 text-[9px]">
@@ -4036,9 +4060,32 @@ export default function PlatformAppPage() {
                                           <tr key={ri}>
                                             <td className="py-1 text-center border-r border-b border-slate-200 dark:border-slate-800 text-slate-400">{ri + 2}</td>
                                             {row.map((val, ci) => {
-                                              const ref = `${["A", "B", "C"][ci]}${ri + 2}`;
+                                              const minR = quickDragStart && quickDragEnd ? Math.min(quickDragStart.r, quickDragEnd.r) : -1;
+                                              const maxR = quickDragStart && quickDragEnd ? Math.max(quickDragStart.r, quickDragEnd.r) : -1;
+                                              const minC = quickDragStart && quickDragEnd ? Math.min(quickDragStart.c, quickDragEnd.c) : -1;
+                                              const maxC = quickDragStart && quickDragEnd ? Math.max(quickDragStart.c, quickDragEnd.c) : -1;
+                                              const inDrag = quickDragStart !== null && quickDragEnd !== null && ri >= minR && ri <= maxR && ci >= minC && ci <= maxC;
+                                              const borderCls = inDrag
+                                                ? `${ri === minR ? "border-t-2 border-t-dashed border-t-sky-400" : ""} ${ri === maxR ? "border-b-2 border-b-dashed border-b-sky-400" : ""} ${ci === minC ? "border-l-2 border-l-dashed border-l-sky-400" : ""} ${ci === maxC ? "border-r-2 border-r-dashed border-r-sky-400" : ""}`
+                                                : "";
                                               return (
-                                                <td key={ci} onClick={() => insertRef(ref)} title={`Klik untuk memasukkan ${ref}`} className="px-2 py-1 border-r border-b border-slate-200 dark:border-slate-800 whitespace-nowrap cursor-pointer hover:bg-indigo-50 dark:hover:bg-indigo-950/40">
+                                                <td
+                                                  key={ci}
+                                                  onMouseDown={(e) => {
+                                                    e.preventDefault();
+                                                    setQuickDragStart({ r: ri, c: ci });
+                                                    setQuickDragEnd({ r: ri, c: ci });
+                                                    setIsQuickDragging(true);
+                                                  }}
+                                                  onMouseEnter={() => {
+                                                    if (isQuickDragging) setQuickDragEnd({ r: ri, c: ci });
+                                                  }}
+                                                  className={`px-2 py-1 border-r border-b border-slate-200 dark:border-slate-800 whitespace-nowrap cursor-crosshair ${
+                                                    inDrag
+                                                      ? `bg-sky-200/45 dark:bg-sky-800/40 ${borderCls}`
+                                                      : "hover:bg-indigo-50 dark:hover:bg-indigo-950/40"
+                                                  }`}
+                                                >
                                                   {typeof val === "number" ? val.toLocaleString("id-ID") : val}
                                                 </td>
                                               );
@@ -4181,20 +4228,25 @@ export default function PlatformAppPage() {
                                     <td className="px-2 py-1 text-center text-slate-400 font-bold border-b border-r border-slate-200/70 dark:border-slate-800 bg-slate-100/50 dark:bg-slate-900/50">{rIdx + 5}</td>
                                     {row.map((val, cIdx) => {
                                       const isTarget = cIdx === row.length - 1 && rIdx === 0;
-                                      const inDrag = dragStart && dragEnd &&
-                                        rIdx >= Math.min(dragStart.r, dragEnd.r) && rIdx <= Math.max(dragStart.r, dragEnd.r) &&
-                                        cIdx >= Math.min(dragStart.c, dragEnd.c) && cIdx <= Math.max(dragStart.c, dragEnd.c);
+                                      const minR = dragStart && dragEnd ? Math.min(dragStart.r, dragEnd.r) : -1;
+                                      const maxR = dragStart && dragEnd ? Math.max(dragStart.r, dragEnd.r) : -1;
+                                      const minC = dragStart && dragEnd ? Math.min(dragStart.c, dragEnd.c) : -1;
+                                      const maxC = dragStart && dragEnd ? Math.max(dragStart.c, dragEnd.c) : -1;
+                                      const inDrag = dragStart !== null && dragEnd !== null && rIdx >= minR && rIdx <= maxR && cIdx >= minC && cIdx <= maxC;
+                                      const dragBorder = inDrag
+                                        ? `${rIdx === minR ? "border-t-2 border-t-dashed border-t-sky-400" : ""} ${rIdx === maxR ? "border-b-2 border-b-dashed border-b-sky-400" : ""} ${cIdx === minC ? "border-l-2 border-l-dashed border-l-sky-400" : ""} ${cIdx === maxC ? "border-r-2 border-r-dashed border-r-sky-400" : ""}`
+                                        : "";
                                       const showVal = isTarget && diagnosis?.ok && diagnosis.previewValue
                                         ? diagnosis.previewValue
                                         : typeof val === "number" ? val.toLocaleString("id-ID") : val;
                                       return (
                                         <td
                                           key={cIdx}
-                                          onMouseDown={() => { setDragStart({ r: rIdx, c: cIdx }); setDragEnd({ r: rIdx, c: cIdx }); setIsDraggingCells(true); }}
+                                          onMouseDown={(e) => { e.preventDefault(); setDragStart({ r: rIdx, c: cIdx }); setDragEnd({ r: rIdx, c: cIdx }); setIsDraggingCells(true); }}
                                           onMouseEnter={() => { if (isDraggingCells) setDragEnd({ r: rIdx, c: cIdx }); }}
                                           className={`px-2.5 py-1 border-b border-r last:border-r-0 border-slate-200/70 dark:border-slate-800 whitespace-nowrap cursor-crosshair ${
                                             inDrag
-                                              ? "bg-sky-200/70 dark:bg-sky-900/60 ring-1 ring-inset ring-sky-500"
+                                              ? `bg-sky-200/45 dark:bg-sky-800/40 ${dragBorder}`
                                               : isTarget
                                                 ? diagnosis?.ok
                                                   ? "font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50/70"
