@@ -376,7 +376,7 @@ function getModuleVisualExample(mod: { id: string; functions: string[]; title: s
       formula: '=IF(B2>=70, "Lulus", "Remedial")',
       resultCell: "D2",
       resultValue: "Lulus",
-      explanation: "Karena nilai B2 (84) ≥ 70 maka hasilnya "Lulus". Untuk baris 3 (62) hasilnya "Remedial".",
+      explanation: 'Karena nilai B2 (84) ≥ 70 maka hasilnya "Lulus". Untuk baris 3 (62) hasilnya "Remedial".',
     };
   }
   if (fns.includes("SUM")) {
