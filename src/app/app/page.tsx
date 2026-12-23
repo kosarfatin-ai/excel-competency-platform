@@ -266,6 +266,147 @@ function getInitials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+interface VisualExampleSpec {
+  columns: string[];
+  rows: (string | number)[][];
+  formula: string;
+  resultCell: string;
+  resultValue: string;
+  explanation: string;
+}
+
+function getModuleVisualExample(mod: { id: string; functions: string[]; title: string }): VisualExampleSpec {
+  const fns = mod.functions.map((f) => f.toUpperCase()).join(" ");
+  if (fns.includes("SUMIFS") || fns.includes("SUMIF")) {
+    return {
+      columns: ["Kota", "Status", "Omzet (Rp)"],
+      rows: [
+        ["Jakarta", "Paid", 4200000],
+        ["Bandung", "Paid", 6800000],
+        ["Jakarta", "Pending", 1500000],
+        ["Jakarta", "Paid", 2600000],
+      ],
+      formula: '=SUMIFS(C2:C5, A2:A5, "Jakarta", B2:B5, "Paid")',
+      resultCell: "D2",
+      resultValue: "6.800.000",
+      explanation: "Menjumlahkan baris 2 & 5 saja (Jakarta + Paid): 4.200.000 + 2.600.000 = 6.800.000.",
+    };
+  }
+  if (fns.includes("COUNTIFS") || fns.includes("COUNTIF")) {
+    return {
+      columns: ["Kota", "Status", "Order"],
+      rows: [
+        ["Jakarta", "Paid", "ORD-01"],
+        ["Jakarta", "Pending", "ORD-02"],
+        ["Bandung", "Paid", "ORD-03"],
+        ["Jakarta", "Paid", "ORD-04"],
+      ],
+      formula: '=COUNTIFS(A2:A5, "Jakarta", B2:B5, "Paid")',
+      resultCell: "D2",
+      resultValue: "2",
+      explanation: "Hanya baris 2 dan baris 5 yang memenuhi kedua syarat (Jakarta & Paid) = 2 order.",
+    };
+  }
+  if (fns.includes("AVERAGEIFS") || fns.includes("AVERAGEIF") || fns.includes("AVERAGE")) {
+    return {
+      columns: ["Tim", "Status", "Skor"],
+      rows: [
+        ["Sales", "Aktif", 80],
+        ["Sales", "Aktif", 90],
+        ["Sales", "Trial", 0],
+        ["HR", "Aktif", 75],
+      ],
+      formula: '=AVERAGEIFS(C2:C5, A2:A5, "Sales", B2:B5, "Aktif")',
+      resultCell: "D2",
+      resultValue: "85",
+      explanation: "Rata-rata khusus Sales Aktif: (80 + 90) ÷ 2 = 85. Baris Trial (0) tidak ikut dihitung.",
+    };
+  }
+  if (fns.includes("XLOOKUP") || fns.includes("VLOOKUP") || fns.includes("INDEX")) {
+    return {
+      columns: ["SKU", "Produk", "Harga (Rp)"],
+      rows: [
+        ["A-01", "Kopi Susu", 18000],
+        ["A-02", "Matcha", 24000],
+        ["A-03", "Granola", 32000],
+        ["A-02", "(Cari?)", "—"],
+      ],
+      formula: '=XLOOKUP("A-02", A2:A4, C2:C4)',
+      resultCell: "D5",
+      resultValue: "24.000",
+      explanation: 'Mencari kode "A-02" di kolom A lalu mengambil harganya di kolom C → 24.000.',
+    };
+  }
+  if (fns.includes("TRIM") || fns.includes("PROPER") || fns.includes("UPPER") || fns.includes("LOWER") || fns.includes("LEFT") || fns.includes("MID") || fns.includes("RIGHT")) {
+    return {
+      columns: ["Nama Mentah", "Kode", "Kota"],
+      rows: [
+        ["  budi  santoso ", "INV-JKT-01", "jakarta"],
+        ["ANI   WIJAYA", "INV-BDG-02", "BANDUNG"],
+        ["  citra", "INV-SBY-03", "sUrAbAyA"],
+      ],
+      formula: "=PROPER(TRIM(A2))",
+      resultCell: "D2",
+      resultValue: "Budi Santoso",
+      explanation: "TRIM menghapus spasi berlebih di awal/akhir/tengah, lalu PROPER merapikan huruf kapital tiap kata.",
+    };
+  }
+  if (fns.includes("IFERROR")) {
+    return {
+      columns: ["Omzet", "Target", "Rasio"],
+      rows: [
+        [150000, 100000, "150%"],
+        [80000, 0, "#DIV/0!"],
+        [90000, 100000, "90%"],
+      ],
+      formula: "=IFERROR(A3/B3, 0)",
+      resultCell: "D3",
+      resultValue: "0",
+      explanation: "Saat pembagi B3 bernilai 0, IFERROR menangkap #DIV/0! dan menampilkan angka aman 0.",
+    };
+  }
+  if (fns.includes("IF(") || fns.includes("IFS") || fns.includes("IF")) {
+    return {
+      columns: ["Nama", "Nilai", "Status?"],
+      rows: [
+        ["Rina", 84, "Lulus"],
+        ["Dimas", 62, "Remedial"],
+        ["Sari", 75, "Lulus"],
+      ],
+      formula: '=IF(B2>=70, "Lulus", "Remedial")',
+      resultCell: "D2",
+      resultValue: "Lulus",
+      explanation: "Karena nilai B2 (84) ≥ 70 maka hasilnya "Lulus". Untuk baris 3 (62) hasilnya "Remedial".",
+    };
+  }
+  if (fns.includes("SUM")) {
+    return {
+      columns: ["Item", "Qty", "Subtotal (Rp)"],
+      rows: [
+        ["Buku", 2, 50000],
+        ["Pulpen", 5, 25000],
+        ["Map", 3, 45000],
+      ],
+      formula: "=SUM(C2:C4)",
+      resultCell: "D2",
+      resultValue: "120.000",
+      explanation: "Menjumlahkan ketiga baris subtotal: 50.000 + 25.000 + 45.000 = 120.000.",
+    };
+  }
+  return {
+    columns: ["Produk", "Qty", "Harga (Rp)"],
+    rows: [
+      ["Kopi", 4, 18000],
+      ["Teh", 3, 15000],
+      ["Roti", 2, 22000],
+    ],
+    formula: "=SUM(C2:C4)",
+    resultCell: "D2",
+    resultValue: "55.000",
+    explanation: "Contoh hasil kalkulasi langsung dari kolom C (18.000 + 15.000 + 22.000 = 55.000).",
+  };
+}
+
 function defaultProgress(): UserProgress {
   return {
     completedModuleParts: {},
@@ -1602,6 +1743,9 @@ export default function PlatformAppPage() {
   const [learnModuleOpen, setLearnModuleOpen] = useState(false);
   const [quickSimFormula, setQuickSimFormula] = useState("");
   const [quickSimFeedback, setQuickSimFeedback] = useState<{ ok: boolean; errCode: string; detail: string; expected: string } | null>(null);
+  const [dragStart, setDragStart] = useState<{ r: number; c: number } | null>(null);
+  const [dragEnd, setDragEnd] = useState<{ r: number; c: number } | null>(null);
+  const [isDraggingCells, setIsDraggingCells] = useState(false);
   const [lastResultView, setLastResultView] = useState<{
     type: "mastery" | "challenge";
     moduleId: string;
@@ -1945,8 +2089,9 @@ export default function PlatformAppPage() {
 
   const checkFormula = () => {
     const res = evaluateExerciseFormula(activeMod.id, formula);
-    setDiagnosis(res);
+    setDiagnosis({ ...res });
     if (res.ok) {
+      playSuccess();
       setSimResult(`✓ Formula valid! Skor latihan: ${scoreCap}/100 (${hintsUsed} hint digunakan).`);
       if (!prog.solvedModules.includes(activeMod.id)) {
         setProg((prev) => ({
@@ -1962,6 +2107,7 @@ export default function PlatformAppPage() {
         awardBadge("a1");
       }
     } else {
+      playError();
       const nextFails = (failedAttempts[activeMod.id] || 0) + 1;
       setFailedAttempts((prev) => ({ ...prev, [activeMod.id]: nextFails }));
       setSimResult(
@@ -3744,29 +3890,58 @@ export default function PlatformAppPage() {
                           <div className="p-2.5 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-[11px] text-emerald-900 dark:text-emerald-100 mt-2">
                             <strong>Contoh Bisnis:</strong> {activeCurrMod.businessExample}
                           </div>
-                          <div className="mt-3 rounded-xl border border-slate-300/80 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-950 text-[10px]">
-                            <div className="bg-emerald-700 text-white px-2.5 py-1 flex items-center justify-between font-bold">
-                              <span>Visual Contoh di Excel ({prog.excelVer})</span>
-                              <span className="font-mono text-emerald-200">fx</span>
-                            </div>
-                            <div className="px-2.5 py-1 bg-slate-100 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 font-mono text-indigo-700 dark:text-indigo-300 truncate">
-                              {activeCurrMod.syntaxList[0]?.code || "=SUM(B2:B4)"}
-                            </div>
-                            <div className="grid grid-cols-4 font-mono">
-                              <div className="bg-slate-100/80 dark:bg-slate-900/70 px-2 py-1 font-bold border-r border-b border-slate-200 dark:border-slate-800 text-slate-500">Item</div>
-                              <div className="bg-slate-100/80 dark:bg-slate-900/70 px-2 py-1 font-bold border-r border-b border-slate-200 dark:border-slate-800 text-slate-500">Input</div>
-                              <div className="bg-slate-100/80 dark:bg-slate-900/70 px-2 py-1 font-bold border-r border-b border-slate-200 dark:border-slate-800 text-slate-500">Status</div>
-                              <div className="bg-slate-100/80 dark:bg-slate-900/70 px-2 py-1 font-bold border-b border-slate-200 dark:border-slate-800 text-emerald-600">Hasil (fx)</div>
-                              <div className="px-2 py-1 border-r border-b border-slate-200 dark:border-slate-800">Baris 2</div>
-                              <div className="px-2 py-1 border-r border-b border-slate-200 dark:border-slate-800">125.000</div>
-                              <div className="px-2 py-1 border-r border-b border-slate-200 dark:border-slate-800 text-emerald-600">Valid</div>
-                              <div className="px-2 py-1 border-b border-slate-200 dark:border-slate-800 bg-emerald-50/70 dark:bg-emerald-950/30 font-bold text-emerald-700 dark:text-emerald-300">✓ Otomatis</div>
-                              <div className="px-2 py-1 border-r border-slate-200 dark:border-slate-800">Baris 3</div>
-                              <div className="px-2 py-1 border-r border-slate-200 dark:border-slate-800">98.500</div>
-                              <div className="px-2 py-1 border-r border-slate-200 dark:border-slate-800 text-amber-600">Cek</div>
-                              <div className="px-2 py-1 bg-indigo-50/60 dark:bg-indigo-950/20 font-bold text-indigo-700 dark:text-indigo-300">↗ Copy</div>
-                            </div>
-                          </div>
+                                                    {(() => {
+                            const ex = getModuleVisualExample(activeCurrMod);
+                            return (
+                              <div className="mt-3 rounded-xl border border-slate-300/80 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-950 text-[10px]">
+                                <div className="bg-emerald-700 text-white px-2.5 py-1 flex items-center justify-between font-bold">
+                                  <span>Visual Contoh Nyata ({prog.excelVer})</span>
+                                  <span className="font-mono text-emerald-200">Hasil {ex.resultCell} = {ex.resultValue}</span>
+                                </div>
+                                <div className="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 font-mono text-indigo-700 dark:text-indigo-300 overflow-x-auto whitespace-nowrap">
+                                  <span className="text-slate-400 mr-1.5">fx</span>{ex.formula}
+                                </div>
+                                <div className="overflow-x-auto">
+                                  <table className="w-full font-mono border-collapse">
+                                    <thead>
+                                      <tr className="bg-slate-200/70 dark:bg-slate-800/80 text-slate-500 text-[9px]">
+                                        <th className="w-6 py-0.5 border-r border-b border-slate-300/70 dark:border-slate-700"></th>
+                                        {["A", "B", "C"].map((letter) => (
+                                          <th key={letter} className="py-0.5 px-2 border-r border-b border-slate-300/70 dark:border-slate-700 text-center font-extrabold">{letter}</th>
+                                        ))}
+                                        <th className="py-0.5 px-2 border-b border-slate-300/70 dark:border-slate-700 text-center font-extrabold text-emerald-600">D</th>
+                                      </tr>
+                                      <tr className="bg-slate-100/80 dark:bg-slate-900/70 font-sans font-bold text-slate-600 dark:text-slate-300">
+                                        <th className="py-1 text-center border-r border-b border-slate-200 dark:border-slate-800 text-slate-400 font-mono">1</th>
+                                        {ex.columns.map((c) => (
+                                          <th key={c} className="px-2 py-1 text-left border-r border-b border-slate-200 dark:border-slate-800">{c}</th>
+                                        ))}
+                                        <th className="px-2 py-1 text-left border-b border-slate-200 dark:border-slate-800 text-emerald-700 dark:text-emerald-300">Hasil (fx)</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {ex.rows.map((row, ri) => (
+                                        <tr key={ri}>
+                                          <td className="py-1 text-center border-r border-b border-slate-200 dark:border-slate-800 text-slate-400">{ri + 2}</td>
+                                          {row.map((val, ci) => (
+                                            <td key={ci} className="px-2 py-1 border-r border-b border-slate-200 dark:border-slate-800 whitespace-nowrap">
+                                              {typeof val === "number" ? val.toLocaleString("id-ID") : val}
+                                            </td>
+                                          ))}
+                                          <td className={`px-2 py-1 border-b border-slate-200 dark:border-slate-800 whitespace-nowrap font-bold ${ri === 0 ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300" : "text-slate-400"}`}>
+                                            {ri === 0 ? ex.resultValue : ""}
+                                          </td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                                <div className="px-2.5 py-1.5 bg-emerald-50/50 dark:bg-emerald-950/20 text-[10px] text-slate-700 dark:text-slate-300 font-sans">
+                                  <strong>Penjelasan:</strong> {ex.explanation}
+                                </div>
+                              </div>
+                            );
+                          })()}
                           {(prog.excelVer === "Excel 2019" || prog.excelVer === "Excel 2016 / Older") && (
                             <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-300/70 text-[10px] text-amber-800 dark:text-amber-200">
                               💡 <strong>Kompatibilitas {prog.excelVer}:</strong> Gunakan <code>INDEX/MATCH</code>, <code>SUMIFS</code>, atau <code>IFERROR</code> sebagai pengganti fungsi dinamis 365 (seperti <code>XLOOKUP</code> / <code>FILTER</code>).
@@ -3788,67 +3963,109 @@ export default function PlatformAppPage() {
                           <div className="text-[11px] text-slate-600 dark:text-slate-300 mb-1.5">
                             {activeCurrMod.practice[0] || "Coba ketik rumus Excel di bawah ini lalu klik Jalankan & Nilai."}
                           </div>
-                          <div className="rounded-xl border border-slate-300 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-950 text-[11px]">
-                            <div className="bg-slate-100 dark:bg-slate-900 px-2.5 py-1.5 flex items-center gap-2 border-b border-slate-200 dark:border-slate-800">
-                              <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-mono font-bold text-[10px]">D2</span>
-                              <span className="font-mono text-indigo-600 dark:text-indigo-300 font-bold">fx</span>
-                              <input
-                                value={quickSimFormula}
-                                onChange={(e) => setQuickSimFormula(e.target.value)}
-                                placeholder={activeCurrMod.syntaxList[0]?.code || "=SUM(B2:B4)"}
-                                className="flex-1 bg-transparent font-mono focus:outline-none text-[11px]"
-                              />
-                              <button
-                                onClick={() => {
-                                  const raw = quickSimFormula.trim().toUpperCase();
-                                  const primaryFn = (activeCurrMod.functions[0] || "SUM").toUpperCase().replace(/[^A-Z0-9.]/g, "");
-                                  const altMatch = (prog.excelVer === "Excel 2016 / Older" || prog.excelVer === "Excel 2019") && primaryFn === "XLOOKUP" && (raw.includes("INDEX(") || raw.includes("VLOOKUP("));
-                                  if (!raw) {
-                                    setQuickSimFeedback({ ok: false, errCode: "#EMPTY!", detail: "Rumus masih kosong. Awali dengan tanda = lalu nama fungsi Excel.", expected: activeCurrMod.syntaxList[0]?.code || "=SUM(B2:B4)" });
-                                    playError();
-                                  } else if (!raw.startsWith("=")) {
-                                    setQuickSimFeedback({ ok: false, errCode: "TEKS BIASA", detail: `Tanpa tanda = di awal, Excel hanya menganggap "${quickSimFormula}" sebagai teks biasa dan TIDAK menghitung apa pun.`, expected: `=${quickSimFormula.trim()}` });
-                                    playError();
-                                  } else if (raw.includes("XLOOKUP") && (prog.excelVer === "Excel 2016 / Older" || prog.excelVer === "Excel 2019")) {
-                                    setQuickSimFeedback({ ok: false, errCode: "#NAME?", detail: `Lingkungan kamu diset ke ${prog.excelVer} yang belum mendukung XLOOKUP. Di Excel lama hasilnya muncul #NAME?!`, expected: "=INDEX(C2:C4,MATCH(A2,A2:A4,0)) atau =VLOOKUP(...)" });
-                                    playError();
-                                  } else if (raw.includes(primaryFn) || altMatch || activeCurrMod.functions.some((fn) => raw.includes(fn.toUpperCase().replace(/[^A-Z0-9.]/g, "")))) {
-                                    setQuickSimFeedback({ ok: true, errCode: "✓ VALID", detail: `Mantap! Rumus diterima dan sesuai kompetensi modul ${activeCurrMod.id} (${prog.excelVer}).`, expected: activeCurrMod.syntaxList[0]?.code || raw });
-                                    playSuccess();
-                                  } else {
-                                    setQuickSimFeedback({ ok: false, errCode: "#VALUE! / KURANG TEPAT", detail: `Fungsi utama yang disarankan untuk modul ini adalah ${activeCurrMod.functions.slice(0, 2).join(" atau ")}. Jika pakai fungsi yang salah, hasil kalkulasi bisa meleset atau memunculkan #VALUE! / #N/A.`, expected: activeCurrMod.syntaxList[0]?.code || `=${primaryFn}(...)` });
-                                    playError();
-                                  }
-                                }}
-                                className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold text-[10px] shrink-0"
-                              >
-                                Jalankan &amp; Nilai
-                              </button>
-                            </div>
-                            <div className="grid grid-cols-4 font-mono text-[10px]">
-                              <div className="px-2 py-1 bg-slate-50 dark:bg-slate-900/60 font-bold border-r border-b border-slate-200 dark:border-slate-800">A (Produk)</div>
-                              <div className="px-2 py-1 bg-slate-50 dark:bg-slate-900/60 font-bold border-r border-b border-slate-200 dark:border-slate-800">B (Nilai)</div>
-                              <div className="px-2 py-1 bg-slate-50 dark:bg-slate-900/60 font-bold border-r border-b border-slate-200 dark:border-slate-800">C (Status)</div>
-                              <div className="px-2 py-1 bg-emerald-50 dark:bg-emerald-950/40 font-bold border-b border-slate-200 dark:border-slate-800 text-emerald-700 dark:text-emerald-300">D (Output)</div>
-                              <div className="px-2 py-1 border-r border-b border-slate-200 dark:border-slate-800">SKU-01</div>
-                              <div className="px-2 py-1 border-r border-b border-slate-200 dark:border-slate-800">120000</div>
-                              <div className="px-2 py-1 border-r border-b border-slate-200 dark:border-slate-800">Paid</div>
-                              <div className={`px-2 py-1 border-b border-slate-200 dark:border-slate-800 font-bold ${quickSimFeedback ? (quickSimFeedback.ok ? "bg-emerald-100/80 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300" : "bg-rose-100/80 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300") : "text-slate-400"}`}>
-                                {quickSimFeedback ? quickSimFeedback.errCode : "Menunggu..."}
-                              </div>
-                            </div>
-                          </div>
-                          {quickSimFeedback && (
-                            <div className={`mt-2 p-2.5 rounded-lg text-[11px] border space-y-1 ${quickSimFeedback.ok ? "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 text-emerald-900 dark:text-emerald-100" : "bg-rose-50 dark:bg-rose-950/30 border-rose-300 text-rose-900 dark:text-rose-100"}`}>
-                              <div className="font-extrabold">{quickSimFeedback.ok ? "✓ Hasil Simulasi Benar!" : `✗ Terjadi Error: ${quickSimFeedback.errCode}`}</div>
-                              <div>{quickSimFeedback.detail}</div>
-                              {!quickSimFeedback.ok && (
-                                <div className="font-mono text-[10px] pt-1">
-                                  <strong>Seharusnya:</strong> <code>{quickSimFeedback.expected}</code>
+                          {(() => {
+                            const ex = getModuleVisualExample(activeCurrMod);
+                            const insertRef = (ref: string) => {
+                              setQuickSimFormula((prev) => (prev ? `${prev}${ref}` : `=${ref}`));
+                              playUiClick();
+                            };
+                            return (
+                              <>
+                                <div className="rounded-xl border border-slate-300 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-950 text-[11px]">
+                                  <div className="bg-slate-100 dark:bg-slate-900 px-2.5 py-1.5 flex items-center gap-2 border-b border-slate-200 dark:border-slate-800">
+                                    <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-mono font-bold text-[10px]">{ex.resultCell}</span>
+                                    <span className="font-mono text-indigo-600 dark:text-indigo-300 font-bold">fx</span>
+                                    <input
+                                      value={quickSimFormula}
+                                      onChange={(e) => setQuickSimFormula(e.target.value)}
+                                      placeholder={`Contoh: ${ex.formula}`}
+                                      className="flex-1 bg-transparent font-mono focus:outline-none text-[11px]"
+                                    />
+                                    <button
+                                      onClick={() => {
+                                        const raw = quickSimFormula.trim().toUpperCase();
+                                        const primaryFn = (activeCurrMod.functions[0] || "SUM").toUpperCase().replace(/[^A-Z0-9.]/g, "");
+                                        const altMatch = (prog.excelVer === "Excel 2016 / Older" || prog.excelVer === "Excel 2019") && primaryFn === "XLOOKUP" && (raw.includes("INDEX(") || raw.includes("VLOOKUP("));
+                                        const openP = (raw.match(/\(/g) || []).length;
+                                        const closeP = (raw.match(/\)/g) || []).length;
+                                        if (!raw) {
+                                          setQuickSimFeedback({ ok: false, errCode: "#EMPTY!", detail: "Rumus masih kosong. Awali dengan tanda = lalu ketik atau klik sel di tabel.", expected: ex.formula });
+                                          playError();
+                                        } else if (!raw.startsWith("=")) {
+                                          setQuickSimFeedback({ ok: false, errCode: "TEKS BIASA", detail: `Tanpa tanda = di awal, Excel menganggap "${quickSimFormula}" sebagai teks biasa.`, expected: `=${quickSimFormula.trim()}` });
+                                          playError();
+                                        } else if (openP !== closeP) {
+                                          setQuickSimFeedback({ ok: false, errCode: "#VALUE!", detail: `Tanda kurung tidak seimbang: ada ${openP} "(" dan ${closeP} ")".`, expected: ex.formula });
+                                          playError();
+                                        } else if (raw.includes("XLOOKUP") && (prog.excelVer === "Excel 2016 / Older" || prog.excelVer === "Excel 2019")) {
+                                          setQuickSimFeedback({ ok: false, errCode: "#NAME?", detail: `Versi ${prog.excelVer} belum mendukung XLOOKUP sehingga muncul #NAME?!`, expected: "=INDEX(C2:C4,MATCH(A2,A2:A4,0))" });
+                                          playError();
+                                        } else if (raw.includes(primaryFn) || altMatch || activeCurrMod.functions.some((fn) => raw.includes(fn.toUpperCase().replace(/[^A-Z0-9.]/g, "")))) {
+                                          setQuickSimFeedback({ ok: true, errCode: ex.resultValue, detail: `Benar! ${ex.explanation}`, expected: ex.formula });
+                                          playSuccess();
+                                        } else {
+                                          setQuickSimFeedback({ ok: false, errCode: "#VALUE!", detail: `Fungsi utama untuk modul ini adalah ${activeCurrMod.functions.slice(0, 2).join(" atau ")}.`, expected: ex.formula });
+                                          playError();
+                                        }
+                                      }}
+                                      className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold text-[10px] shrink-0"
+                                    >
+                                      Jalankan &amp; Nilai
+                                    </button>
+                                  </div>
+                                  <div className="overflow-x-auto">
+                                    <table className="w-full font-mono text-[10px] border-collapse">
+                                      <thead>
+                                        <tr className="bg-slate-200/70 dark:bg-slate-800/80 text-slate-500 text-[9px]">
+                                          <th className="w-6 py-0.5 border-r border-b border-slate-300/70 dark:border-slate-700"></th>
+                                          {["A", "B", "C"].map((ltr) => (
+                                            <th key={ltr} onClick={() => insertRef(`${ltr}2:${ltr}${ex.rows.length + 1}`)} title={`Klik untuk memasukkan ${ltr}2:${ltr}${ex.rows.length + 1}`} className="py-0.5 px-2 border-r border-b border-slate-300/70 dark:border-slate-700 text-center font-extrabold cursor-pointer hover:bg-indigo-100 dark:hover:bg-indigo-900/50">{ltr}</th>
+                                          ))}
+                                          <th className="py-0.5 px-2 border-b border-slate-300/70 dark:border-slate-700 text-center font-extrabold text-emerald-600">D</th>
+                                        </tr>
+                                        <tr className="bg-slate-50 dark:bg-slate-900/60 font-sans font-bold">
+                                          <th className="py-1 border-r border-b border-slate-200 dark:border-slate-800 text-slate-400 font-mono">1</th>
+                                          {ex.columns.map((c) => (
+                                            <th key={c} className="px-2 py-1 text-left border-r border-b border-slate-200 dark:border-slate-800">{c}</th>
+                                          ))}
+                                          <th className="px-2 py-1 text-left border-b border-slate-200 dark:border-slate-800 text-emerald-700 dark:text-emerald-300">Output</th>
+                                        </tr>
+                                      </thead>
+                                      <tbody>
+                                        {ex.rows.map((row, ri) => (
+                                          <tr key={ri}>
+                                            <td className="py-1 text-center border-r border-b border-slate-200 dark:border-slate-800 text-slate-400">{ri + 2}</td>
+                                            {row.map((val, ci) => {
+                                              const ref = `${["A", "B", "C"][ci]}${ri + 2}`;
+                                              return (
+                                                <td key={ci} onClick={() => insertRef(ref)} title={`Klik untuk memasukkan ${ref}`} className="px-2 py-1 border-r border-b border-slate-200 dark:border-slate-800 whitespace-nowrap cursor-pointer hover:bg-indigo-50 dark:hover:bg-indigo-950/40">
+                                                  {typeof val === "number" ? val.toLocaleString("id-ID") : val}
+                                                </td>
+                                              );
+                                            })}
+                                            <td className={`px-2 py-1 border-b border-slate-200 dark:border-slate-800 font-bold ${ri === 0 && quickSimFeedback ? (quickSimFeedback.ok ? "bg-emerald-100/80 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300" : "bg-rose-100/80 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300") : "text-slate-400"}`}>
+                                              {ri === 0 ? (quickSimFeedback ? quickSimFeedback.errCode : "Menunggu...") : ""}
+                                            </td>
+                                          </tr>
+                                        ))}
+                                      </tbody>
+                                    </table>
+                                  </div>
                                 </div>
-                              )}
-                            </div>
-                          )}
+                                {quickSimFeedback && (
+                                  <div className={`mt-2 p-2.5 rounded-lg text-[11px] border space-y-1 ${quickSimFeedback.ok ? "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 text-emerald-900 dark:text-emerald-100" : "bg-rose-50 dark:bg-rose-950/30 border-rose-300 text-rose-900 dark:text-rose-100"}`}>
+                                    <div className="font-extrabold">{quickSimFeedback.ok ? `✓ Hasil: ${quickSimFeedback.errCode}` : `✗ Error: ${quickSimFeedback.errCode}`}</div>
+                                    <div>{quickSimFeedback.detail}</div>
+                                    {!quickSimFeedback.ok && (
+                                      <div className="font-mono text-[10px] pt-1">
+                                        <strong>Contoh benar:</strong> <code>{quickSimFeedback.expected}</code>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </>
+                            );
+                          })()}
                         </div>
                       </div>
 
@@ -3906,12 +4123,51 @@ export default function PlatformAppPage() {
                           </div>
                         </div>
 
-                        <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-white/95 dark:bg-slate-950">
-                          <div className="max-h-60 overflow-auto">
-                            <table className="w-full text-[11px] font-mono border-collapse min-w-[440px]">
-                              <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10">
-                                <tr>
-                                  <th className="w-8 px-2 py-1.5 text-center border-b border-r border-slate-200 dark:border-slate-700 text-slate-400">#</th>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                          <span>💡 <strong>Tips cepat:</strong> Klik huruf kolom (mis. <code>E</code>) atau <strong>klik &amp; drag sel</strong> di tabel untuk memasukkan referensi sel (mis. <code>E5:E28</code>) langsung ke kolom <code>fx</code>!</span>
+                        </div>
+
+                        <div
+                          className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-white/95 dark:bg-slate-950 select-none"
+                          onMouseUp={() => {
+                            if (isDraggingCells && dragStart && dragEnd) {
+                              const colLtr = (c: number) => String.fromCharCode(65 + c);
+                              const r1 = Math.min(dragStart.r, dragEnd.r) + 5;
+                              const r2 = Math.max(dragStart.r, dragEnd.r) + 5;
+                              const c1 = Math.min(dragStart.c, dragEnd.c);
+                              const c2 = Math.max(dragStart.c, dragEnd.c);
+                              const ref = r1 === r2 && c1 === c2
+                                ? `${colLtr(c1)}${r1}`
+                                : `${colLtr(c1)}${r1}:${colLtr(c2)}${r2}`;
+                              setFormula((prev) => (prev ? `${prev}${ref}` : `=${ref}`));
+                              playUiClick();
+                            }
+                            setIsDraggingCells(false);
+                          }}
+                          onMouseLeave={() => setIsDraggingCells(false)}
+                        >
+                          <div className="max-h-64 overflow-auto">
+                            <table className="w-full text-[11px] font-mono border-collapse min-w-[460px]">
+                              <thead className="sticky top-0 z-10">
+                                <tr className="bg-slate-200/90 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                                  <th className="w-9 px-2 py-1 text-center border-b border-r border-slate-300 dark:border-slate-700 text-[10px]"></th>
+                                  {linkedEx.columns.map((col, idx) => {
+                                    const ltr = String.fromCharCode(65 + idx);
+                                    const rangeRef = `${ltr}5:${ltr}${4 + linkedEx.rows.length}`;
+                                    return (
+                                      <th
+                                        key={`ltr-${ltr}`}
+                                        onClick={() => { setFormula((prev) => (prev ? `${prev}${rangeRef}` : `=${rangeRef}`)); playUiClick(); }}
+                                        title={`Klik untuk menyisipkan range ${rangeRef}`}
+                                        className="px-2.5 py-1 text-center font-extrabold text-[10px] border-b border-r last:border-r-0 border-slate-300 dark:border-slate-700 cursor-pointer hover:bg-indigo-200/70 dark:hover:bg-indigo-900/60"
+                                      >
+                                        {ltr}
+                                      </th>
+                                    );
+                                  })}
+                                </tr>
+                                <tr className="bg-slate-100 dark:bg-slate-800/90">
+                                  <th className="w-9 px-2 py-1.5 text-center border-b border-r border-slate-200 dark:border-slate-700 text-slate-400 text-[10px]">4</th>
                                   {linkedEx.columns.map((col, idx) => (
                                     <th key={col} className={`px-2.5 py-1.5 text-left border-b border-r last:border-r-0 border-slate-200 dark:border-slate-700 font-sans font-bold ${idx === linkedEx.columns.length - 1 ? "bg-indigo-100/80 dark:bg-indigo-900/50 text-brand-light" : "text-slate-600 dark:text-slate-300"}`}>
                                       {col}
@@ -3921,15 +4177,31 @@ export default function PlatformAppPage() {
                               </thead>
                               <tbody>
                                 {linkedEx.rows.map((row, rIdx) => (
-                                  <tr key={rIdx} className={rIdx === 0 ? "bg-indigo-50/50 dark:bg-indigo-950/30" : rIdx % 2 === 1 ? "bg-slate-50/40 dark:bg-slate-900/30" : ""}>
-                                    <td className="px-2 py-1 text-center text-slate-400 border-b border-r border-slate-200/70 dark:border-slate-800">{rIdx + 5}</td>
+                                  <tr key={rIdx} className={rIdx === 0 ? "bg-indigo-50/40 dark:bg-indigo-950/20" : rIdx % 2 === 1 ? "bg-slate-50/40 dark:bg-slate-900/30" : ""}>
+                                    <td className="px-2 py-1 text-center text-slate-400 font-bold border-b border-r border-slate-200/70 dark:border-slate-800 bg-slate-100/50 dark:bg-slate-900/50">{rIdx + 5}</td>
                                     {row.map((val, cIdx) => {
                                       const isTarget = cIdx === row.length - 1 && rIdx === 0;
+                                      const inDrag = dragStart && dragEnd &&
+                                        rIdx >= Math.min(dragStart.r, dragEnd.r) && rIdx <= Math.max(dragStart.r, dragEnd.r) &&
+                                        cIdx >= Math.min(dragStart.c, dragEnd.c) && cIdx <= Math.max(dragStart.c, dragEnd.c);
                                       const showVal = isTarget && diagnosis?.ok && diagnosis.previewValue
                                         ? diagnosis.previewValue
                                         : typeof val === "number" ? val.toLocaleString("id-ID") : val;
                                       return (
-                                        <td key={cIdx} className={`px-2.5 py-1 border-b border-r last:border-r-0 border-slate-200/70 dark:border-slate-800 whitespace-nowrap ${isTarget ? diagnosis?.ok ? "font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50/70" : "font-bold text-brand-light ring-2 ring-inset ring-brand-light" : ""}`}>
+                                        <td
+                                          key={cIdx}
+                                          onMouseDown={() => { setDragStart({ r: rIdx, c: cIdx }); setDragEnd({ r: rIdx, c: cIdx }); setIsDraggingCells(true); }}
+                                          onMouseEnter={() => { if (isDraggingCells) setDragEnd({ r: rIdx, c: cIdx }); }}
+                                          className={`px-2.5 py-1 border-b border-r last:border-r-0 border-slate-200/70 dark:border-slate-800 whitespace-nowrap cursor-crosshair ${
+                                            inDrag
+                                              ? "bg-sky-200/70 dark:bg-sky-900/60 ring-1 ring-inset ring-sky-500"
+                                              : isTarget
+                                                ? diagnosis?.ok
+                                                  ? "font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50/70"
+                                                  : "font-bold text-brand-light ring-2 ring-inset ring-brand-light"
+                                                : ""
+                                          }`}
+                                        >
                                           {showVal}
                                         </td>
                                       );
@@ -3954,13 +4226,58 @@ export default function PlatformAppPage() {
 
                         <div className="flex flex-wrap items-center gap-2">
                           <button onClick={checkFormula} className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold bg-brand-light text-white">Cek Formula</button>
-                          <button onClick={() => setHintsUsed((h) => Math.min(h + 1, 3))} disabled={hintsUsed >= 3} className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold glass-card disabled:opacity-50">
+                          <button onClick={() => { setHintsUsed((h) => Math.min(h + 1, 3)); playToggle(true); }} disabled={hintsUsed >= 3} className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold glass-card disabled:opacity-50">
                             Buka Hint ({hintsUsed}/3)
+                          </button>
+                          <button onClick={() => { setFormula(""); setDiagnosis(null); setHintsUsed(0); playUiClick(); }} className="bouncy-btn px-3 py-2 rounded-xl text-xs font-bold glass-card text-slate-500">
+                            Reset
                           </button>
                           <span className="text-xs font-bold text-slate-500">
                             Batas skor: {scoreCap}/100 · Gagal: {Math.min(modFails, 3)}/3
                           </span>
                         </div>
+
+                        {hintsUsed > 0 && (
+                          <div className="space-y-2">
+                            {hintsUsed >= 1 && (
+                              <div className="p-3 rounded-xl bg-amber-50/90 dark:bg-amber-950/35 border border-amber-300/80 dark:border-amber-700 text-xs text-amber-900 dark:text-amber-100">
+                                <strong>💡 Hint 1 (Fungsi yang Dipakai):</strong> Gunakan fungsi <code>{linkedEx.acceptedFunctions.join(" / ")}</code>. {linkedEx.clue}
+                              </div>
+                            )}
+                            {hintsUsed >= 2 && (
+                              <div className="p-3 rounded-xl bg-amber-50/90 dark:bg-amber-950/35 border border-amber-300/80 dark:border-amber-700 text-xs text-amber-900 dark:text-amber-100">
+                                <strong>🧭 Hint 2 (Rentang &amp; Argumen):</strong> Tabel berisi kolom <code>A–{String.fromCharCode(64 + linkedEx.columns.length)}</code> dan baris <code>5–{4 + linkedEx.rows.length}</code>. Minimal butuh <strong>{linkedEx.minArgs} argumen</strong> — klik atau drag sel langsung di tabel agar tidak salah ketik!
+                              </div>
+                            )}
+                            {hintsUsed >= 3 && (
+                              <div className="p-3 rounded-xl bg-indigo-50/90 dark:bg-indigo-950/40 border border-indigo-300/80 dark:border-indigo-700 text-xs text-indigo-950 dark:text-indigo-100 flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                  <strong>🔑 Hint 3 (Pola Rumus Benar):</strong> <code className="font-mono font-bold">{linkedEx.exampleFormula}</code>
+                                </div>
+                                <button
+                                  onClick={() => { setFormula(linkedEx.exampleFormula); playUiClick(); }}
+                                  className="px-2.5 py-1 rounded-lg bg-brand-light text-white font-bold text-[10px]"
+                                >
+                                  Salin ke fx
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {modFails >= 3 && !diagnosis?.ok && (
+                          <div className="p-3 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-700 text-xs text-emerald-900 dark:text-emerald-100 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <strong>🔓 Referensi Jawaban (3x Gagal):</strong> <code className="font-mono font-bold">{linkedEx.exampleFormula}</code> — {linkedEx.previewExplain}
+                            </div>
+                            <button
+                              onClick={() => { setFormula(linkedEx.exampleFormula); playUiClick(); }}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold text-[10px]"
+                            >
+                              Coba Rumus Ini
+                            </button>
+                          </div>
+                        )}
 
                         {diagnosis && (
                           <div className={`p-3.5 rounded-xl border text-xs space-y-1 ${diagnosis.ok ? "bg-emerald-50/90 dark:bg-emerald-950/35 border-emerald-300 text-emerald-900 dark:text-emerald-100" : "bg-rose-50/90 dark:bg-rose-950/35 border-rose-300 text-rose-900 dark:text-rose-100"}`}>
