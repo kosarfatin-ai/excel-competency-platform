@@ -127,7 +127,19 @@ const EXPANSION_FRAME_LABEL_MAP: Record<string, string> = {
 };
 
 const ALL_ACHIEVEMENTS: Achievement[] = [
-  ...ACHIEVEMENTS,
+  ...ACHIEVEMENTS.map((a) =>
+    a.id === "a1"
+      ? {
+          ...a,
+          desc: "Selesaikan bagian pertama modul M01 atau lulus asesmen modul pertamamu di menu Learn.",
+          descEn: "Complete the first part of module M01 or pass your first module assessment in Learn.",
+          unlockSteps: [
+            "Buka menu Learn",
+            "Selesaikan 1 bagian modul pertama (M01) atau lulus Mastery/Challenge Assessment pertama",
+          ],
+        }
+      : a
+  ),
   ...EXPANSION_ACHIEVEMENTS.map((e) => ({
     id: e.id,
     title: e.title,
@@ -200,6 +212,7 @@ interface ProjectDef {
 
 interface ActiveProjectSession {
   id: string;
+  sessionSeed?: string;
   startedAt: number;
   remainingSec: number;
   paused: boolean;
@@ -1540,6 +1553,14 @@ export default function PlatformAppPage() {
   const [mobileNav, setMobileNav] = useState(false);
   const [toast, setToast] = useState<string>("");
   const [lang, setLang] = useState<"ID" | "EN">("ID");
+  const [notifs, setNotifs] = useState<
+    { id: string; title: string; body: string; time: string; read: boolean; targetRoute?: RouteKey }[]
+  >([]);
+  const pushNotif = (title: string, body: string, targetRoute?: RouteKey) => {
+    const id = `n-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    setNotifs((prev) => [{ id, title, body, time, read: false, targetRoute }, ...prev].slice(0, 15));
+  };
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -1646,6 +1667,8 @@ export default function PlatformAppPage() {
         setDark(true);
         document.documentElement.classList.add("dark");
       }
+      const savedLang = localStorage.getItem("funcel_lang");
+      if (savedLang === "ID" || savedLang === "EN") setLang(savedLang);
       const rawUser = localStorage.getItem(USER_KEY);
       if (rawUser) {
         const parsed: StoredUser = JSON.parse(rawUser);
@@ -1981,10 +2004,12 @@ export default function PlatformAppPage() {
         if (raw < 1) {
           window.requestAnimationFrame(tick);
         } else {
+          const uniqueSeed = `${user?.email || "guest"}:${p.id}:${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
           setProg((prev) => ({
             ...prev,
             activeProject: {
               id: p.id,
+              sessionSeed: uniqueSeed,
               startedAt: Date.now(),
               remainingSec: p.durationMin * 60,
               paused: false,
@@ -1998,7 +2023,18 @@ export default function PlatformAppPage() {
           }));
           window.setTimeout(() => {
             setGenProject(null);
-            setOpenProjectView(true);
+            pushNotif(
+              lang === "ID" ? "Kasus Proyek Baru Siap!" : "New Project Case Ready!",
+              lang === "ID"
+                ? `Variasi kasus unik untuk "${p.title}" selesai dibuat. Klik untuk langsung mengerjakan.`
+                : `A fresh unique case for "${p.title}" is ready. Click to open it.`,
+              "projects"
+            );
+            showToast(
+              lang === "ID"
+                ? `Kasus baru "${p.title}" siap dikerjakan!`
+                : `New case "${p.title}" is ready!`
+            );
           }, 260);
         }
       };
@@ -2224,6 +2260,16 @@ export default function PlatformAppPage() {
     const masteredSet = new Set(prog.masteredModuleIds || []);
     const equipHist = new Set((prog.frameEquipHistory || []).map((x) => x.frameId));
 
+    // 0. Ensure a1 unlocks naturally on first Learn milestone
+    const hasFirstLearn =
+      Object.values(prog.completedModuleParts).reduce((s, arr) => s + arr.length, 0) >= 1 ||
+      (prog.completedLearnIds || []).length >= 1 ||
+      prog.solvedModules.length >= 1 ||
+      masteredSet.size >= 1;
+    if (!earnedSet.has("a1") && hasFirstLearn) {
+      toUnlock.push("a1");
+    }
+
     // 1. Existing a1-a39 badges with real progressKey metrics
     for (const a of ACHIEVEMENTS) {
       if (earnedSet.has(a.id)) continue;
@@ -2267,10 +2313,15 @@ export default function PlatformAppPage() {
       });
       const firstBadge = ALL_ACHIEVEMENTS.find((x) => x.id === toUnlock[0]);
       if (firstBadge) {
-        showToast(
+        const msg =
           toUnlock.length === 1
-            ? `🏆 Badge baru terbuka otomatis: ${firstBadge.title}!`
-            : `🏆 ${toUnlock.length} badge baru terbuka otomatis! Cek menu Achievements.`
+            ? `Selamat! Badge "${firstBadge.title}" (+${RARITY_POINTS[firstBadge.rarity]} pts) berhasil terbuka!`
+            : `${toUnlock.length} badge baru berhasil terbuka! Cek koleksimu di Achievements.`;
+        showToast(`🏆 ${msg}`);
+        pushNotif(
+          lang === "ID" ? "🏆 Badge Baru Terbuka!" : "🏆 New Badge Unlocked!",
+          msg,
+          "achievements"
         );
       }
     }
@@ -2531,12 +2582,20 @@ export default function PlatformAppPage() {
               Masuk / Daftar Gratis
             </button>
           )}
-          <Link
-            href="/"
-            className="block text-center text-[11px] font-semibold text-brand-light dark:text-brand-dark hover:underline"
-          >
-            ← Kembali ke Landing Page
-          </Link>
+          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
+            <Link
+              href="/"
+              className="text-brand-light dark:text-brand-dark hover:underline"
+            >
+              {lang === "ID" ? "← Landing Page" : "← Home"}
+            </Link>
+            <Link
+              href="/privacy"
+              className="text-slate-500 hover:text-brand-light dark:hover:text-brand-dark hover:underline"
+            >
+              Privacy Policy
+            </Link>
+          </div>
         </div>
       </aside>
 
@@ -2569,31 +2628,81 @@ export default function PlatformAppPage() {
               <button
                 onClick={() => setNotifOpen((v) => !v)}
                 aria-label="Notifications"
-                title="Notifikasi"
+                title={lang === "ID" ? "Notifikasi" : "Notifications"}
                 className="bouncy-btn relative w-8 h-8 rounded-full glass-card flex items-center justify-center text-xs font-bold"
               >
                 🔔
-                <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900" />
+                {notifs.some((n) => !n.read) && (
+                  <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900" />
+                )}
               </button>
               {notifOpen && (
-                <div className="absolute right-0 mt-2 w-72 glass-card rounded-2xl p-3.5 shadow-2xl z-40 space-y-2 text-xs">
+                <div className="absolute right-0 mt-2 w-80 glass-card rounded-2xl p-3.5 shadow-2xl z-40 space-y-2 text-xs">
                   <div className="flex justify-between items-center font-extrabold">
                     <span>{lang === "ID" ? "Notifikasi" : "Notifications"}</span>
-                    <button onClick={() => setNotifOpen(false)} className="text-slate-400">✕</button>
+                    <div className="flex items-center gap-2">
+                      {notifs.some((n) => !n.read) && (
+                        <button
+                          onClick={() => setNotifs((prev) => prev.map((n) => ({ ...n, read: true })))}
+                          className="text-[10px] font-bold text-brand-light hover:underline"
+                        >
+                          {lang === "ID" ? "Tandai dibaca" : "Mark all read"}
+                        </button>
+                      )}
+                      <button onClick={() => setNotifOpen(false)} className="text-slate-400">✕</button>
+                    </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40">
-                    <div className="font-bold">Baseline v1.0 Aktif</div>
-                    <div className="text-[11px] text-slate-600 dark:text-slate-300">Akun baru dimulai bersih dari 0%. Data tersimpan lokal sampai backend Supabase aktif.</div>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30">
-                    <div className="font-bold">Aturan Pause &amp; Deadline (FRS FR-14)</div>
-                    <div className="text-[11px] text-slate-600 dark:text-slate-300">Pause menyimpan progres sesi sementara; ekstensi deadline resmi memerlukan persetujuan admin.</div>
+                  <div className="max-h-72 overflow-y-auto space-y-2">
+                    {notifs.map((n) => (
+                      <button
+                        key={n.id}
+                        onClick={() => {
+                          setNotifs((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
+                          if (n.targetRoute) {
+                            setRoute(n.targetRoute);
+                            if (n.targetRoute === "projects" && prog.activeProject) setOpenProjectView(true);
+                          }
+                          setNotifOpen(false);
+                        }}
+                        className={`w-full text-left p-2.5 rounded-xl border transition ${
+                          n.read
+                            ? "bg-white/40 dark:bg-slate-800/30 border-transparent"
+                            : "bg-indigo-50/80 dark:bg-indigo-950/50 border-indigo-200/70 dark:border-indigo-700/60"
+                        }`}
+                      >
+                        <div className="flex justify-between gap-2">
+                          <span className="font-bold">{n.title}</span>
+                          <span className="text-[10px] text-slate-400 shrink-0">{n.time}</span>
+                        </div>
+                        <div className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">{n.body}</div>
+                      </button>
+                    ))}
+                    <div className="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/50 dark:border-emerald-800/40">
+                      <div className="font-bold">
+                        {lang === "ID" ? "Pengingat Progresmu" : "Your Progress Reminder"}
+                      </div>
+                      <div className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+                        {lang === "ID"
+                          ? `Mastery: ${(prog.masteredModuleIds || []).length}/${CURRICULUM_MODULES.length} modul · Badge: ${earnedList.length}/${ALL_ACHIEVEMENTS.length}. Lanjutkan 1 langkah hari ini untuk membuka badge berikutnya!`
+                          : `Mastery: ${(prog.masteredModuleIds || []).length}/${CURRICULUM_MODULES.length} modules · Badges: ${earnedList.length}/${ALL_ACHIEVEMENTS.length}. Take one step today to unlock your next badge!`}
+                      </div>
+                    </div>
                   </div>
                 </div>
               )}
             </div>
             <button
-              onClick={() => setLang((l) => (l === "ID" ? "EN" : "ID"))}
+              onClick={() =>
+                setLang((l) => {
+                  const next = l === "ID" ? "EN" : "ID";
+                  try {
+                    localStorage.setItem("funcel_lang", next);
+                  } catch {
+                    // ignore
+                  }
+                  return next;
+                })
+              }
               className="bouncy-btn px-2 py-1.5 rounded-full text-[11px] font-black glass-card"
               title="Switch ID / EN"
             >
@@ -2652,7 +2761,7 @@ export default function PlatformAppPage() {
                 </h1>
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
                   {completedPartsCount === 0 && prog.completedProjects.length === 0
-                    ? "Akun baru siap dipakai! Mulai dari modul pertama atau buka simulasi proyek."
+                    ? (lang === "ID" ? "Akun baru siap dipakai! Mulai dari modul pertama atau buka simulasi proyek." : "Your workspace is ready! Start with module M01 or launch a business simulation.")
                     : "Progres belajar dipisahkan tegas dari penguasaan kompetensi (40/35/25)."}
                 </p>
               </div>
@@ -2708,28 +2817,28 @@ export default function PlatformAppPage() {
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div className="glass-card rounded-2xl p-5 space-y-3">
-                  <h2 className="text-base font-extrabold">Langkah Berikutnya</h2>
+                  <h2 className="text-base font-extrabold">{lang === "ID" ? "Langkah Berikutnya" : "Next Steps"}</h2>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
-                    Pilih dari <strong>{CURRICULUM_MODULES.length} modul belajar</strong> (Intermediate &amp; Advanced) atau mulai salah satu dari <strong>{PROJECTS.length} simulasi proyek bisnis</strong>.
+                    {lang === "ID" ? <>Pilih dari <strong>{CURRICULUM_MODULES.length} modul belajar</strong> (Intermediate &amp; Advanced) atau mulai salah satu dari <strong>{PROJECTS.length} simulasi proyek bisnis</strong>.</> : <>Choose from <strong>{CURRICULUM_MODULES.length} curated modules</strong> (Intermediate &amp; Advanced) or start one of <strong>{PROJECTS.length} business project simulations</strong>.</>}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <button
                       onClick={() => setRoute("learn")}
                       className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold bg-brand-light text-white"
                     >
-                      Buka Learn ({CURRICULUM_MODULES.length} Modul) →
+                      {lang === "ID" ? `Buka Learn (${CURRICULUM_MODULES.length} Modul) →` : `Open Learn (${CURRICULUM_MODULES.length} Modules) →`}
                     </button>
                     <button
                       onClick={() => setRoute("projects")}
                       className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold glass-card"
                     >
-                      Lihat {PROJECTS.length} Proyek
+                      {lang === "ID" ? `Lihat ${PROJECTS.length} Proyek` : `View ${PROJECTS.length} Projects`}
                     </button>
                   </div>
                 </div>
                 <div className="glass-card rounded-2xl p-5 space-y-3">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-base font-extrabold">Badge Pilihanmu</h2>
+                    <h2 className="text-base font-extrabold">{lang === "ID" ? "Badge Pilihanmu" : "Highlighted Badges"}</h2>
                     <span className="text-[11px] font-bold text-brand-light">
                       {prog.highlighted.length} / {MAX_HIGHLIGHTED_BADGES}
                     </span>
@@ -3566,7 +3675,7 @@ export default function PlatformAppPage() {
                 );
                 const estScore = Math.max(0, earnedTaskPts - pausePenalty);
 
-                const userSeed = user?.email || user?.name || "guest-session";
+                const userSeed = ap.sessionSeed || `${user?.email || user?.name || "guest-session"}:${ap.startedAt}`;
                 const pack = generateProjectPack(activeProjectDef.id, userSeed);
 
                 const downloadStarterCSV = () => {
@@ -4006,7 +4115,7 @@ export default function PlatformAppPage() {
             <div className="space-y-5">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <h1 className="text-xl sm:text-2xl font-black">Koleksi {ACHIEVEMENTS.length + EXPANSION_ACHIEVEMENTS.length} Achievement</h1>
+                  <h1 className="text-xl sm:text-2xl font-black">{lang === "ID" ? `Koleksi ${ALL_ACHIEVEMENTS.length} Achievement` : `${ALL_ACHIEVEMENTS.length} Achievement Collection`}</h1>
                   <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
                     {earnedList.length} / {ACHIEVEMENTS.length + EXPANSION_ACHIEVEMENTS.length} terbuka · {earnedPoints} pts · Klik kartu untuk preview 3D tilt, Download &amp; Share.
                   </p>
@@ -4086,9 +4195,9 @@ export default function PlatformAppPage() {
           {route === "leaderboard" && (
             <div className="space-y-5">
               <div>
-                <h1 className="text-xl sm:text-2xl font-black">Leaderboard (5 Kategori)</h1>
+                <h1 className="text-xl sm:text-2xl font-black">{lang === "ID" ? "Leaderboard (5 Kategori)" : "Leaderboard (5 Categories)"}</h1>
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                  Tidak ada data user palsu. Peringkat hanya menampilkan peserta asli yang sudah terdaftar.
+                  {lang === "ID" ? "Tidak ada data user palsu. Peringkat hanya menampilkan peserta asli yang sudah terdaftar." : "Zero fake users. Rankings show only real opted-in learners."}
                 </p>
               </div>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -4469,33 +4578,34 @@ export default function PlatformAppPage() {
         </div>
       )}
 
-      {/* Dynamic Project Case Generation Overlay (2-3s cubic ease-in-out UX) */}
+      {/* Non-blocking background Project Case Generation Pill */}
       {genProject && (
-        <div className="fixed inset-0 z-[90] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="glass-card rounded-3xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl">
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-500 text-white flex items-center justify-center text-2xl shadow-lg animate-pulse">
-              ⚙️
-            </div>
-            <div className="space-y-1">
-              <div className="text-[11px] font-extrabold uppercase tracking-wider text-brand-light">
-                Generating Unique Case
-              </div>
-              <h3 className="text-base font-black">{genProject.title}</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-300">{genProject.step}</p>
-            </div>
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-[11px] font-mono font-bold">
-                <span className="text-slate-500">Seed per akun</span>
-                <span className="text-brand-light tabular-nums">{genProject.pct}%</span>
-              </div>
-              <div className="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-purple-500 to-emerald-400"
-                  style={{ width: `${genProject.pct}%` }}
-                />
+        <div className="fixed bottom-4 right-4 z-[80] w-[calc(100%-2rem)] max-w-xs glass-card rounded-2xl p-4 shadow-2xl border border-indigo-400/40 space-y-2.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-8 h-8 shrink-0 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-500 text-white flex items-center justify-center text-sm animate-spin">
+                ⚙️
+              </span>
+              <div className="min-w-0">
+                <div className="text-[10px] font-extrabold uppercase tracking-wider text-brand-light">
+                  {lang === "ID" ? "Membuat Kasus Baru" : "Generating New Case"}
+                </div>
+                <div className="text-xs font-black truncate">{genProject.title}</div>
               </div>
             </div>
+            <span className="text-[11px] font-mono font-bold text-brand-light tabular-nums">
+              {genProject.pct}%
+            </span>
           </div>
+          <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-purple-500 to-emerald-400 transition-all"
+              style={{ width: `${genProject.pct}%` }}
+            />
+          </div>
+          <p className="text-[11px] text-slate-500 dark:text-slate-300 leading-snug">
+            {genProject.step} · {lang === "ID" ? "Kamu bebas pindah menu, notif akan muncul saat siap." : "Feel free to browse — we'll notify you when ready."}
+          </p>
         </div>
       )}
 
@@ -4642,6 +4752,50 @@ export default function PlatformAppPage() {
               );
             })()}
 
+            {!prog.earnedBadgeIds.includes(selectedAch.id) && (() => {
+              const cat = selectedAch.cat;
+              const isProfileBadge = selectedAch.id === "a50";
+              const isLbBadge = cat === "Ranking & Recognition";
+              const isProjectBadge =
+                cat === "Project Simulation" ||
+                cat === "Project Specialization" ||
+                cat === "Problem Solving & Quality";
+              const target: RouteKey = isProfileBadge
+                ? "profile"
+                : isLbBadge
+                  ? "leaderboard"
+                  : isProjectBadge
+                    ? "projects"
+                    : "learn";
+              const label =
+                lang === "ID"
+                  ? isProfileBadge
+                    ? "Atur Frame di Profile →"
+                    : isLbBadge
+                      ? "Lihat Peringkat di Leaderboard →"
+                      : isProjectBadge
+                        ? "Mulai Proyek di Project Simulation →"
+                        : "Kerjakan Task di Learn →"
+                  : isProfileBadge
+                    ? "Manage Frames in Profile →"
+                    : isLbBadge
+                      ? "Open Leaderboard →"
+                      : isProjectBadge
+                        ? "Start a Project Simulation →"
+                        : "Start Task in Learn →";
+              return (
+                <button
+                  onClick={() => {
+                    setRoute(target);
+                    setSelectedAch(null);
+                  }}
+                  className="bouncy-btn w-full py-2.5 rounded-xl text-xs font-extrabold bg-gradient-to-r from-brand-light to-violetx-light text-white shadow-md"
+                >
+                  {label}
+                </button>
+              );
+            })()}
+
             <button
               onClick={() => toggleHighlight(selectedAch.id)}
               disabled={!prog.earnedBadgeIds.includes(selectedAch.id)}
@@ -4755,27 +4909,51 @@ export default function PlatformAppPage() {
         </div>
       )}
 
-      {/* Help & Support Modal (FRS FR-22) */}
+      {/* Help & Support Modal — Actually useful & clickable! */}
       {supportOpen && (
         <div onClick={() => setSupportOpen(false)} className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-4">
           <div onClick={(e) => e.stopPropagation()} className="glass-card rounded-3xl max-w-md w-full p-5 space-y-3 shadow-2xl">
             <div className="flex justify-between items-center">
-              <h3 className="text-base font-extrabold">Help &amp; Support</h3>
+              <h3 className="text-base font-extrabold">{lang === "ID" ? "Bantuan & Panduan Cepat" : "Help & Quick Guide"}</h3>
               <button onClick={() => setSupportOpen(false)} className="w-8 h-8 rounded-lg font-bold">✕</button>
             </div>
             <div className="space-y-2 text-xs">
-              <div className="p-3 rounded-xl bg-white/60 dark:bg-slate-800/40">
-                <div className="font-bold">📘 Knowledge Base</div>
-                <div className="text-slate-500">Panduan XLOOKUP, Two-Way INDEX/MATCH, dan format upload workbook (.xlsx/.csv).</div>
-              </div>
-              <div className="p-3 rounded-xl bg-white/60 dark:bg-slate-800/40">
-                <div className="font-bold">🤖 AI Learning Assistant</div>
-                <div className="text-slate-500">Bantuan kontekstual bertahap (maks 3 hint per latihan di Learn Mode; nonaktif saat ujian).</div>
-              </div>
-              <div className="p-3 rounded-xl bg-white/60 dark:bg-slate-800/40">
-                <div className="font-bold">🎫 Tiket Support Manusia</div>
-                <div className="text-slate-500">Untuk kendala ekstensi deadline, akun, atau Appeal hasil penilaian (14 hari kalender).</div>
-              </div>
+              <button
+                onClick={() => { setRoute("learn"); setSupportOpen(false); }}
+                className="w-full text-left p-3 rounded-xl bg-white/60 dark:bg-slate-800/40 hover:border-brand-light border border-transparent transition"
+              >
+                <div className="font-bold">{lang === "ID" ? "📘 Buka Roadmap 20 Modul →" : "📘 Open 20-Module Roadmap →"}</div>
+                <div className="text-slate-500 mt-0.5">
+                  {lang === "ID"
+                    ? "Mulai dari M01 untuk membuka modul prasyarat, latihan rumus, dan Mastery Assessment."
+                    : "Start from M01 to unlock prerequisite modules, formula drills, and Mastery Assessments."}
+                </div>
+              </button>
+              <button
+                onClick={() => { setRoute("projects"); setSupportOpen(false); }}
+                className="w-full text-left p-3 rounded-xl bg-white/60 dark:bg-slate-800/40 hover:border-brand-light border border-transparent transition"
+              >
+                <div className="font-bold">{lang === "ID" ? "🧩 Cara Kerja Simulasi Proyek →" : "🧩 How Project Simulations Work →"}</div>
+                <div className="text-slate-500 mt-0.5">
+                  {lang === "ID"
+                    ? "Maks 1 proyek aktif. Setiap kali mulai baru, kasus & dataset dibuat ulang secara acak. Penilaian memakai rubrik 40/25/20/15."
+                    : "Max 1 active project. Every restart generates a fresh random case & dataset. Scored on the 40/25/20/15 rubric."}
+                </div>
+              </button>
+              <a
+                href="mailto:kosarfatin@gmail.com?subject=Bantuan%20FUNCEL"
+                className="block p-3 rounded-xl bg-white/60 dark:bg-slate-800/40 hover:border-brand-light border border-transparent transition"
+              >
+                <div className="font-bold">{lang === "ID" ? "✉️ Laporkan Bug / Hubungi Support →" : "✉️ Report a Bug / Contact Support →"}</div>
+                <div className="text-slate-500 mt-0.5">kosarfatin@gmail.com</div>
+              </a>
+              <Link
+                href="/privacy"
+                onClick={() => setSupportOpen(false)}
+                className="block p-2.5 text-center rounded-xl font-bold text-slate-500 hover:text-brand-light"
+              >
+                Privacy Policy →
+              </Link>
             </div>
           </div>
         </div>
