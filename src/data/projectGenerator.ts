@@ -789,8 +789,8 @@ export function generateProjectPack(projectId: string, userSeedKey: string): Gen
     for (let i = 1; i <= rowCount; i++) {
       const plan = pick(rng, plans);
       const r = rng();
-      let prev = plan.mrr;
-      let curr = plan.mrr;
+      let prev: number = plan.mrr;
+      let curr: number = plan.mrr;
       let tag = "Retained";
       if (r < 0.14) { curr = 0; tag = "Churn"; }
       else if (r < 0.34) { curr = Math.round(plan.mrr * (1.25 + rng() * 0.35)); tag = "Expansion"; }
