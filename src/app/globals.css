@@ -110,4 +110,44 @@ html.dark .glass-card {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-expansion_frames.css
+/* === FUNCEL Achievement Expansion v1.0 Avatar Frame Animations (a40-a56) === */
+@keyframes feSpinCW { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes feSpinCCW { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+@keyframes feAuraBreath { 0%, 100% { transform: scale(0.95); opacity: 0.55; } 50% { transform: scale(1.08); opacity: 1; } }
+@keyframes feBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes feRise { 0% { transform: translateY(14px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-36px); opacity: 0; } }
+@keyframes fePendulum { 0%, 100% { transform: rotate(-16deg); } 50% { transform: rotate(16deg); } }
+@keyframes feDashFlow { to { stroke-dashoffset: -40; } }
+@keyframes feTwinkle { 0%, 100% { transform: scale(0.75); opacity: 0.5; } 50% { transform: scale(1.18); opacity: 1; } }
+
+@keyframes feRingGlitch {
+  0%, 66%, 100% { transform: translate(0, 0) skewX(0deg); box-shadow: 0 0 14px 2px #0ea5e988; }
+  68% { transform: translate(-4px, 1px) skewX(-6deg); box-shadow: -5px 0 0 #22d3ee, 5px 0 0 #f43f5e, 0 0 22px #22d3ee; }
+  71% { transform: translate(4px, -2px) skewX(5deg); box-shadow: 5px 0 0 #22d3ee, -5px 0 0 #e879f9, 0 0 26px #f43f5e; }
+  74% { transform: translate(-2px, 0) skewX(-2deg); box-shadow: -3px 0 0 #e879f9, 3px 0 0 #38bdf8; }
+  77% { transform: translate(0, 0) skewX(0deg); box-shadow: 0 0 14px 2px #0ea5e988; }
+}
+@keyframes feRingSolar {
+  0%, 40%, 100% { transform: scale(1); filter: brightness(0.75); box-shadow: 0 0 12px 1px #020617, 0 0 18px 2px #f59e0b55; }
+  62% { transform: scale(1.07); filter: brightness(1.45); box-shadow: 0 0 38px 12px #fde047, 0 0 18px 5px #ffffff, inset 0 0 18px #fff; }
+  78% { transform: scale(1.02); filter: brightness(1.1); box-shadow: 0 0 22px 5px #f59e0baa; }
+}
+@keyframes feRingAbyss {
+  0%, 100% { transform: scale(0.98) rotate(-2deg); box-shadow: -6px 0 22px #06b6d4bb, 6px 0 22px #312e81bb; }
+  50% { transform: scale(1.05) rotate(2deg); box-shadow: 6px 0 28px #38bdf8dd, -6px 0 28px #818cf8dd; }
+}
+@keyframes feRingSilk {
+  0%, 100% { transform: scale(1) rotate(0deg); box-shadow: 0 0 18px 3px #f0abfc88, 0 0 32px 6px #fde68a44; }
+  50% { transform: scale(1.05) rotate(3deg); box-shadow: 0 0 30px 7px #f0abfcdd, 0 0 42px 10px #fde68a88; }
+}
+
+.fe-fx-glitch { animation: feRingGlitch 2.2s steps(1, end) infinite; }
+.fe-fx-solar { animation: feRingSolar 3.6s ease-in-out infinite; }
+.fe-fx-abyss { animation: feRingAbyss 2.8s ease-in-out infinite; }
+.fe-fx-silk { animation: feRingSilk 3.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fe-fx-glitch, .fe-fx-solar, .fe-fx-abyss, .fe-fx-silk {
+    animation: none !important;
+  }
+}
