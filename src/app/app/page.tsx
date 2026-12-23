@@ -429,8 +429,8 @@ const PROJECT_LAB: Record<string, ProjectLabData> = {
     taskFormulas: {
       t1: { prompt: "Ambil Unit Price dari 02_Product_Master berdasarkan SKU di C5", prefixes: ["=XLOOKUP(", "=VLOOKUP("], example: "=XLOOKUP(C5,'02_Product_Master'!$A$2:$A$13,'02_Product_Master'!$C$2:$C$13,0)" },
       t2: { prompt: "Hitung Gross Profit aman dari error (Revenue - COGS)", prefixes: ["=IFERROR(", "=E5-F5", "=(D5*E5)"], example: "=IFERROR((D5*E5)-(D5*F5),0)" },
-      t3: { prompt: "Total Revenue khusus wilayah Jakarta", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(G$2:G$61,B$2:B$61,"Jakarta")" },
-      t4: { prompt: "Tandai High Value jika Revenue >= 3000000", prefixes: ["=IF("], example: "=IF(G5>=3000000,"High Value","Standard")" },
+      t3: { prompt: "Total Revenue khusus wilayah Jakarta", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(G$2:G$61,B$2:B$61,\"Jakarta\")" },
+      t4: { prompt: "Tandai High Value jika Revenue >= 3000000", prefixes: ["=IF("], example: "=IF(G5>=3000000,\"High Value\",\"Standard\")" },
     },
   },
   "PRJ-INT-HR-002": {
@@ -445,9 +445,9 @@ const PROJECT_LAB: Record<string, ProjectLabData> = {
     csvFile: "Emp_ID,Dept_Raw,Present_Days,Late_Min,OT_Hours\nEMP-011,  finance ,22,0,3.5\nEMP-012,MARKETING  ,21,18,0.0\nEMP-013,  ops   ,22,5,4.0",
     taskFormulas: {
       t1: { prompt: "Bersihkan spasi & kapitalisasi nama departemen di B5", prefixes: ["=PROPER(TRIM(", "=TRIM("], example: "=PROPER(TRIM(B5))" },
-      t2: { prompt: "Hitung jumlah karyawan telat (>10 menit) di divisi Finance", prefixes: ["=COUNTIFS(", "=COUNTIF("], example: "=COUNTIFS(B$2:B$121,"Finance",C$2:C$121,">10")" },
-      t3: { prompt: "Status lembur otomatis jika OT_Hours >= 2", prefixes: ["=IF(", "=IFS("], example: "=IF(D5>=2,"Bayar Lembur","Reguler")" },
-      t4: { prompt: "Total jam lembur per divisi", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(D$2:D$121,B$2:B$121,"Finance")" },
+      t2: { prompt: "Hitung jumlah karyawan telat (>10 menit) di divisi Finance", prefixes: ["=COUNTIFS(", "=COUNTIF("], example: "=COUNTIFS(B$2:B$121,\"Finance\",C$2:C$121,\">10\")" },
+      t3: { prompt: "Status lembur otomatis jika OT_Hours >= 2", prefixes: ["=IF(", "=IFS("], example: "=IF(D5>=2,\"Bayar Lembur\",\"Reguler\")" },
+      t4: { prompt: "Total jam lembur per divisi", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(D$2:D$121,B$2:B$121,\"Finance\")" },
     },
   },
   "PRJ-INT-INV-003": {
@@ -462,8 +462,8 @@ const PROJECT_LAB: Record<string, ProjectLabData> = {
     csvFile: "SKU,Opening,Stock_In,Stock_Out,Safety_Stock\nSKU-101,10,120,110,25\nSKU-102,20,200,90,30\nSKU-103,5,80,75,15",
     taskFormulas: {
       t1: { prompt: "Ambil Safety Stock dari 02_SKU_Master berdasarkan SKU di A5", prefixes: ["=XLOOKUP(", "=VLOOKUP("], example: "=XLOOKUP(A5,'02_SKU_Master'!$A$2:$A$50,'02_SKU_Master'!$D$2:$D$50,0)" },
-      t2: { prompt: "Total barang keluar untuk SKU-101", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(C$2:C$100,A$2:A$100,"SKU-101")" },
-      t3: { prompt: "Buat label 'Reorder Now' jika Stok Akhir <= Safety Stock", prefixes: ["=IF("], example: "=IF(E5<=D5,"Reorder Now","OK")" },
+      t2: { prompt: "Total barang keluar untuk SKU-101", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(C$2:C$100,A$2:A$100,\"SKU-101\")" },
+      t3: { prompt: "Buat label 'Reorder Now' jika Stok Akhir <= Safety Stock", prefixes: ["=IF("], example: "=IF(E5<=D5,\"Reorder Now\",\"OK\")" },
       t4: { prompt: "Hitung nilai persediaan aman error", prefixes: ["=IFERROR(", "=E5*"], example: "=IFERROR(E5*F5,0)" },
     },
   },
@@ -479,9 +479,9 @@ const PROJECT_LAB: Record<string, ProjectLabData> = {
     csvFile: "Ship_ID,Origin,Dest,Service_Code,Weight_Kg,Delay_Hrs\nSHP-201,Jakarta,Surabaya,FREIGHT-EXP-01,120,0\nSHP-202,Bandung,Medan,FREIGHT-COLD-04,80,14\nSHP-203,Surabaya,Jakarta,FREIGHT-STD-02,200,3",
     taskFormulas: {
       t1: { prompt: "Two-Way lookup tarif berdasarkan Origin (B5) & Dest (C5)", prefixes: ["=IFERROR(INDEX(", "=INDEX("], example: "=IFERROR(INDEX('02_Rate_Matrix'!$B$2:$E$5,MATCH(B5,'02_Rate_Matrix'!$A$2:$A$5,0),MATCH(C5,'02_Rate_Matrix'!$B$1:$E$1,0)),0)" },
-      t2: { prompt: "Hitung jumlah pengiriman layanan wildcard *EXP*", prefixes: ["=COUNTIFS(", "=COUNTIF("], example: "=COUNTIFS(D$2:D$73,"*EXP*")" },
-      t3: { prompt: "Klasifikasi Critical Delay jika Delay_Hrs >= 12", prefixes: ["=IF("], example: "=IF(F5>=12,"Critical Delay","On SLA")" },
-      t4: { prompt: "Total biaya pengiriman layanan *COLD*", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(G$2:G$73,D$2:D$73,"*COLD*")" },
+      t2: { prompt: "Hitung jumlah pengiriman layanan wildcard *EXP*", prefixes: ["=COUNTIFS(", "=COUNTIF("], example: "=COUNTIFS(D$2:D$73,\"*EXP*\")" },
+      t3: { prompt: "Klasifikasi Critical Delay jika Delay_Hrs >= 12", prefixes: ["=IF("], example: "=IF(F5>=12,\"Critical Delay\",\"On SLA\")" },
+      t4: { prompt: "Total biaya pengiriman layanan *COLD*", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(G$2:G$73,D$2:D$73,\"*COLD*\")" },
     },
   },
   "PRJ-ADV-SAAS-002": {
@@ -495,9 +495,9 @@ const PROJECT_LAB: Record<string, ProjectLabData> = {
     ],
     csvFile: "Cust_ID,Cohort_Month,Plan,MRR_Prev,MRR_Curr\nC-001,2026-01,Pro,1500000,2000000\nC-002,2026-01,Starter,500000,0\nC-003,2026-02,Enterprise,5000000,5000000",
     taskFormulas: {
-      t1: { prompt: "Klasifikasi MRR Movement (Expansion / Churn / Retained)", prefixes: ["=IF(", "=IFS("], example: "=IF(E5=0,"Churn",IF(E5>D5,"Expansion","Retained"))" },
-      t2: { prompt: "Total Expansion MRR bulan berjalan", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(F$2:F$200,G$2:G$200,"Expansion")" },
-      t3: { prompt: "Hitung Churn Rate aman dari #DIV/0!", prefixes: ["=IFERROR("], example: "=IFERROR(SUMIFS(D$2:D$200,G$2:G$200,"Churn")/SUM(D$2:D$200),0)" },
+      t1: { prompt: "Klasifikasi MRR Movement (Expansion / Churn / Retained)", prefixes: ["=IF(", "=IFS("], example: "=IF(E5=0,\"Churn\",IF(E5>D5,\"Expansion\",\"Retained\"))" },
+      t2: { prompt: "Total Expansion MRR bulan berjalan", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(F$2:F$200,G$2:G$200,\"Expansion\")" },
+      t3: { prompt: "Hitung Churn Rate aman dari #DIV/0!", prefixes: ["=IFERROR("], example: "=IFERROR(SUMIFS(D$2:D$200,G$2:G$200,\"Churn\")/SUM(D$2:D$200),0)" },
       t4: { prompt: "Ambil nilai retensi Cohort via INDEX/MATCH", prefixes: ["=INDEX(", "=IFERROR(INDEX("], example: "=INDEX($B$2:$M$13,MATCH(A5,$A$2:$A$13,0),MATCH(B5,$B$1:$M$1,0))" },
     },
   },
@@ -512,10 +512,10 @@ const PROJECT_LAB: Record<string, ProjectLabData> = {
     ],
     csvFile: "GL_Code,Dept,Type,Budget,Actual\nGL-401,Sales,Revenue,500000000,540000000\nGL-602,Marketing,Cost,120000000,138000000\nGL-610,IT,Cost,80000000,74000000",
     taskFormulas: {
-      t1: { prompt: "Lookup nama Departemen dari GL_Code di A5", prefixes: ["=INDEX(", "=XLOOKUP(", "=VLOOKUP("], example: "=XLOOKUP(A5,'02_Budget_Plan'!$A$2:$A$50,'02_Budget_Plan'!$B$2:$B$50,"-")" },
+      t1: { prompt: "Lookup nama Departemen dari GL_Code di A5", prefixes: ["=INDEX(", "=XLOOKUP(", "=VLOOKUP("], example: "=XLOOKUP(A5,'02_Budget_Plan'!$A$2:$A$50,'02_Budget_Plan'!$B$2:$B$50,\"-\")" },
       t2: { prompt: "Hitung Variance (%) aman dari #DIV/0!", prefixes: ["=IFERROR("], example: "=IFERROR((E5-D5)/D5,0)" },
-      t3: { prompt: "Label Favorable/Unfavorable tergantung Type (Revenue vs Cost)", prefixes: ["=IF("], example: "=IF(C5="Revenue",IF(E5>=D5,"Favorable","Unfavorable"),IF(E5<=D5,"Favorable","Unfavorable"))" },
-      t4: { prompt: "Total deviasi biaya Unfavorable", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(F$2:F$100,G$2:G$100,"Unfavorable")" },
+      t3: { prompt: "Label Favorable/Unfavorable tergantung Type (Revenue vs Cost)", prefixes: ["=IF("], example: "=IF(C5=\"Revenue\",IF(E5>=D5,\"Favorable\",\"Unfavorable\"),IF(E5<=D5,\"Favorable\",\"Unfavorable\"))" },
+      t4: { prompt: "Total deviasi biaya Unfavorable", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(F$2:F$100,G$2:G$100,\"Unfavorable\")" },
     },
   },
 };
