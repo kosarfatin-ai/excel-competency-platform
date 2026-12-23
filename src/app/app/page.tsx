@@ -40,6 +40,12 @@ import {
   generateScenarioCsvSample,
   type ScenarioBlueprint,
 } from "@/data/scenarioLibrary";
+import {
+  EXPANSION_ACHIEVEMENTS,
+  EXPANSION_SUMMARY,
+  CORE_SIX_MODULE_IDS,
+  FULL_CURRICULUM_MODULE_COUNT,
+} from "@/data/achievementExpansion";
 
 const CORE_EXERCISE_MAP: Record<string, string> = {
   M05: "mod-1",
@@ -131,6 +137,7 @@ interface UserProgress {
     status: "Started" | "Practiced";
   }[];
   completedBlueprintIds?: string[];
+  frameEquipHistory?: { frameId: string; date: string }[];
 }
 
 const USER_KEY = "excel_grid_user";
@@ -3686,6 +3693,129 @@ export default function PlatformAppPage() {
                   );
                 })}
               </div>
+
+              {/* === ACHIEVEMENT EXPANSION LIBRARY v1.0 (a40-a56) === */}
+              {(() => {
+                const masteredSet = new Set(prog.masteredModuleIds || []);
+                const doneBpSet = new Set(prog.completedBlueprintIds || []);
+                const doneCats = new Set(
+                  SCENARIO_BLUEPRINTS.filter((b) => doneBpSet.has(b.project_id)).map((b) => b.category)
+                );
+                const doneIndustries = new Set(
+                  SCENARIO_BLUEPRINTS.filter((b) => doneBpSet.has(b.project_id)).map((b) => b.industry)
+                );
+                const equipHist = prog.frameEquipHistory || [];
+                const distinctEquipFrames = new Set(equipHist.map((e) => e.frameId));
+                const distinctEquipDates = new Set(equipHist.map((e) => e.date));
+                const earnedSet = new Set(prog.earnedBadgeIds);
+
+                const isExpUnlocked = (id: string): boolean => {
+                  if (earnedSet.has(id)) return true;
+                  if (!isRegistered) return false;
+                  if (id === "a40") return CORE_SIX_MODULE_IDS.every((m) => masteredSet.has(m));
+                  if (id === "a42") return doneCats.size >= 8;
+                  if (id === "a45") return doneIndustries.size >= 5;
+                  if (id === "a50") return distinctEquipFrames.size >= 5 && distinctEquipDates.size >= 5;
+                  if (id === "a52") return masteredSet.size >= FULL_CURRICULUM_MODULE_COUNT;
+                  if (id === "a56") {
+                    const legIds = ["a40","a41","a42","a43","a44","a45","a46","a47","a48","a49","a50","a51"];
+                    return legIds.every((lid) => earnedSet.has(lid));
+                  }
+                  return false;
+                };
+
+                const expFiltered = achCat === "All"
+                  ? EXPANSION_ACHIEVEMENTS
+                  : EXPANSION_ACHIEVEMENTS.filter((x) => x.category === achCat);
+
+                return (
+                  <section className="pt-6 border-t border-slate-200/70 dark:border-slate-800 space-y-4">
+                    <div className="flex flex-wrap items-end justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="text-lg sm:text-xl font-black">
+                            Koleksi Ekspansi v1.0 ({EXPANSION_SUMMARY.total} Badge Baru: a40–a56)
+                          </h2>
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-200 border border-purple-300/60 dark:border-purple-700/60">
+                            {EXPANSION_SUMMARY.legendary} Legendary · {EXPANSION_SUMMARY.mythical} Mythical
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-600 dark:text-slate-300">
+                          Koleksi lama (a1–a39) tetap utuh. Badge bertanda <strong>Blocked Telemetry</strong> sengaja belum diaktifkan agar tidak ada unlock palsu sebelum event backend tersedia.
+                        </p>
+                      </div>
+                      <span className="text-[11px] font-bold px-3 py-1 rounded-full glass-card text-amber-600 dark:text-amber-400">
+                        Siap: {EXPANSION_SUMMARY.readyOrTrackable} · Blocked: {EXPANSION_SUMMARY.blockedPendingTelemetry}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {expFiltered.map((a) => {
+                        const unlocked = isExpUnlocked(a.id);
+                        const outerCls =
+                          a.rarity === "Mythical"
+                            ? "mythic-holo-border rounded-2xl p-[2.5px] transition-transform duration-200 hover:-translate-y-1"
+                            : "legendary-foil-border rounded-2xl p-[2.5px] transition-transform duration-200 hover:-translate-y-1";
+                        const ringFx =
+                          a.frame_key === "genesis_engine"
+                            ? "fe-fx-glitch"
+                            : a.frame_key === "eclipse_first_cell"
+                              ? "fe-fx-solar"
+                              : a.frame_key === "abyssal_resonance"
+                                ? "fe-fx-abyss"
+                                : a.frame_key === "infinite_loom"
+                                  ? "fe-fx-silk"
+                                  : "";
+                        const stLabel = unlocked
+                          ? "Earned ✓"
+                          : a.audit_status === "READY"
+                            ? "Siap Dilacak"
+                            : a.audit_status === "READY_IF_TRACKED"
+                              ? "Equip Log"
+                              : a.audit_status === "NEEDS_DEPENDENCIES"
+                                ? "Butuh a40–a51"
+                                : "Blocked Telemetry";
+                        const stColor = unlocked
+                          ? "text-mint-light"
+                          : a.audit_status === "READY"
+                            ? "text-emerald-500"
+                            : a.audit_status === "BLOCKED"
+                              ? "text-rose-500"
+                              : "text-amber-500";
+                        return (
+                          <div key={a.id} className={outerCls}>
+                            <div className="bg-white/95 dark:bg-[#0F172A] rounded-[14px] p-4 h-full flex flex-col gap-2">
+                              <div className="flex justify-between items-center text-[10px] font-bold">
+                                <span>
+                                  {a.id.toUpperCase()} · {a.rarity}
+                                </span>
+                                <span className={stColor}>{stLabel}</span>
+                              </div>
+                              <div className="flex items-center gap-3">
+                                <div className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-xs font-black text-white ${a.rarity === "Mythical" ? "bg-gradient-to-tr from-fuchsia-500 via-indigo-500 to-cyan-400" : "bg-gradient-to-tr from-amber-500 to-yellow-300 text-slate-900"} ${ringFx}`}>
+                                  {a.code}
+                                </div>
+                                <div className="min-w-0">
+                                  <h3 className="text-sm font-extrabold leading-snug">{a.title}</h3>
+                                  <div className="text-[10px] text-slate-500">
+                                    {a.category} · <span className="font-mono opacity-75">{a.frame_key}</span>
+                                  </div>
+                                </div>
+                              </div>
+                              <p className="text-xs text-slate-600 dark:text-slate-300 flex-1">{a.criteria_short}</p>
+                              {a.audit_status === "BLOCKED" && (
+                                <div className="text-[10px] p-2 rounded-lg bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-800/60 text-rose-700 dark:text-rose-300">
+                                  <strong>Belum aktif:</strong> {a.audit_note}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                );
+              })()}
             </div>
           )}
 
