@@ -573,8 +573,8 @@ export default function LandingPage() {
           {[
             {
               icon: "🧭",
-              title: "Modul 9 Bagian + Simulator",
-              desc: "Belajar rumus bertahap dengan 3 tingkat hint terkontrol (100 / 90 / 75 / 60).",
+              title: "20 Modul Terkurasi + Asesmen",
+              desc: "Ikuti roadmap prasyarat dari dasar hingga lanjutan, dilengkapi Mastery & Challenge Assessment serta 20 modul PDF.",
             },
             {
               icon: "📊",
