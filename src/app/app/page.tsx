@@ -12,6 +12,11 @@ import {
   type Achievement,
   type AvatarFrameId,
 } from "@/data/platformData";
+import {
+  EXERCISE_CASES,
+  evaluateExerciseFormula,
+  type FormulaDiagnosis,
+} from "@/data/learnExercises";
 
 type RouteKey = "dashboard" | "competencies" | "learn" | "projects" | "achievements" | "leaderboard" | "profile";
 type AvatarFrame = "default" | AvatarFrameId;
@@ -1020,6 +1025,8 @@ export default function PlatformAppPage() {
   const [formula, setFormula] = useState("");
   const [hintsUsed, setHintsUsed] = useState(0);
   const [simResult, setSimResult] = useState("");
+  const [failedAttempts, setFailedAttempts] = useState<Record<string, number>>({});
+  const [diagnosis, setDiagnosis] = useState<FormulaDiagnosis | null>(null);
 
   // Projects state
   const [projFilter, setProjFilter] = useState<"All" | "Intermediate" | "Advanced">("All");
@@ -1270,6 +1277,7 @@ export default function PlatformAppPage() {
     setFormula("");
     setHintsUsed(0);
     setSimResult("");
+    setDiagnosis(null);
   };
 
   const markPartComplete = () => {
@@ -1290,10 +1298,14 @@ export default function PlatformAppPage() {
     }
   };
 
+  const activeEx = EXERCISE_CASES[activeMod.id];
+  const modFails = failedAttempts[activeMod.id] || 0;
+  const exampleUnlocked = modFails >= 3 || hintsUsed >= 3 || prog.solvedModules.includes(activeMod.id);
+
   const checkFormula = () => {
-    const norm = formula.trim().toUpperCase();
-    const ok = activeMod.validPrefixes.some((p) => norm.startsWith(p));
-    if (ok && norm.length > 10) {
+    const res = evaluateExerciseFormula(activeMod.id, formula);
+    setDiagnosis(res);
+    if (res.ok) {
       setSimResult(`✓ Formula valid! Skor latihan: ${scoreCap}/100 (${hintsUsed} hint digunakan).`);
       if (!prog.solvedModules.includes(activeMod.id)) {
         setProg((prev) => ({
@@ -1305,8 +1317,17 @@ export default function PlatformAppPage() {
       if (activeMod.rewardBadgeId && !prog.earnedBadgeIds.includes(activeMod.rewardBadgeId)) {
         awardBadge(activeMod.rewardBadgeId);
       }
+      if (!prog.earnedBadgeIds.includes("a1") && formula.trim().startsWith("=")) {
+        awardBadge("a1");
+      }
     } else {
-      setSimResult(`Coba awali dengan ${activeMod.validPrefixes.join(" atau ")} dan lengkapi argumennya.`);
+      const nextFails = (failedAttempts[activeMod.id] || 0) + 1;
+      setFailedAttempts((prev) => ({ ...prev, [activeMod.id]: nextFails }));
+      setSimResult(
+        nextFails >= 3
+          ? "3x percobaan gagal — contoh rumus benar sekarang sudah terbuka di bawah!"
+          : `Belum tepat (${nextFails}/3 gagal sebelum contoh rumus benar terbuka).`
+      );
     }
   };
 
@@ -2063,19 +2084,124 @@ export default function PlatformAppPage() {
                   </div>
 
                   <div className="glass-card rounded-2xl p-5 space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-base font-extrabold">Live Formula Simulator — {activeMod.code}</h3>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <h3 className="text-base font-extrabold">Mini Spreadsheet Exercise — {activeMod.code}</h3>
+                        {activeEx && (
+                          <div className="text-[11px] font-bold text-brand-light">
+                            {activeEx.company} · {activeEx.role} · {activeEx.rows.length} baris data
+                          </div>
+                        )}
+                      </div>
                       {prog.solvedModules.includes(activeMod.id) && (
-                        <span className="text-[11px] font-bold text-mint-light">✓ Terjawab</span>
+                        <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                          ✓ Terjawab
+                        </span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-300">{activeMod.taskPrompt}</p>
-                    <input
-                      value={formula}
-                      onChange={(e) => setFormula(e.target.value)}
-                      placeholder="Ketik rumus Excel di sini, contoh: =XLOOKUP(...)"
-                      className="w-full px-3.5 py-2.5 rounded-xl font-mono text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
-                    />
+
+                    {activeEx && (
+                      <>
+                        <div className="p-3.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/60 space-y-1.5">
+                          <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+                            {activeEx.scenario}
+                          </p>
+                          <div className="text-[11px] text-slate-600 dark:text-slate-300">
+                            <strong>Clue:</strong> {activeEx.clue}
+                          </div>
+                          <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                            Target sel <code>{activeEx.targetCell}</code> ({activeEx.targetHeader}): {activeEx.expectedSummary}
+                          </div>
+                        </div>
+
+                        {/* Interactive 24-row Browser Spreadsheet Preview */}
+                        <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-white/95 dark:bg-slate-950">
+                          <div className="flex items-center justify-between px-3 py-1.5 bg-slate-100 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-500">
+                            <span>SHEET1 · DATA LATIHAN ({activeEx.rows.length} BARIS)</span>
+                            <span>Sel aktif: {activeEx.targetCell}</span>
+                          </div>
+                          <div className="max-h-60 overflow-auto">
+                            <table className="w-full text-[11px] font-mono border-collapse min-w-[440px]">
+                              <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10">
+                                <tr>
+                                  <th className="w-8 px-2 py-1.5 text-center border-b border-r border-slate-200 dark:border-slate-700 text-slate-400">#</th>
+                                  {activeEx.columns.map((col, idx) => (
+                                    <th
+                                      key={col}
+                                      className={`px-2.5 py-1.5 text-left border-b border-r last:border-r-0 border-slate-200 dark:border-slate-700 font-sans font-bold ${
+                                        idx === activeEx.columns.length - 1
+                                          ? "bg-indigo-100/80 dark:bg-indigo-900/50 text-brand-light"
+                                          : "text-slate-600 dark:text-slate-300"
+                                      }`}
+                                    >
+                                      {col}
+                                    </th>
+                                  ))}
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {activeEx.rows.map((row, rIdx) => (
+                                  <tr
+                                    key={rIdx}
+                                    className={
+                                      rIdx === 0
+                                        ? "bg-indigo-50/50 dark:bg-indigo-950/30"
+                                        : rIdx % 2 === 1
+                                          ? "bg-slate-50/40 dark:bg-slate-900/30"
+                                          : ""
+                                    }
+                                  >
+                                    <td className="px-2 py-1 text-center text-slate-400 border-b border-r border-slate-200/70 dark:border-slate-800">
+                                      {rIdx + 5}
+                                    </td>
+                                    {row.map((val, cIdx) => {
+                                      const isTarget = cIdx === row.length - 1 && rIdx === 0;
+                                      const showVal =
+                                        isTarget && diagnosis?.ok && diagnosis.previewValue
+                                          ? diagnosis.previewValue
+                                          : typeof val === "number"
+                                            ? val.toLocaleString("id-ID")
+                                            : val;
+                                      return (
+                                        <td
+                                          key={cIdx}
+                                          className={`px-2.5 py-1 border-b border-r last:border-r-0 border-slate-200/70 dark:border-slate-800 whitespace-nowrap ${
+                                            isTarget
+                                              ? diagnosis?.ok
+                                                ? "font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/30 ring-1 ring-inset ring-emerald-400"
+                                                : "font-bold text-brand-light ring-2 ring-inset ring-brand-light bg-indigo-50/80 dark:bg-indigo-900/40"
+                                              : ""
+                                          }`}
+                                        >
+                                          {showVal}
+                                        </td>
+                                      );
+                                    })}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      </>
+                    )}
+
+                    {/* Excel-style fx Formula Bar */}
+                    <div className="flex items-center rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 overflow-hidden focus-within:ring-2 focus-within:ring-brand-light">
+                      <span className="px-3 py-2.5 text-xs font-black italic text-brand-light border-r border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+                        fx
+                      </span>
+                      <input
+                        value={formula}
+                        onChange={(e) => setFormula(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") checkFormula();
+                        }}
+                        placeholder={`Ketik rumus Excel untuk sel ${activeEx?.targetCell || "target"}, contoh: =${activeEx?.acceptedFunctions[0] || "XLOOKUP"}(...)`}
+                        className="flex-1 px-3 py-2.5 font-mono text-xs bg-transparent focus:outline-none"
+                      />
+                    </div>
+
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         onClick={checkFormula}
@@ -2090,9 +2216,73 @@ export default function PlatformAppPage() {
                       >
                         Buka Hint ({hintsUsed}/3)
                       </button>
-                      <span className="text-xs font-bold text-slate-500">Batas skor: {scoreCap}/100</span>
+                      <span className="text-xs font-bold text-slate-500">
+                        Batas skor: {scoreCap}/100 · Gagal: {Math.min(modFails, 3)}/3
+                      </span>
                     </div>
-                    {simResult && <div className="text-xs font-bold text-mint-light">{simResult}</div>}
+
+                    {/* Smart Formula Diagnostic Panel */}
+                    {diagnosis && (
+                      <div
+                        className={`p-3.5 rounded-xl border text-xs space-y-1.5 ${
+                          diagnosis.ok
+                            ? "bg-emerald-50/90 dark:bg-emerald-950/35 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-100"
+                            : "bg-rose-50/90 dark:bg-rose-950/35 border-rose-300 dark:border-rose-700 text-rose-900 dark:text-rose-100"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-extrabold">
+                            {diagnosis.ok ? "✓ " : "⚠ "}
+                            {diagnosis.title}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-black ${
+                              diagnosis.ok
+                                ? "bg-emerald-600 text-white"
+                                : "bg-rose-600 text-white"
+                            }`}
+                          >
+                            {diagnosis.errorCode}
+                          </span>
+                        </div>
+                        <p className="leading-relaxed">{diagnosis.message}</p>
+                        <p className="text-[11px] font-semibold opacity-90">💡 {diagnosis.tip}</p>
+                        {!diagnosis.ok && activeEx && (
+                          <p className="text-[11px] opacity-80 pt-1 border-t border-rose-200/70 dark:border-rose-800/60">
+                            Contoh dampak jika salah: <span className="font-mono">{activeEx.wrongResultSample}</span>
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Reveal Example Formula strictly after 3 failed attempts or Hint 3 */}
+                    {activeEx && (
+                      exampleUnlocked ? (
+                        <div className="p-3 rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold text-amber-800 dark:text-amber-200">
+                            <span>🔓 Contoh Rumus Benar (Terbuka)</span>
+                            <button
+                              type="button"
+                              onClick={() => setFormula(activeEx.exampleFormula)}
+                              className="px-2 py-0.5 rounded-lg bg-amber-200/80 dark:bg-amber-800/60 hover:opacity-90"
+                            >
+                              Salin ke Formula Bar
+                            </button>
+                          </div>
+                          <code className="block text-[11px] font-mono break-all text-slate-800 dark:text-slate-100 bg-white/80 dark:bg-slate-900 p-2 rounded-lg border border-amber-200/70 dark:border-amber-800/50">
+                            {activeEx.exampleFormula}
+                          </code>
+                        </div>
+                      ) : (
+                        <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
+                          <span>🔒</span>
+                          <span>
+                            Contoh rumus benar terkunci — otomatis terbuka setelah <strong>3× percobaan gagal</strong> ({modFails}/3) atau Hint ke-3.
+                          </span>
+                        </div>
+                      )
+                    )}
+
                     {hintsUsed > 0 && (
                       <div className="space-y-1.5">
                         {activeMod.hints.slice(0, hintsUsed).map((h) => (
