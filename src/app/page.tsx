@@ -544,24 +544,76 @@ export default function LandingPage() {
           </div>
 
           <div className="lg:col-span-5 flex justify-center">
-            <div className="mythic-holo-border rounded-[28px] shadow-2xl w-full max-w-[280px] sm:max-w-[300px]">
-              <div className="bg-[#120722] rounded-[25px] p-6 sm:p-7 text-center text-white">
-                <div className="text-[11px] font-extrabold tracking-[0.2em] holo-text mb-4">
-                  MYTHICAL • 500 PTS
+            <div className="w-full max-w-[400px] rounded-[26px] p-[1.5px] bg-gradient-to-br from-indigo-400/70 via-violet-500/60 to-emerald-400/60 shadow-2xl">
+              <div className="rounded-[24.5px] bg-[#0B1120] text-white p-5 space-y-4">
+                {/* Top bar */}
+                <div className="flex items-center justify-between text-[11px]">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+                    <span className="ml-2 font-bold text-slate-300">Preview Dashboard</span>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-extrabold text-[10px]">
+                    LIVE SIMULATOR
+                  </span>
                 </div>
-                <div className="w-24 h-24 mx-auto mb-4 rounded-full frame-purple-flame p-1 flex items-center justify-center">
-                  <div className="w-full h-full rounded-full bg-[#1C0E36] flex items-center justify-center text-4xl">
-                    🔥
+
+                {/* Mini Formula Bar */}
+                <div className="rounded-xl bg-slate-900/90 border border-slate-700/70 px-3 py-2 flex items-center gap-2 font-mono text-[11px]">
+                  <span className="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-bold text-[10px]">fx</span>
+                  <span className="text-emerald-300 truncate">=SUMIFS(Revenue, Status, &quot;Paid&quot;)</span>
+                </div>
+
+                {/* Progress & Project Grid */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-xl bg-slate-900/80 border border-slate-800 p-3 space-y-1.5">
+                    <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Roadmap Belajar</div>
+                    <div className="text-xl font-black text-white">14<span className="text-xs font-bold text-slate-400"> / 20</span></div>
+                    <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                      <div className="h-full w-[70%] rounded-full bg-gradient-to-r from-indigo-500 to-emerald-400" />
+                    </div>
+                    <div className="text-[10px] text-emerald-300 font-semibold">Mastery Achieved</div>
+                  </div>
+                  <div className="rounded-xl bg-slate-900/80 border border-slate-800 p-3 space-y-1.5">
+                    <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Simulasi Proyek</div>
+                    <div className="text-xl font-black text-white">92<span className="text-xs font-bold text-emerald-400"> pts</span></div>
+                    <div className="flex items-end gap-1 h-4">
+                      <span className="flex-1 bg-indigo-500/60 rounded-sm h-[55%]" />
+                      <span className="flex-1 bg-indigo-500/80 rounded-sm h-[75%]" />
+                      <span className="flex-1 bg-violet-400 rounded-sm h-[90%]" />
+                      <span className="flex-1 bg-emerald-400 rounded-sm h-[100%]" />
+                    </div>
+                    <div className="text-[10px] text-slate-300 font-semibold truncate">Variasi Kasus Acak</div>
                   </div>
                 </div>
-                <h3 className="text-lg font-black holo-text leading-snug mb-1.5">
-                  Kembaran Albert Einstein
-                </h3>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  Lulus semua proyek Advanced ≥ 90 dengan hint nyaris nol.
-                </p>
-                <div className="mt-5 pt-4 border-t border-white/10 text-[10px] font-bold tracking-widest text-purple-200/80 uppercase">
-                  Animated Avatar Frame
+
+                {/* Mini Table Preview */}
+                <div className="rounded-xl bg-slate-900/70 border border-slate-800 overflow-hidden text-[10px]">
+                  <div className="grid grid-cols-4 bg-slate-800/80 px-3 py-1.5 font-bold text-slate-300">
+                    <span>Kota</span>
+                    <span>Status</span>
+                    <span className="text-right">Margin</span>
+                    <span className="text-right">Aksi</span>
+                  </div>
+                  <div className="grid grid-cols-4 px-3 py-1.5 border-t border-slate-800/70 items-center">
+                    <span className="font-semibold text-slate-200">Jakarta</span>
+                    <span className="text-emerald-400 font-bold">Paid</span>
+                    <span className="text-right font-mono text-slate-200">34.2%</span>
+                    <span className="text-right text-emerald-300 font-bold">Sehat</span>
+                  </div>
+                  <div className="grid grid-cols-4 px-3 py-1.5 border-t border-slate-800/70 items-center">
+                    <span className="font-semibold text-slate-200">Bandung</span>
+                    <span className="text-amber-400 font-bold">Paid</span>
+                    <span className="text-right font-mono text-slate-200">21.8%</span>
+                    <span className="text-right text-rose-400 font-bold">Bocor</span>
+                  </div>
+                </div>
+
+                {/* Bottom Highlights */}
+                <div className="flex items-center justify-between pt-1 text-[10px] font-bold text-slate-300">
+                  <span className="inline-flex items-center gap-1">🔥 Streak &amp; Leaderboard</span>
+                  <span className="text-indigo-300">🏅 56 Badge • 23 Frame</span>
                 </div>
               </div>
             </div>
