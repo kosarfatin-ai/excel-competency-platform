@@ -151,3 +151,138 @@ html.dark .glass-card {
     animation: none !important;
   }
 }
+/* === FUNCEL Midnight Aurora Design System & Motion Tokens v1.0 === */
+/* Append this block to src/app/globals.css (keeps existing expansion_frames.css intact). */
+
+:root {
+  /* Soft Aurora — Light Theme (not harsh pure white) */
+  --ma-bg-canvas: #F0F3FA;
+  --ma-bg-gradient-end: #E6ECF8;
+  --ma-surface-1: #FAFBFF;
+  --ma-surface-2: #E9EEF8;
+  --ma-surface-3: #E0E7F3;
+  --ma-border-subtle: #D5DDEC;
+  --ma-text-primary: #1C2740;
+  --ma-text-secondary: #53627D;
+  --ma-text-muted: #73819A;
+  --ma-accent-primary: #5965D9;
+  --ma-accent-secondary: #147F83;
+  --ma-accent-violet: #7657B6;
+  --ma-accent-amber: #A96D1B;
+  --ma-status-success: #167D5A;
+  --ma-status-warning: #94600F;
+  --ma-status-danger: #B83F55;
+
+  /* Rarity semantic tokens */
+  --ma-rarity-common: #8492AD;
+  --ma-rarity-uncommon: #48D8C5;
+  --ma-rarity-rare: #5BB9EE;
+  --ma-rarity-epic: #A98BFF;
+  --ma-rarity-legendary: #F2BB62;
+  --ma-rarity-mythical: #C09AFF;
+
+  /* Motion tokens */
+  --ma-dur-fast: 120ms;
+  --ma-dur-base: 200ms;
+  --ma-dur-page: 260ms;
+  --ma-dur-celebration: 650ms;
+  --ma-ease-standard: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ma-ease-emphasis: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dark {
+  /* Midnight Aurora — Dark Theme */
+  --ma-bg-canvas: #0B1020;
+  --ma-bg-gradient-end: #111A2D;
+  --ma-surface-1: #121B2E;
+  --ma-surface-2: #19263B;
+  --ma-surface-3: #22324A;
+  --ma-border-subtle: #2B3A52;
+  --ma-text-primary: #F3F5FC;
+  --ma-text-secondary: #B6C1D5;
+  --ma-text-muted: #8492AD;
+  --ma-accent-primary: #858BFF;
+  --ma-accent-secondary: #48D8C5;
+  --ma-accent-violet: #C09AFF;
+  --ma-accent-amber: #F2BB62;
+  --ma-status-success: #4BD2A0;
+  --ma-status-warning: #F0B45A;
+  --ma-status-danger: #F27C8A;
+}
+
+body {
+  background: linear-gradient(160deg, var(--ma-bg-canvas), var(--ma-bg-gradient-end));
+  color: var(--ma-text-primary);
+}
+
+/* Reusable Midnight Aurora Interaction Patterns */
+.ma-card-hover {
+  transition:
+    transform var(--ma-dur-base) var(--ma-ease-standard),
+    border-color var(--ma-dur-base) var(--ma-ease-standard),
+    box-shadow var(--ma-dur-base) var(--ma-ease-standard);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ma-card-hover:hover {
+    transform: translateY(-3px);
+    border-color: var(--ma-accent-primary);
+    box-shadow: 0 10px 28px -12px rgba(133, 139, 255, 0.25);
+  }
+}
+
+.ma-btn-press {
+  transition:
+    transform var(--ma-dur-fast) var(--ma-ease-standard),
+    filter var(--ma-dur-fast) var(--ma-ease-standard);
+}
+.ma-btn-press:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.ma-focus-ring:focus-visible {
+  outline: 2px solid var(--ma-accent-secondary);
+  outline-offset: 2px;
+}
+
+/* Subtle route/page entrance (non-blocking) */
+@keyframes maPageEnter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.ma-page-enter {
+  animation: maPageEnter var(--ma-dur-page) var(--ma-ease-emphasis) both;
+}
+
+/* Fine-pointer cursor ambient glow (limited to selected hero surface only) */
+.ma-hero-surface {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      420px circle at var(--mx, 20%) var(--my, 20%),
+      rgba(133, 139, 255, 0.14),
+      rgba(72, 216, 197, 0.06) 45%,
+      transparent 70%
+    ),
+    var(--ma-surface-1);
+  border: 1px solid var(--ma-border-subtle);
+}
+@media (pointer: coarse), (hover: none) {
+  .ma-hero-surface {
+    background: var(--ma-surface-1);
+  }
+}
+
+/* Global reduced-motion compliance */
+@media (prefers-reduced-motion: reduce) {
+  .ma-page-enter,
+  .ma-card-hover,
+  .ma-btn-press {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+  .ma-hero-surface {
+    background: var(--ma-surface-1) !important;
+  }
+}
