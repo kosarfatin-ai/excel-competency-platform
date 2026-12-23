@@ -1996,7 +1996,7 @@ export default function PlatformAppPage() {
                   a.download = `${activeProjectDef.id}_starter.csv`;
                   a.click();
                   URL.revokeObjectURL(url);
-                  notify(`Starter dataset ${activeProjectDef.code} diunduh (bisa langsung dibuka di Excel).`);
+                  showToast(`Starter dataset ${activeProjectDef.code} diunduh (bisa langsung dibuka di Excel).`);
                 };
 
                 const verifyTaskFormula = (taskId: string) => {
@@ -2034,7 +2034,7 @@ export default function PlatformAppPage() {
                       ? { ...prev, activeProject: { ...prev.activeProject, uploadedFileName: file.name, validationStatus: status } }
                       : prev
                   );
-                  notify(
+                  showToast(
                     status === "pass"
                       ? `Pre-validation lolos untuk ${file.name}.`
                       : status === "minor"
@@ -2085,7 +2085,7 @@ export default function PlatformAppPage() {
                       {ap.paused ? "▶ Lanjutkan Sesi" : "⏸ Pause Sesi"}
                     </button>
                     <button
-                      onClick={() => notify("Permohonan ekstensi deadline resmi tercatat untuk ditinjau Evaluator/Admin (FRS FR-14).")}
+                      onClick={() => showToast("Permohonan ekstensi deadline resmi tercatat untuk ditinjau Evaluator/Admin (FRS FR-14).")}
                       className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold glass-card text-amber-600 dark:text-amber-400"
                     >
                       Ajukan Ekstensi Resmi
@@ -2241,7 +2241,7 @@ export default function PlatformAppPage() {
                       <button
                         onClick={() => {
                           if (!canSubmit) {
-                            notify("Centang Deklarasi AI/Eksternal dan pastikan tidak ada error Critical sebelum submit.");
+                            showToast("Centang Deklarasi AI/Eksternal dan pastikan tidak ada error Critical sebelum submit.");
                             return;
                           }
                           setLastSubmittedProj({
@@ -2276,7 +2276,7 @@ export default function PlatformAppPage() {
                           <strong>Hasil {lastSubmittedProj.id}</strong> (Percobaan #{lastSubmittedProj.attempt}): Skor <strong>{lastSubmittedProj.score}/100</strong> — {lastSubmittedProj.passed ? "Lulus!" : "Belum Lulus (bisa resubmisi 2x lagi)"}.
                         </span>
                         <button
-                          onClick={() => notify("Permohonan Appeal 14 hari kalender tercatat untuk automated reassessment (FRS FR-19).")}
+                          onClick={() => showToast("Permohonan Appeal 14 hari kalender tercatat untuk automated reassessment (FRS FR-19).")}
                           className="bouncy-btn px-3 py-1.5 rounded-lg font-bold glass-card"
                         >
                           Ajukan Appeal (14 Hari)
