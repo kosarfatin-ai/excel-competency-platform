@@ -2261,8 +2261,7 @@ export default function PlatformAppPage() {
                   </div>
                 </div>
                 );
-              })()
-              ) : (
+              })() : (
                 <>
                   <div className="flex flex-wrap items-end justify-between gap-3">
                     <div>
