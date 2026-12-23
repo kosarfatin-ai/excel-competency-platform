@@ -133,18 +133,71 @@ export interface CloudSyncPayload {
   highlighted_badges: string[];
   completed_module_parts: Record<string, number[]>;
   solved_modules: string[];
-  completed_projects: unknown[];
+  completed_learn_ids?: string[];
+  mastered_module_ids?: string[];
+  frame_equip_history?: string[];
+  completed_projects: { id: string; score: number; completedAt: string }[];
   earned_badge_ids: string[];
   streak_days: number;
   total_points: number;
   avg_project_score: number | null;
 }
 
-/** Syncs profile & progress to Supabase so the user appears globally on Leaderboard (when lb_opt_in is true) */
+export interface CloudUserSnapshot {
+  profile: {
+    display_name?: string;
+    initials?: string;
+    avatar_frame?: string;
+    excel_ver?: string;
+    lb_opt_in?: boolean;
+    highlighted_badges?: string[];
+  } | null;
+  progress: {
+    completed_module_parts?: Record<string, number[]>;
+    solved_modules?: string[];
+    completed_learn_ids?: string[];
+    mastered_module_ids?: string[];
+    frame_equip_history?: string[];
+    completed_projects?: { id: string; score: number; completedAt: string }[];
+    earned_badge_ids?: string[];
+    streak_days?: number;
+  } | null;
+}
+
+/** Fetches the signed-in user's own profile & progress from Supabase so cross-device logins restore seamlessly */
+export async function fetchCloudUserSnapshot(session: CloudSession): Promise<CloudUserSnapshot | null> {
+  if (!isSupabaseConfigured() || !session.accessToken || !session.userId) return null;
+  const headers = {
+    apikey: SUPABASE_ANON_KEY,
+    Authorization: `Bearer ${session.accessToken}`,
+  };
+  try {
+    const [pRes, gRes] = await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/funcel_profiles?user_id=eq.${encodeURIComponent(session.userId)}&select=*&limit=1`, {
+        headers,
+        cache: "no-store",
+      }),
+      fetch(`${SUPABASE_URL}/rest/v1/funcel_progress?user_id=eq.${encodeURIComponent(session.userId)}&select=*&limit=1`, {
+        headers,
+        cache: "no-store",
+      }),
+    ]);
+    const pArr = pRes.ok ? await pRes.json() : [];
+    const gArr = gRes.ok ? await gRes.json() : [];
+    return {
+      profile: Array.isArray(pArr) && pArr.length > 0 ? pArr[0] : null,
+      progress: Array.isArray(gArr) && gArr.length > 0 ? gArr[0] : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Syncs profile & progress to Supabase so accounts restore across devices & appear globally on Leaderboard */
 export async function syncCloudUserSnapshot(
   session: CloudSession,
   payload: CloudSyncPayload
-): Promise<boolean> {
+): Promise&lt;boolean&gt; {
   if (!isSupabaseConfigured() || !session.accessToken || !session.userId) return false;
   const headers = {
     apikey: SUPABASE_ANON_KEY,
@@ -169,21 +222,41 @@ export async function syncCloudUserSnapshot(
         updated_at: now,
       }),
     });
-    const progressRes = await fetch(`${SUPABASE_URL}/rest/v1/funcel_progress?on_conflict=user_id`, {
+
+    const baseProgress = {
+      user_id: session.userId,
+      completed_module_parts: payload.completed_module_parts,
+      solved_modules: payload.solved_modules,
+      completed_projects: payload.completed_projects,
+      earned_badge_ids: payload.earned_badge_ids,
+      streak_days: payload.streak_days,
+      total_points: payload.total_points,
+      avg_project_score: payload.avg_project_score,
+      updated_at: now,
+    };
+
+    const fullProgress = {
+      ...baseProgress,
+      completed_learn_ids: payload.completed_learn_ids || [],
+      mastered_module_ids: payload.mastered_module_ids || [],
+      frame_equip_history: payload.frame_equip_history || [],
+    };
+
+    let progressRes = await fetch(`${SUPABASE_URL}/rest/v1/funcel_progress?on_conflict=user_id`, {
       method: "POST",
       headers,
-      body: JSON.stringify({
-        user_id: session.userId,
-        completed_module_parts: payload.completed_module_parts,
-        solved_modules: payload.solved_modules,
-        completed_projects: payload.completed_projects,
-        earned_badge_ids: payload.earned_badge_ids,
-        streak_days: payload.streak_days,
-        total_points: payload.total_points,
-        avg_project_score: payload.avg_project_score,
-        updated_at: now,
-      }),
+      body: JSON.stringify(fullProgress),
     });
+
+    // Backward-compatible fallback if the 3 optional columns haven't been added in SQL Editor yet
+    if (!progressRes.ok && progressRes.status === 400) {
+      progressRes = await fetch(`${SUPABASE_URL}/rest/v1/funcel_progress?on_conflict=user_id`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(baseProgress),
+      });
+    }
+
     return profileRes.ok && progressRes.ok;
   } catch {
     return false;
