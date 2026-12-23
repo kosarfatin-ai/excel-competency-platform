@@ -46,6 +46,7 @@ import {
   CORE_SIX_MODULE_IDS,
   FULL_CURRICULUM_MODULE_COUNT,
 } from "@/data/achievementExpansion";
+import { getSfxEnabled, setSfxEnabled, playSuccess, playUiClick } from "@/lib/soundFx";
 
 const CORE_EXERCISE_MAP: Record<string, string> = {
   M05: "mod-1",
@@ -1048,6 +1049,38 @@ function AvatarWithFrame({
 export default function PlatformAppPage() {
   const [route, setRoute] = useState<RouteKey>("dashboard");
   const [dark, setDark] = useState(false);
+  const [sfxEnabled, setSfxEnabledState] = useState(false);
+  const heroRef = useRef<HTMLDivElement | null>(null);
+  const heroRafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setSfxEnabledState(getSfxEnabled());
+    return () => {
+      if (heroRafRef.current !== null) cancelAnimationFrame(heroRafRef.current);
+    };
+  }, []);
+
+  const toggleSfx = () => {
+    const next = !sfxEnabled;
+    setSfxEnabledState(next);
+    setSfxEnabled(next);
+    if (next) playSuccess(true);
+    showToast(next ? "Sound Effects aktif (volume lembut 12%)." : "Sound Effects dinonaktifkan.");
+  };
+
+  const handleHeroPointerMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!heroRef.current) return;
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches) return;
+    const rect = heroRef.current.getBoundingClientRect();
+    const x = Math.round(((e.clientX - rect.left) / rect.width) * 100);
+    const y = Math.round(((e.clientY - rect.top) / rect.height) * 100);
+    if (heroRafRef.current !== null) cancelAnimationFrame(heroRafRef.current);
+    heroRafRef.current = requestAnimationFrame(() => {
+      heroRef.current?.style.setProperty("--mx", `${x}%`);
+      heroRef.current?.style.setProperty("--my", `${y}%`);
+    });
+  };
   const [mobileNav, setMobileNav] = useState(false);
   const [toast, setToast] = useState<string>("");
   const [lang, setLang] = useState<"ID" | "EN">("ID");
@@ -1866,12 +1899,19 @@ export default function PlatformAppPage() {
         <main className="p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
           {/* 1. DASHBOARD (Starts completely fresh at 0% for new users!) */}
           {route === "dashboard" && (
-            <div className="space-y-6">
-              <div>
+            <div className="space-y-6 ma-page-enter">
+              <div
+                ref={heroRef}
+                onMouseMove={handleHeroPointerMove}
+                className="ma-hero-surface rounded-2xl p-5 sm:p-6 transition-colors"
+              >
+                <div className="text-[10px] font-bold uppercase tracking-widest text-brand-light mb-1">
+                  Midnight Aurora Workspace
+                </div>
                 <h1 className="text-xl sm:text-2xl font-black">
                   {isRegistered ? `Halo, ${displayName}!` : "Selamat datang!"}
                 </h1>
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
                   {completedPartsCount === 0 && prog.completedProjects.length === 0
                     ? "Akun baru siap dipakai! Mulai dari modul pertama atau buka simulasi proyek."
                     : "Progres belajar dipisahkan tegas dari penguasaan kompetensi (40/35/25)."}
@@ -1983,52 +2023,85 @@ export default function PlatformAppPage() {
           )}
 
           {/* 1B. MY COMPETENCIES (3 Layers per FRS FR-11) */}
-          {route === "competencies" && (
-            <div className="space-y-6">
-              <div>
-                <h1 className="text-xl sm:text-2xl font-black">
-                  {lang === "ID" ? "My Competencies (3 Lapis)" : "My Competencies (3 Layers)"}
-                </h1>
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                  Formula bobot resmi v1.0: <strong>40% Universal</strong> · <strong>35% Level</strong> · <strong>25% Applied Project</strong> (cakupan min. 80%).
-                </p>
+          {route === "competencies" && (() => {
+            const masteredList = prog.masteredModuleIds || [];
+            const learningList = prog.completedLearnIds || [];
+            return (
+              <div className="space-y-6">
+                <div>
+                  <h1 className="text-xl sm:text-2xl font-black">
+                    {lang === "ID" ? "My Competencies (3 Lapis)" : "My Competencies (3 Layers)"}
+                  </h1>
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                    Formula bobot resmi v1.0: <strong>40% Universal</strong> · <strong>35% Level</strong> · <strong>25% Applied Project</strong> (cakupan min. 80%).
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="glass-card rounded-2xl p-5">
+                    <div className="text-xs font-bold text-slate-500">1. Overall Excel Proficiency</div>
+                    <div className="text-2xl font-black mt-1 text-brand-light">{avgProjectScore !== null ? `${avgProjectScore}/100` : "Belum Dinilai"}</div>
+                    <div className="text-[11px] text-slate-500 mt-1">Bands: Developing &lt;60 · Int 60–74 · Proficient 75–84 · Highly 85–94 · Expert 95–100</div>
+                  </div>
+                  <div className="glass-card rounded-2xl p-5">
+                    <div className="text-xs font-bold text-slate-500">2. Competency Group Coverage</div>
+                    <div className="text-2xl font-black mt-1 text-violetx-light">
+                      {masteredList.length} / {CURRICULUM_MODULES.length} Modul
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-1">
+                      Mastery Achieved: <strong>{masteredList.length}/{CURRICULUM_MODULES.length}</strong> · Learning Completed: <strong>{learningList.length}/{CURRICULUM_MODULES.length}</strong>
+                    </div>
+                  </div>
+                  <div className="glass-card rounded-2xl p-5">
+                    <div className="text-xs font-bold text-slate-500">3. Verification Status</div>
+                    <div className="text-2xl font-black mt-1 text-amber-500">
+                      {masteredList.length > 0 ? "In Progress" : "Pending (12 bln)"}
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-1">Reassessment berkala tiap 12 bulan — tidak otomatis menggugurkan kompetensi.</div>
+                  </div>
+                </div>
+                <div className="glass-card rounded-2xl p-5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-base font-extrabold">
+                      Individual Module &amp; Function Proficiency ({CURRICULUM_MODULES.length} Modul)
+                    </h2>
+                    <span className="text-[11px] font-bold text-slate-500">
+                      {CURRICULUM_CATEGORIES.length} kategori · Intermediate &amp; Advanced
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                    {CURRICULUM_MODULES.map((m) => {
+                      const isMastered = masteredList.includes(m.id);
+                      const isLearned = learningList.includes(m.id);
+                      return (
+                        <div
+                          key={m.id}
+                          className="p-3.5 rounded-xl bg-white/60 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/60 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-[10px] font-bold text-slate-500">
+                              {m.id} · {m.category} · {m.difficulty}
+                            </div>
+                            <div className="font-bold truncate">{m.title}</div>
+                          </div>
+                          <span
+                            className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-black ${
+                              isMastered
+                                ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                : isLearned
+                                  ? "bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300"
+                                  : "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                            }`}
+                          >
+                            {isMastered ? "Mastered" : isLearned ? "Learned" : "Not Started"}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="glass-card rounded-2xl p-5">
-                  <div className="text-xs font-bold text-slate-500">1. Overall Excel Proficiency</div>
-                  <div className="text-2xl font-black mt-1 text-brand-light">{avgProjectScore !== null ? `${avgProjectScore}/100` : "Belum Dinilai"}</div>
-                  <div className="text-[11px] text-slate-500 mt-1">Bands: Developing &lt;60 · Int 60–74 · Proficient 75–84 · Highly 85–94 · Expert 95–100</div>
-                </div>
-                <div className="glass-card rounded-2xl p-5">
-                  <div className="text-xs font-bold text-slate-500">2. Competency Group Coverage</div>
-                  <div className="text-2xl font-black mt-1 text-violetx-light">{prog.solvedModules.length} / {MODULES.length} Modul</div>
-                  <div className="text-[11px] text-slate-500 mt-1">Lookup, Conditional Agg, Logic, Data Cleaning, Two-Way, PivotTable</div>
-                </div>
-                <div className="glass-card rounded-2xl p-5">
-                  <div className="text-xs font-bold text-slate-500">3. Verification Status</div>
-                  <div className="text-2xl font-black mt-1 text-amber-500">Pending (12 bln)</div>
-                  <div className="text-[11px] text-slate-500 mt-1">Reassessment berkala tiap 12 bulan — tidak otomatis menggugurkan kompetensi.</div>
-                </div>
-              </div>
-              <div className="glass-card rounded-2xl p-5 space-y-3">
-                <h2 className="text-base font-extrabold">Individual Function Proficiency</h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-                  {["XLOOKUP / VLOOKUP", "SUMIFS / COUNTIFS", "IF / IFS / IFERROR", "TRIM / TEXTSPLIT", "INDEX / MATCH (2-Way)", "PivotTable & Slicer"].map((fnName, idx) => {
-                    const modId = `mod-${idx + 1}`;
-                    const mastered = prog.solvedModules.includes(modId);
-                    return (
-                      <div key={fnName} className="p-3.5 rounded-xl bg-white/60 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/60 flex items-center justify-between">
-                        <span className="font-bold">{fnName}</span>
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${mastered ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300" : "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300"}`}>
-                          {mastered ? "Mastered" : "Not Started"}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* 2. LEARN — 20 Curated Modules, Prerequisite Roadmap, PDF Companions, 5-Q Mastery & 10-Q Challenge */}
           {route === "learn" && (() => {
@@ -3184,433 +3257,6 @@ export default function PlatformAppPage() {
                     })}
                   </div>
 
-                  {/* === SCENARIO LIBRARY v1.0 (24 BLUEPRINT • 48 VARIASI) === */}
-                  {(() => {
-                    const completedBpIds = new Set(prog.completedBlueprintIds || []);
-                    const history = prog.scenarioHistory || [];
-                    const startedBpIds = new Set(history.map((h) => h.blueprintId));
-
-                    const q = scSearch.trim().toLowerCase();
-                    const filteredScenarios = SCENARIO_BLUEPRINTS.filter((bp) => {
-                      if (scCatFilter !== "All" && bp.category !== scCatFilter) return false;
-                      if (scDiffFilter !== "All" && bp.difficulty !== scDiffFilter) return false;
-                      const isDone = completedBpIds.has(bp.project_id);
-                      if (scStatusFilter === "Completed" && !isDone) return false;
-                      if (scStatusFilter === "Not Completed" && isDone) return false;
-                      if (q) {
-                        const hay = [
-                          bp.project_id,
-                          bp.title,
-                          bp.category,
-                          bp.industry,
-                          bp.fictional_company,
-                          ...bp.excel_competencies.core,
-                          ...bp.excel_competencies.supporting,
-                        ].join(" ").toLowerCase();
-                        if (!hay.includes(q)) return false;
-                      }
-                      return true;
-                    }).sort((a, b) => {
-                      if (scSort === "az") return a.title.localeCompare(b.title);
-                      if (scSort === "za") return b.title.localeCompare(a.title);
-                      return a.project_id.localeCompare(b.project_id);
-                    });
-
-                    const activeBp: ScenarioBlueprint | null = selectedScenarioId
-                      ? SCENARIO_BLUEPRINTS.find((b) => b.project_id === selectedScenarioId) || null
-                      : null;
-
-                    const userSeed = user?.email || user?.name || "guest-preview";
-                    const activeVar = activeBp && selectedVariationId
-                      ? activeBp.variation_recipes.find((v) => v.variation_id === selectedVariationId) || null
-                      : null;
-                    const activeManifest = activeBp
-                      ? buildScenarioInstanceManifest(activeBp, activeVar ? activeVar.variation_id : null, userSeed)
-                      : null;
-
-                    const handleDownloadSyntheticCsv = (bp: ScenarioBlueprint, varId: string | null) => {
-                      if (!isRegistered) {
-                        showToast("Masuk dengan akun Google terlebih dahulu untuk mengunduh Starter CSV.");
-                        return;
-                      }
-                      const sample = generateScenarioCsvSample(bp, varId, userSeed, 60);
-                      const blob = new Blob([sample.csvContent], { type: "text/csv;charset=utf-8" });
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement("a");
-                      a.href = url;
-                      a.download = sample.filename;
-                      a.click();
-                      URL.revokeObjectURL(url);
-                      showToast(`Starter CSV sintetis (${sample.rowCount} baris, tabel ${sample.tableName}) diunduh!`);
-                    };
-
-                    const handleLogScenarioSession = (bp: ScenarioBlueprint, varId: string | null) => {
-                      if (!isRegistered) {
-                        showToast("Fitur eksklusif akun terdaftar. Silakan login Google untuk menyimpan riwayat blueprint.");
-                        return;
-                      }
-                      const m = buildScenarioInstanceManifest(bp, varId, userSeed);
-                      setProg((prev) => {
-                        const cur = prev.scenarioHistory || [];
-                        const dup = cur.some((h) => h.blueprintId === bp.project_id && h.variationId === varId && h.fingerprint === m.semantic_fingerprint);
-                        const nextHistory = dup
-                          ? cur
-                          : [
-                              {
-                                instanceId: m.instance_id,
-                                blueprintId: bp.project_id,
-                                variationId: varId,
-                                fingerprint: m.semantic_fingerprint,
-                                seed: m.generation_seed,
-                                startedAt: m.generated_at_utc,
-                                status: "Started" as const,
-                              },
-                              ...cur,
-                            ];
-                        return { ...prev, scenarioHistory: nextHistory };
-                      });
-                      showToast(
-                        varId
-                          ? `Variasi ${varId} dicatat sebagai sesi latihan (tidak menggandakan badge/proyek utama).`
-                          : `Sesi blueprint ${bp.project_id} dicatat (${m.instance_id}).`
-                      );
-                    };
-
-                    const hasActiveFilter =
-                      scSearch.trim() !== "" ||
-                      scCatFilter !== "All" ||
-                      scDiffFilter !== "All" ||
-                      scStatusFilter !== "All" ||
-                      scSort !== "id";
-
-                    return (
-                      <section className="pt-6 border-t border-slate-200/70 dark:border-slate-800 space-y-4">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div className="space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h2 className="text-lg sm:text-xl font-black">
-                                Business Scenario Library v{SCENARIO_LIBRARY_VERSION} ({SCENARIO_BLUEPRINTS.length} Blueprint)
-                              </h2>
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-300/60 dark:border-amber-700/60">
-                                DRAFT · Belum Validasi Produksi
-                              </span>
-                            </div>
-                            <p className="text-xs text-slate-600 dark:text-slate-300">
-                              12 Intermediate · 12 Advanced · {SCENARIO_CATEGORIES.length} kategori bisnis · {SCENARIO_VARIATIONS_COUNT} resep variasi. Data CSV yang tersedia bersifat <strong>sintetis pratinjau</strong> (belum mencakup workbook XLSX multi-sheet produksi atau hidden test evaluator).
-                            </p>
-                          </div>
-                          {history.length > 0 && (
-                            <div className="text-[11px] font-bold px-3 py-1.5 rounded-xl glass-card text-brand-light">
-                              Riwayat Sesi Kamu: {history.length}
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Filter & Search Bar */}
-                        <div className="glass-card rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-center">
-                          <input
-                            type="text"
-                            value={scSearch}
-                            onChange={(e) => setScSearch(e.target.value)}
-                            placeholder="Cari judul, ID, industri, fungsi Excel..."
-                            className="lg:col-span-2 px-3 py-2 rounded-xl text-xs bg-white/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-brand-light"
-                          />
-                          <select
-                            value={scCatFilter}
-                            onChange={(e) => setScCatFilter(e.target.value)}
-                            className="px-3 py-2 rounded-xl text-xs bg-white/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 outline-none"
-                          >
-                            <option value="All">All Categories ({SCENARIO_CATEGORIES.length})</option>
-                            {SCENARIO_CATEGORIES.map((c) => (
-                              <option key={c} value={c}>{c}</option>
-                            ))}
-                          </select>
-                          <select
-                            value={scDiffFilter}
-                            onChange={(e) => setScDiffFilter(e.target.value as "All" | "Intermediate" | "Advanced")}
-                            className="px-3 py-2 rounded-xl text-xs bg-white/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 outline-none"
-                          >
-                            <option value="All">All Difficulties</option>
-                            <option value="Intermediate">Intermediate</option>
-                            <option value="Advanced">Advanced</option>
-                          </select>
-                          <select
-                            value={scStatusFilter}
-                            onChange={(e) => setScStatusFilter(e.target.value as "All" | "Completed" | "Not Completed")}
-                            className="px-3 py-2 rounded-xl text-xs bg-white/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 outline-none"
-                          >
-                            <option value="All">All Statuses</option>
-                            <option value="Completed">Completed</option>
-                            <option value="Not Completed">Not Completed</option>
-                          </select>
-                          <select
-                            value={scSort}
-                            onChange={(e) => setScSort(e.target.value as "id" | "az" | "za")}
-                            className="px-3 py-2 rounded-xl text-xs bg-white/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 outline-none"
-                          >
-                            <option value="id">Sort: Blueprint ID</option>
-                            <option value="az">Sort: A–Z</option>
-                            <option value="za">Sort: Z–A</option>
-                          </select>
-                        </div>
-
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <span className="font-semibold text-slate-500">
-                            Menampilkan <strong>{filteredScenarios.length}</strong> dari {SCENARIO_BLUEPRINTS.length} blueprint
-                          </span>
-                          {hasActiveFilter && (
-                            <button
-                              onClick={() => {
-                                setScSearch("");
-                                setScCatFilter("All");
-                                setScDiffFilter("All");
-                                setScStatusFilter("All");
-                                setScSort("id");
-                              }}
-                              className="bouncy-btn px-3 py-1 rounded-full text-[11px] font-bold glass-card text-rose-500"
-                            >
-                              Clear All Filters
-                            </button>
-                          )}
-                        </div>
-
-                        {/* Selected Blueprint Detail Panel */}
-                        {activeBp && activeManifest && (
-                          <div className="glass-card rounded-2xl p-5 border-2 border-brand-light/40 space-y-4">
-                            <div className="flex flex-wrap items-start justify-between gap-3">
-                              <div className="space-y-1">
-                                <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
-                                  <span className="px-2 py-0.5 rounded-md bg-brand-light/15 text-brand-light">{activeBp.project_id}</span>
-                                  <span className="px-2 py-0.5 rounded-md bg-violetx-light/15 text-violetx-light">{activeBp.difficulty}</span>
-                                  <span className="text-slate-500">{activeBp.category} · {activeBp.industry}</span>
-                                </div>
-                                <h3 className="text-lg font-black">{activeVar ? activeVar.title : activeBp.title}</h3>
-                                <p className="text-xs text-slate-600 dark:text-slate-300">
-                                  <strong>{activeBp.fictional_company}</strong> ({activeBp.operating_region}) · Periode: {activeBp.data_period}
-                                </p>
-                              </div>
-                              <button
-                                onClick={() => {
-                                  setSelectedScenarioId(null);
-                                  setSelectedVariationId(null);
-                                }}
-                                className="bouncy-btn px-3 py-1.5 rounded-xl text-xs font-bold glass-card"
-                              >
-                                Tutup ✕
-                              </button>
-                            </div>
-
-                            {/* Variation Selector */}
-                            <div className="space-y-1.5">
-                              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">
-                                Pilih Versi Skenario (Anti-Duplikasi: variasi tidak menggandakan badge/penyelesaian utama)
-                              </div>
-                              <div className="flex flex-wrap gap-2">
-                                <button
-                                  onClick={() => setSelectedVariationId(null)}
-                                  className={`bouncy-btn px-3 py-1.5 rounded-xl text-xs font-bold ${
-                                    !selectedVariationId ? "bg-brand-light text-white" : "glass-card"
-                                  }`}
-                                >
-                                  Base Blueprint
-                                </button>
-                                {activeBp.variation_recipes.map((v) => (
-                                  <button
-                                    key={v.variation_id}
-                                    onClick={() => setSelectedVariationId(v.variation_id)}
-                                    className={`bouncy-btn px-3 py-1.5 rounded-xl text-xs font-bold ${
-                                      selectedVariationId === v.variation_id ? "bg-violetx-light text-white" : "glass-card"
-                                    }`}
-                                  >
-                                    {v.variation_id.split("-").pop()}: {v.title}
-                                  </button>
-                                ))}
-                              </div>
-                              {activeVar && (
-                                <div className="p-3 rounded-xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-800 text-xs space-y-1">
-                                  <div><strong>Konteks Variasi:</strong> {activeVar.changed_context}</div>
-                                  <div><strong>Perubahan Dataset:</strong> {activeVar.dataset_changes}</div>
-                                  <div><strong>Kompetensi Tetap Sama:</strong> {activeVar.preserved_learning_objectives}</div>
-                                </div>
-                              )}
-                            </div>
-
-                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-                              <div className="space-y-3">
-                                <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/50 space-y-1.5">
-                                  <div className="font-extrabold text-brand-light">Latar Belakang & Permintaan Kerja</div>
-                                  <p>{activeBp.business_background}</p>
-                                  <p className="italic text-slate-600 dark:text-slate-300">“{activeBp.workplace_request}”</p>
-                                </div>
-                                <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/50 space-y-1.5">
-                                  <div className="font-extrabold">Masalah Bisnis Utama</div>
-                                  <p>{activeBp.business_problem.primary}</p>
-                                  <ul className="list-disc pl-4 space-y-0.5 text-slate-600 dark:text-slate-300">
-                                    {activeBp.business_problem.questions.map((qn, idx) => (
-                                      <li key={idx}>{qn}</li>
-                                    ))}
-                                  </ul>
-                                </div>
-                                <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/50 space-y-1.5">
-                                  <div className="font-extrabold">Kondisi Kualitas Data Terkontrol</div>
-                                  <ul className="list-disc pl-4 space-y-0.5 text-slate-600 dark:text-slate-300">
-                                    {activeBp.controlled_data_quality_conditions.map((dq, idx) => (
-                                      <li key={idx}>{dq}</li>
-                                    ))}
-                                  </ul>
-                                </div>
-                              </div>
-
-                              <div className="space-y-3">
-                                <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/50 space-y-2">
-                                  <div className="font-extrabold">Cakupan Kompetensi Excel</div>
-                                  <div className="flex flex-wrap gap-1.5">
-                                    {activeBp.excel_competencies.core.map((c) => (
-                                      <span key={c} className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-brand-light/15 text-brand-light">
-                                        Core: {c}
-                                      </span>
-                                    ))}
-                                    {activeBp.excel_competencies.supporting.map((s) => (
-                                      <span key={s} className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-                                        Support: {s}
-                                      </span>
-                                    ))}
-                                    {activeBp.excel_competencies.optional_or_alternative.map((o) => (
-                                      <span key={o} className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                                        Opsional: {o}
-                                      </span>
-                                    ))}
-                                  </div>
-                                  <div className="pt-1 border-t border-slate-200/70 dark:border-slate-700/70">
-                                    <div className="text-[10px] font-bold text-slate-500 mb-1">
-                                      Asosiasi Belajar (BUKAN Prerequisite):
-                                    </div>
-                                    <div className="flex flex-wrap gap-1.5">
-                                      {activeBp.excel_competencies.associated_existing_modules.map((m) => (
-                                        <span key={m.module_id} className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/60">
-                                          {m.module_id} {m.module_name}
-                                          {m.mapped_catalog_modules.length > 0 ? ` (→ ${m.mapped_catalog_modules.join("/")})` : ""}
-                                        </span>
-                                      ))}
-                                    </div>
-                                  </div>
-                                </div>
-
-                                <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/50 space-y-1.5">
-                                  <div className="font-extrabold">Tugas & Deliverables</div>
-                                  <ul className="list-disc pl-4 space-y-0.5">
-                                    {activeBp.task_requirements.map((t, idx) => (
-                                      <li key={idx}>{t}</li>
-                                    ))}
-                                  </ul>
-                                  <div className="pt-1 flex flex-wrap gap-1.5">
-                                    {activeBp.deliverables.map((d) => (
-                                      <span key={d} className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300">
-                                        {d}
-                                      </span>
-                                    ))}
-                                  </div>
-                                </div>
-
-                                <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/50 space-y-1.5">
-                                  <div className="font-extrabold">Skema Dataset Blueprint ({activeBp.dataset_blueprint.sheets_or_tables.length} tabel)</div>
-                                  <div className="space-y-1.5">
-                                    {activeBp.dataset_blueprint.sheets_or_tables.map((tbl) => (
-                                      <div key={tbl.table_name} className="text-[11px] flex flex-wrap justify-between gap-2 border-b border-slate-200/60 dark:border-slate-800 pb-1">
-                                        <span className="font-bold">{tbl.table_name} ({tbl.fields.length} kolom)</span>
-                                        <span className="text-slate-500">est. {tbl.estimated_rows.toLocaleString("id-ID")} baris</span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Lineage Manifest */}
-                            <div className="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 text-[10px] font-mono grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                              <div><strong>instance_id:</strong> {activeManifest.instance_id}</div>
-                              <div><strong>fingerprint:</strong> {activeManifest.semantic_fingerprint}</div>
-                              <div><strong>seed:</strong> {activeManifest.generation_seed}</div>
-                              <div><strong>status:</strong> {SCENARIO_RELEASE_STATUS}</div>
-                            </div>
-
-                            <div className="flex flex-wrap gap-2.5 pt-1">
-                              <button
-                                onClick={() => handleDownloadSyntheticCsv(activeBp, activeVar ? activeVar.variation_id : null)}
-                                className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold glass-card border border-brand-light/40 text-brand-light"
-                              >
-                                ⬇ Unduh Starter CSV Sintetis (60 baris)
-                              </button>
-                              <button
-                                onClick={() => handleLogScenarioSession(activeBp, activeVar ? activeVar.variation_id : null)}
-                                className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-brand-light to-violetx-light text-white shadow-sm"
-                              >
-                                {isRegistered ? "Catat Sesi Latihan Blueprint →" : "🔒 Login Google untuk Mulai"}
-                              </button>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Blueprint Grid */}
-                        {filteredScenarios.length === 0 ? (
-                          <div className="glass-card rounded-2xl p-8 text-center space-y-2">
-                            <div className="text-sm font-extrabold">Tidak ada blueprint yang cocok</div>
-                            <p className="text-xs text-slate-500">Coba ubah kata kunci pencarian atau reset filter yang aktif.</p>
-                          </div>
-                        ) : (
-                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            {filteredScenarios.map((bp) => {
-                              const totalRows = bp.dataset_blueprint.sheets_or_tables.reduce((s, t) => s + t.estimated_rows, 0);
-                              const isDone = completedBpIds.has(bp.project_id);
-                              const isTried = startedBpIds.has(bp.project_id);
-                              const fpShort = computeSemanticFingerprint(bp).slice(0, 11);
-                              return (
-                                <div key={bp.project_id} className="glass-card rounded-2xl p-4 flex flex-col gap-2.5">
-                                  <div className="flex justify-between items-center text-[10px] font-bold">
-                                    <span className="text-brand-light">{bp.project_id} · {bp.difficulty}</span>
-                                    <span className={isDone ? "text-mint-light" : isTried ? "text-amber-500" : "text-slate-400"}>
-                                      {isDone ? "Selesai" : isTried ? "Pernah Dicoba" : "Draft Blueprint"}
-                                    </span>
-                                  </div>
-                                  <div>
-                                    <div className="text-[10px] font-semibold text-slate-500">{bp.category}</div>
-                                    <h3 className="text-sm font-extrabold leading-snug">{bp.title}</h3>
-                                  </div>
-                                  <p className="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2 flex-1">
-                                    {bp.business_problem.primary}
-                                  </p>
-                                  <div className="text-[10px] text-slate-500 flex flex-wrap gap-x-2 gap-y-0.5">
-                                    <span>{bp.dataset_blueprint.sheets_or_tables.length} tabel</span>
-                                    <span>· est. {totalRows.toLocaleString("id-ID")} baris</span>
-                                    <span>· {bp.variation_recipes.length} variasi</span>
-                                  </div>
-                                  <div className="flex flex-wrap gap-1">
-                                    {bp.excel_competencies.core.slice(0, 3).map((c) => (
-                                      <span key={c} className="px-1.5 py-0.5 rounded bg-brand-light/10 text-brand-light text-[9px] font-bold">
-                                        {c}
-                                      </span>
-                                    ))}
-                                  </div>
-                                  <div className="flex items-center justify-between pt-1">
-                                    <span className="text-[9px] font-mono text-slate-400">{fpShort}</span>
-                                    <button
-                                      onClick={() => {
-                                        setSelectedScenarioId(bp.project_id);
-                                        setSelectedVariationId(null);
-                                      }}
-                                      className="bouncy-btn px-3 py-1.5 rounded-xl text-[11px] font-bold bg-brand-light text-white"
-                                    >
-                                      Lihat Blueprint →
-                                    </button>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </section>
-                    );
-                  })()}
                 </>
               )}
             </div>
@@ -3621,9 +3267,9 @@ export default function PlatformAppPage() {
             <div className="space-y-5">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <h1 className="text-xl sm:text-2xl font-black">Koleksi {ACHIEVEMENTS.length} Achievement Witty</h1>
+                  <h1 className="text-xl sm:text-2xl font-black">Koleksi {ACHIEVEMENTS.length + EXPANSION_ACHIEVEMENTS.length} Achievement</h1>
                   <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                    {earnedList.length} / {ACHIEVEMENTS.length} terbuka · {earnedPoints} pts · Klik kartu untuk preview 3D tilt, Download &amp; Share.
+                    {earnedList.length} / {ACHIEVEMENTS.length + EXPANSION_ACHIEVEMENTS.length} terbuka · {earnedPoints} pts · Klik kartu untuk preview 3D tilt, Download &amp; Share.
                   </p>
                 </div>
                 <span className="text-xs font-bold px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-brand-light border border-indigo-200/70">
@@ -3692,130 +3338,41 @@ export default function PlatformAppPage() {
                     </div>
                   );
                 })}
-              </div>
-
-              {/* === ACHIEVEMENT EXPANSION LIBRARY v1.0 (a40-a56) === */}
-              {(() => {
-                const masteredSet = new Set(prog.masteredModuleIds || []);
-                const doneBpSet = new Set(prog.completedBlueprintIds || []);
-                const doneCats = new Set(
-                  SCENARIO_BLUEPRINTS.filter((b) => doneBpSet.has(b.project_id)).map((b) => b.category)
-                );
-                const doneIndustries = new Set(
-                  SCENARIO_BLUEPRINTS.filter((b) => doneBpSet.has(b.project_id)).map((b) => b.industry)
-                );
-                const equipHist = prog.frameEquipHistory || [];
-                const distinctEquipFrames = new Set(equipHist.map((e) => e.frameId));
-                const distinctEquipDates = new Set(equipHist.map((e) => e.date));
-                const earnedSet = new Set(prog.earnedBadgeIds);
-
-                const isExpUnlocked = (id: string): boolean => {
-                  if (earnedSet.has(id)) return true;
-                  if (!isRegistered) return false;
-                  if (id === "a40") return CORE_SIX_MODULE_IDS.every((m) => masteredSet.has(m));
-                  if (id === "a42") return doneCats.size >= 8;
-                  if (id === "a45") return doneIndustries.size >= 5;
-                  if (id === "a50") return distinctEquipFrames.size >= 5 && distinctEquipDates.size >= 5;
-                  if (id === "a52") return masteredSet.size >= FULL_CURRICULUM_MODULE_COUNT;
-                  if (id === "a56") {
-                    const legIds = ["a40","a41","a42","a43","a44","a45","a46","a47","a48","a49","a50","a51"];
-                    return legIds.every((lid) => earnedSet.has(lid));
-                  }
-                  return false;
-                };
-
-                const expFiltered = achCat === "All"
+                {(achCat === "All"
                   ? EXPANSION_ACHIEVEMENTS
-                  : EXPANSION_ACHIEVEMENTS.filter((x) => x.category === achCat);
-
-                return (
-                  <section className="pt-6 border-t border-slate-200/70 dark:border-slate-800 space-y-4">
-                    <div className="flex flex-wrap items-end justify-between gap-3">
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="text-lg sm:text-xl font-black">
-                            Koleksi Ekspansi v1.0 ({EXPANSION_SUMMARY.total} Badge Baru: a40–a56)
-                          </h2>
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-200 border border-purple-300/60 dark:border-purple-700/60">
-                            {EXPANSION_SUMMARY.legendary} Legendary · {EXPANSION_SUMMARY.mythical} Mythical
+                  : EXPANSION_ACHIEVEMENTS.filter((x) => x.category === achCat)
+                ).map((a) => {
+                  const isEarned = prog.earnedBadgeIds.includes(a.id);
+                  const outerClass =
+                    a.rarity === "Mythical"
+                      ? "mythic-holo-border rounded-2xl p-[2.5px] transition-transform duration-200 hover:-translate-y-1.5"
+                      : "legendary-foil-border rounded-2xl p-[2.5px] transition-transform duration-200 hover:-translate-y-1.5";
+                  return (
+                    <div key={a.id} className={outerClass}>
+                      <div className="bg-white/95 dark:bg-[#0F172A] rounded-[14px] p-4 h-full flex flex-col gap-2">
+                        <div className="flex justify-between text-[11px] font-bold">
+                          <span>
+                            {a.rarity} · {RARITY_POINTS[a.rarity]} pts
+                          </span>
+                          <span className={isEarned ? "text-mint-light" : "text-slate-400"}>
+                            {isEarned ? "Earned ✓" : "Locked 🔒"}
                           </span>
                         </div>
-                        <p className="text-xs text-slate-600 dark:text-slate-300">
-                          Koleksi lama (a1–a39) tetap utuh. Badge bertanda <strong>Blocked Telemetry</strong> sengaja belum diaktifkan agar tidak ada unlock palsu sebelum event backend tersedia.
-                        </p>
-                      </div>
-                      <span className="text-[11px] font-bold px-3 py-1 rounded-full glass-card text-amber-600 dark:text-amber-400">
-                        Siap: {EXPANSION_SUMMARY.readyOrTrackable} · Blocked: {EXPANSION_SUMMARY.blockedPendingTelemetry}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {expFiltered.map((a) => {
-                        const unlocked = isExpUnlocked(a.id);
-                        const outerCls =
-                          a.rarity === "Mythical"
-                            ? "mythic-holo-border rounded-2xl p-[2.5px] transition-transform duration-200 hover:-translate-y-1"
-                            : "legendary-foil-border rounded-2xl p-[2.5px] transition-transform duration-200 hover:-translate-y-1";
-                        const ringFx =
-                          a.frame_key === "genesis_engine"
-                            ? "fe-fx-glitch"
-                            : a.frame_key === "eclipse_first_cell"
-                              ? "fe-fx-solar"
-                              : a.frame_key === "abyssal_resonance"
-                                ? "fe-fx-abyss"
-                                : a.frame_key === "infinite_loom"
-                                  ? "fe-fx-silk"
-                                  : "";
-                        const stLabel = unlocked
-                          ? "Earned ✓"
-                          : a.audit_status === "READY"
-                            ? "Siap Dilacak"
-                            : a.audit_status === "READY_IF_TRACKED"
-                              ? "Equip Log"
-                              : a.audit_status === "NEEDS_DEPENDENCIES"
-                                ? "Butuh a40–a51"
-                                : "Blocked Telemetry";
-                        const stColor = unlocked
-                          ? "text-mint-light"
-                          : a.audit_status === "READY"
-                            ? "text-emerald-500"
-                            : a.audit_status === "BLOCKED"
-                              ? "text-rose-500"
-                              : "text-amber-500";
-                        return (
-                          <div key={a.id} className={outerCls}>
-                            <div className="bg-white/95 dark:bg-[#0F172A] rounded-[14px] p-4 h-full flex flex-col gap-2">
-                              <div className="flex justify-between items-center text-[10px] font-bold">
-                                <span>
-                                  {a.id.toUpperCase()} · {a.rarity}
-                                </span>
-                                <span className={stColor}>{stLabel}</span>
-                              </div>
-                              <div className="flex items-center gap-3">
-                                <div className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-xs font-black text-white ${a.rarity === "Mythical" ? "bg-gradient-to-tr from-fuchsia-500 via-indigo-500 to-cyan-400" : "bg-gradient-to-tr from-amber-500 to-yellow-300 text-slate-900"} ${ringFx}`}>
-                                  {a.code}
-                                </div>
-                                <div className="min-w-0">
-                                  <h3 className="text-sm font-extrabold leading-snug">{a.title}</h3>
-                                  <div className="text-[10px] text-slate-500">
-                                    {a.category} · <span className="font-mono opacity-75">{a.frame_key}</span>
-                                  </div>
-                                </div>
-                              </div>
-                              <p className="text-xs text-slate-600 dark:text-slate-300 flex-1">{a.criteria_short}</p>
-                              {a.audit_status === "BLOCKED" && (
-                                <div className="text-[10px] p-2 rounded-lg bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-800/60 text-rose-700 dark:text-rose-300">
-                                  <strong>Belum aktif:</strong> {a.audit_note}
-                                </div>
-                              )}
-                            </div>
+                        <div className="flex items-center gap-3">
+                          <div className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-base font-black ${a.rarity === "Mythical" ? "bg-gradient-to-tr from-fuchsia-500 to-cyan-400 text-white" : "bg-gradient-to-tr from-amber-500 to-yellow-300 text-slate-900"}`}>
+                            {a.rarity === "Mythical" ? "✦" : "★"}
                           </div>
-                        );
-                      })}
+                          <div>
+                            <div className="text-sm font-extrabold leading-snug">{a.title}</div>
+                            <div className="text-[10px] text-slate-500">{a.category}</div>
+                          </div>
+                        </div>
+                        <p className="text-xs text-slate-600 dark:text-slate-300 flex-1">{a.criteria_short}</p>
+                      </div>
                     </div>
-                  </section>
-                );
-              })()}
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -4057,7 +3614,38 @@ export default function PlatformAppPage() {
                   </p>
                 </div>
                 <div className="glass-card rounded-2xl p-4 sm:p-5 space-y-2.5">
-                  <h2 className="text-base font-extrabold">4 Consent Opsional (Default OFF)</h2>
+                  <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-900/40 mb-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-extrabold">Sound Effects (SFX)</h2>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                      Default nonaktif (opt-in) · Volume lembut 12% · Tidak ada suara hover, scroll, ketikan, atau autoplay.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {sfxEnabled && (
+                      <button
+                        type="button"
+                        onClick={() => playUiClick()}
+                        className="ma-btn-press ma-focus-ring px-3 py-1.5 rounded-xl text-[11px] font-bold glass-card"
+                      >
+                        Tes Klik
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={toggleSfx}
+                      aria-pressed={sfxEnabled}
+                      className={`ma-btn-press ma-focus-ring px-3.5 py-1.5 rounded-xl text-xs font-bold ${
+                        sfxEnabled
+                          ? "bg-emerald-500 text-white"
+                          : "bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+                      }`}
+                    >
+                      {sfxEnabled ? "SFX: ON" : "SFX: OFF"}
+                    </button>
+                  </div>
+                </div>
+                <h2 className="text-base font-extrabold">4 Consent Opsional (Default OFF)</h2>
                   {[
                     ["learning", "Learning & Assessment Data"],
                     ["project", "Project Submission & Workbook Data"],
