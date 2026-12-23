@@ -572,8 +572,13 @@ function buildVerticalBadgeSVG(a: Achievement, isLocked = false): string {
   const desc = a.desc.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const lockedStamp = isLocked
     ? `<g>
-        <rect x="108" y="400" width="124" height="24" rx="12" fill="#0F172A" fill-opacity="0.88" stroke="#94A3B8" stroke-opacity="0.7" stroke-width="1"/>
-        <text x="170" y="416" text-anchor="middle" fill="#E2E8F0" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="800" letter-spacing="1.4">🔒 LOCKED</text>
+        <rect x="0" y="0" width="340" height="520" rx="28" fill="#0B1220" fill-opacity="0.28"/>
+        <g transform="rotate(-24 170 260)">
+          <rect x="-24" y="216" width="388" height="86" fill="#0F172A" fill-opacity="0.76"/>
+          <line x1="-24" y1="224" x2="364" y2="224" stroke="#E2E8F0" stroke-opacity="0.85" stroke-width="2.5" stroke-dasharray="10 6"/>
+          <line x1="-24" y1="294" x2="364" y2="294" stroke="#E2E8F0" stroke-opacity="0.85" stroke-width="2.5" stroke-dasharray="10 6"/>
+          <text x="170" y="272" text-anchor="middle" fill="#F8FAFC" fill-opacity="0.96" font-family="Inter,Arial,sans-serif" font-size="40" font-weight="900" letter-spacing="8">LOCKED</text>
+        </g>
       </g>`
     : "";
   const iconAlpha = isLocked ? ' opacity="0.62"' : "";
@@ -732,10 +737,20 @@ function buildVerticalBadgeSVG(a: Achievement, isLocked = false): string {
         <polygon points="6,320 26,304 26,366 10,350" fill="#38BDF8" fill-opacity="0.7"/>
         <polygon points="334,320 314,304 314,366 330,350" fill="#38BDF8" fill-opacity="0.7"/>
       </g>`
-    : `<g opacity="0.95">
-        <path d="M170 -6 C158 14 148 18 156 36 C164 26 176 26 184 36 C192 18 182 14 170 -6 Z" fill="#C084FC"><animate attributeName="opacity" values="0.7;1;0.7" dur="1.1s" repeatCount="indefinite"/></path>
-        <path d="M2 162 L28 128 L30 206 L6 226 Z" fill="url(#holo)" opacity="0.85"/>
-        <path d="M338 162 L312 128 L310 206 L334 226 Z" fill="url(#holo)" opacity="0.85"/>
+    : `<g opacity="0.98">
+        <path d="M170 -14 C154 12 142 18 152 38 C162 24 178 24 188 38 C198 18 186 12 170 -14 Z" fill="#A855F7">
+          <animate attributeName="d" dur="0.72s" repeatCount="indefinite" values="M170 -14 C154 12 142 18 152 38 C162 24 178 24 188 38 C198 18 186 12 170 -14 Z;M164 -20 C150 6 146 20 153 38 C164 22 178 26 188 38 C196 14 182 6 164 -20 Z;M176 -16 C156 10 143 16 152 38 C163 26 177 22 187 38 C200 18 188 8 176 -16 Z;M170 -14 C154 12 142 18 152 38 C162 24 178 24 188 38 C198 18 186 12 170 -14 Z"/>
+        </path>
+        <path d="M170 -2 C161 14 156 22 162 34 C166 26 174 26 178 34 C184 22 179 14 170 -2 Z" fill="#F5D0FE">
+          <animate attributeName="d" dur="0.54s" repeatCount="indefinite" values="M170 -2 C161 14 156 22 162 34 C166 26 174 26 178 34 C184 22 179 14 170 -2 Z;M166 -8 C159 12 157 22 163 34 C167 24 173 28 177 34 C182 18 176 10 166 -8 Z;M174 -6 C162 12 157 20 162 34 C167 26 175 24 179 34 C185 20 180 12 174 -6 Z;M170 -2 C161 14 156 22 162 34 C166 26 174 26 178 34 C184 22 179 14 170 -2 Z"/>
+          <animate attributeName="opacity" values="0.72;1;0.82;0.72" dur="0.65s" repeatCount="indefinite"/>
+        </path>
+        <path d="M2 162 L28 128 L30 206 L6 226 Z" fill="url(#holo)" opacity="0.88">
+          <animateTransform attributeName="transform" type="translate" values="0 0;-2 -5;0 0" dur="1.8s" repeatCount="indefinite"/>
+        </path>
+        <path d="M338 162 L312 128 L310 206 L334 226 Z" fill="url(#holo)" opacity="0.88">
+          <animateTransform attributeName="transform" type="translate" values="0 0;2 -5;0 0" dur="1.8s" begin="-0.9s" repeatCount="indefinite"/>
+        </path>
       </g>`;
 
   const elementalFX = isIce
@@ -746,10 +761,24 @@ function buildVerticalBadgeSVG(a: Achievement, isLocked = false): string {
         <rect x="196" y="380" width="108" height="2.5" fill="#E0F2FE" opacity="0"><animate attributeName="opacity" values="0;0;0.85;0;0" dur="2.8s" begin="-0.9s" repeatCount="indefinite"/></rect>
       </g>`
     : `<g>
-        <path d="M84 470 Q72 428 92 396 Q100 426 112 412 Q122 444 106 470 Z" fill="#A855F7" opacity="0.48"><animate attributeName="opacity" values="0.3;0.68;0.3" dur="1.5s" repeatCount="indefinite"/></path>
-        <path d="M226 470 Q218 436 236 402 Q248 426 258 394 Q272 432 256 470 Z" fill="#E879F9" opacity="0.42"><animate attributeName="opacity" values="0.25;0.62;0.25" dur="1.25s" begin="-0.4s" repeatCount="indefinite"/></path>
-        <circle cx="92" cy="430" r="3.2" fill="#F5D0FE"><animate attributeName="cy" values="460;115;460" dur="4.2s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.95;0" dur="4.2s" repeatCount="indefinite"/></circle>
-        <circle cx="248" cy="440" r="2.8" fill="#E879F9"><animate attributeName="cy" values="465;105;465" dur="3.7s" begin="-1.3s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.9;0" dur="3.7s" begin="-1.3s" repeatCount="indefinite"/></circle>
+        <path d="M52 504 Q38 432 68 380 Q80 424 102 362 Q120 416 142 392 Q156 446 130 504 Z" fill="#7E22CE" opacity="0.62">
+          <animate attributeName="d" dur="0.95s" repeatCount="indefinite" values="M52 504 Q38 432 68 380 Q80 424 102 362 Q120 416 142 392 Q156 446 130 504 Z;M52 504 Q44 416 74 358 Q88 418 96 340 Q118 408 136 376 Q160 434 130 504 Z;M52 504 Q34 422 62 368 Q82 414 108 352 Q124 412 146 384 Q158 442 130 504 Z;M52 504 Q38 432 68 380 Q80 424 102 362 Q120 416 142 392 Q156 446 130 504 Z"/>
+        </path>
+        <path d="M210 504 Q194 440 220 382 Q234 422 252 354 Q270 418 286 386 Q304 442 282 504 Z" fill="#9333EA" opacity="0.6">
+          <animate attributeName="d" dur="0.88s" begin="-0.35s" repeatCount="indefinite" values="M210 504 Q194 440 220 382 Q234 422 252 354 Q270 418 286 386 Q304 442 282 504 Z;M210 504 Q198 424 226 364 Q240 416 246 336 Q266 408 282 374 Q306 432 282 504 Z;M210 504 Q190 432 214 374 Q236 420 258 344 Q272 414 290 382 Q302 440 282 504 Z;M210 504 Q194 440 220 382 Q234 422 252 354 Q270 418 286 386 Q304 442 282 504 Z"/>
+        </path>
+        <path d="M124 510 Q114 446 142 394 Q156 434 172 368 Q188 430 206 392 Q226 444 212 510 Z" fill="#C084FC" opacity="0.54">
+          <animate attributeName="d" dur="0.76s" begin="-0.15s" repeatCount="indefinite" values="M124 510 Q114 446 142 394 Q156 434 172 368 Q188 430 206 392 Q226 444 212 510 Z;M124 510 Q118 428 146 376 Q160 426 168 342 Q186 420 202 380 Q228 434 212 510 Z;M124 510 Q112 436 138 386 Q154 428 176 356 Q190 424 210 386 Q224 440 212 510 Z;M124 510 Q114 446 142 394 Q156 434 172 368 Q188 430 206 392 Q226 444 212 510 Z"/>
+        </path>
+        <path d="M144 504 Q142 458 162 426 Q170 452 178 416 Q194 452 192 504 Z" fill="#F5D0FE" opacity="0.52">
+          <animate attributeName="d" dur="0.62s" repeatCount="indefinite" values="M144 504 Q142 458 162 426 Q170 452 178 416 Q194 452 192 504 Z;M144 504 Q140 442 158 410 Q170 444 174 398 Q192 440 192 504 Z;M144 504 Q146 448 166 416 Q170 446 182 406 Q196 446 192 504 Z;M144 504 Q142 458 162 426 Q170 452 178 416 Q194 452 192 504 Z"/>
+          <animate attributeName="opacity" values="0.32;0.7;0.38;0.32" dur="0.68s" repeatCount="indefinite"/>
+        </path>
+        <circle cx="80" cy="430" r="3.4" fill="#F5D0FE"><animate attributeName="cy" values="475;88;475" dur="2.9s" repeatCount="indefinite"/><animate attributeName="cx" values="80;94;72;80" dur="2.9s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.95;0" dur="2.9s" repeatCount="indefinite"/></circle>
+        <circle cx="136" cy="450" r="2.8" fill="#E879F9"><animate attributeName="cy" values="480;110;480" dur="2.4s" begin="-0.7s" repeatCount="indefinite"/><animate attributeName="cx" values="136;122;148;136" dur="2.4s" begin="-0.7s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.95;0" dur="2.4s" begin="-0.7s" repeatCount="indefinite"/></circle>
+        <circle cx="204" cy="445" r="3.0" fill="#FDE68A"><animate attributeName="cy" values="478;104;478" dur="2.7s" begin="-1.2s" repeatCount="indefinite"/><animate attributeName="cx" values="204;218;194;204" dur="2.7s" begin="-1.2s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.9;0" dur="2.7s" begin="-1.2s" repeatCount="indefinite"/></circle>
+        <circle cx="258" cy="440" r="3.2" fill="#E879F9"><animate attributeName="cy" values="472;86;472" dur="2.6s" begin="-0.4s" repeatCount="indefinite"/><animate attributeName="cx" values="258;242;268;258" dur="2.6s" begin="-0.4s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.95;0" dur="2.6s" begin="-0.4s" repeatCount="indefinite"/></circle>
+        <circle cx="168" cy="460" r="2.4" fill="#FFFFFF"><animate attributeName="cy" values="485;135;485" dur="2.1s" begin="-1.5s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.9;0" dur="2.1s" begin="-1.5s" repeatCount="indefinite"/></circle>
       </g>`;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 520" class="w-full h-auto block overflow-visible">
@@ -826,7 +855,9 @@ const BadgeCardStage = memo(function BadgeCardStage({ badge, isLocked = false }:
         className="relative w-full max-w-[280px] sm:max-w-[300px] cursor-pointer overflow-visible drop-shadow-2xl"
       >
         <div
-          className="w-full [&>svg]:w-full [&>svg]:h-auto [&>svg]:block"
+          className={`w-full [&>svg]:w-full [&>svg]:h-auto [&>svg]:block transition-opacity duration-200 ${
+            isLocked ? "opacity-75 saturate-[0.55]" : ""
+          }`}
           dangerouslySetInnerHTML={{ __html: svgHtml }}
         />
         <div
@@ -905,22 +936,27 @@ function AvatarWithFrame({
       )}
       {frame === "frame-purple-flame" && (
         <svg viewBox="0 0 100 100" className="absolute -inset-2 w-[calc(100%+16px)] h-[calc(100%+16px)] pointer-events-none z-10 overflow-visible">
-          <path d="M50 2 C43 18 38 14 40 28 C47 22 54 22 60 28 C62 14 57 18 50 2 Z" fill="#C084FC" opacity="0.95">
-            <animate attributeName="opacity" values="0.65;1;0.65" dur="0.9s" repeatCount="indefinite" />
+          <path d="M50 -4 C41 14 35 16 40 30 C47 22 54 22 60 30 C65 16 59 14 50 -4 Z" fill="#A855F7" opacity="0.95">
+            <animate attributeName="d" dur="0.65s" repeatCount="indefinite" values="M50 -4 C41 14 35 16 40 30 C47 22 54 22 60 30 C65 16 59 14 50 -4 Z;M45 -8 C38 10 36 18 41 30 C48 20 54 24 60 30 C64 14 56 8 45 -8 Z;M55 -6 C42 12 36 16 40 30 C47 24 53 20 59 30 C66 16 60 10 55 -6 Z;M50 -4 C41 14 35 16 40 30 C47 22 54 22 60 30 C65 16 59 14 50 -4 Z" />
           </path>
-          <path d="M24 18 C19 28 16 26 20 38 C26 33 30 30 31 24 Z" fill="#A855F7" opacity="0.85">
-            <animate attributeName="opacity" values="0.5;0.95;0.5" dur="0.75s" repeatCount="indefinite" />
+          <path d="M50 4 C45 16 42 20 45 27 C48 23 52 23 55 27 C58 20 55 16 50 4 Z" fill="#F5D0FE">
+            <animate attributeName="d" dur="0.48s" repeatCount="indefinite" values="M50 4 C45 16 42 20 45 27 C48 23 52 23 55 27 C58 20 55 16 50 4 Z;M47 0 C43 14 43 20 45 27 C48 22 52 24 55 27 C57 18 54 12 47 0 Z;M53 2 C45 14 43 19 45 27 C48 23 52 21 55 27 C59 18 56 12 53 2 Z;M50 4 C45 16 42 20 45 27 C48 23 52 23 55 27 C58 20 55 16 50 4 Z" />
           </path>
-          <path d="M76 18 C81 28 84 26 80 38 C74 33 70 30 69 24 Z" fill="#E879F9" opacity="0.85">
-            <animate attributeName="opacity" values="0.55;1;0.55" dur="1.05s" repeatCount="indefinite" />
+          <path d="M22 14 C16 26 13 28 19 40 C26 34 31 30 32 22 Z" fill="#9333EA" opacity="0.9">
+            <animate attributeName="d" dur="0.72s" repeatCount="indefinite" values="M22 14 C16 26 13 28 19 40 C26 34 31 30 32 22 Z;M18 10 C14 24 14 28 20 40 C27 32 30 28 32 22 Z;M25 12 C18 24 13 27 19 40 C26 34 32 30 32 22 Z;M22 14 C16 26 13 28 19 40 C26 34 31 30 32 22 Z" />
           </path>
-          <circle cx="36" cy="10" r="2.2" fill="#F5D0FE">
-            <animate attributeName="cy" values="18;-6;18" dur="1.6s" repeatCount="indefinite" />
-            <animate attributeName="opacity" values="0;1;0" dur="1.6s" repeatCount="indefinite" />
+          <path d="M78 14 C84 26 87 28 81 40 C74 34 69 30 68 22 Z" fill="#E879F9" opacity="0.9">
+            <animate attributeName="d" dur="0.78s" begin="-0.3s" repeatCount="indefinite" values="M78 14 C84 26 87 28 81 40 C74 34 69 30 68 22 Z;M82 10 C86 24 86 28 80 40 C73 32 70 28 68 22 Z;M75 12 C82 24 87 27 81 40 C74 34 68 30 68 22 Z;M78 14 C84 26 87 28 81 40 C74 34 69 30 68 22 Z" />
+          </path>
+          <circle cx="34" cy="10" r="2.2" fill="#F5D0FE">
+            <animate attributeName="cy" values="20;-10;20" dur="1.3s" repeatCount="indefinite" />
+            <animate attributeName="cx" values="34;28;38;34" dur="1.3s" repeatCount="indefinite" />
+            <animate attributeName="opacity" values="0;1;0" dur="1.3s" repeatCount="indefinite" />
           </circle>
-          <circle cx="66" cy="12" r="2" fill="#E879F9">
-            <animate attributeName="cy" values="20;-8;20" dur="1.9s" begin="-0.6s" repeatCount="indefinite" />
-            <animate attributeName="opacity" values="0;1;0" dur="1.9s" begin="-0.6s" repeatCount="indefinite" />
+          <circle cx="68" cy="12" r="2.2" fill="#E879F9">
+            <animate attributeName="cy" values="22;-12;22" dur="1.5s" begin="-0.5s" repeatCount="indefinite" />
+            <animate attributeName="cx" values="68;74;64;68" dur="1.5s" begin="-0.5s" repeatCount="indefinite" />
+            <animate attributeName="opacity" values="0;1;0" dur="1.5s" begin="-0.5s" repeatCount="indefinite" />
           </circle>
         </svg>
       )}
@@ -1397,8 +1433,11 @@ export default function PlatformAppPage() {
   };
 
   const downloadSvg = (a: Achievement) => {
-    const isLocked = !prog.earnedBadgeIds.includes(a.id);
-    const blob = new Blob([buildVerticalBadgeSVG(a, isLocked)], { type: "image/svg+xml;charset=utf-8" });
+    if (!prog.earnedBadgeIds.includes(a.id)) {
+      showToast("Kartu masih terkunci! Raih badge ini dulu untuk mendownload.");
+      return;
+    }
+    const blob = new Blob([buildVerticalBadgeSVG(a, false)], { type: "image/svg+xml;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -3032,9 +3071,12 @@ export default function PlatformAppPage() {
 
             <button
               onClick={() => downloadSvg(selectedAch)}
-              className="bouncy-btn w-full py-2.5 rounded-xl text-xs font-bold bg-brand-light text-white shadow-md"
+              disabled={!prog.earnedBadgeIds.includes(selectedAch.id)}
+              className="bouncy-btn w-full py-2.5 rounded-xl text-xs font-bold bg-brand-light text-white shadow-md disabled:opacity-45 disabled:cursor-not-allowed disabled:bg-slate-400 dark:disabled:bg-slate-700"
             >
-              Download Card (SVG)
+              {prog.earnedBadgeIds.includes(selectedAch.id)
+                ? "Download Card (SVG)"
+                : "🔒 Selesaikan Badge untuk Download"}
             </button>
 
             {/* Real Social Share Targets */}
