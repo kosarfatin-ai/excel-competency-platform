@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   ACHIEVEMENT_CATEGORIES,
   ACHIEVEMENTS,
@@ -12,7 +12,7 @@ import {
   type Achievement,
 } from "@/data/platformData";
 
-type RouteKey = "dashboard" | "learn" | "projects" | "achievements" | "leaderboard" | "profile";
+type RouteKey = "dashboard" | "competencies" | "learn" | "projects" | "achievements" | "leaderboard" | "profile";
 type AvatarFrame = "default" | "frame-purple-flame" | "frame-glitch-ice";
 type AuthMode = "login" | "signup";
 
@@ -59,6 +59,13 @@ interface ActiveProjectSession {
   paused: boolean;
   pauseCount: number;
   checkedTasks: string[];
+  formulaInputs: Record<string, string>;
+  verifiedTasks: string[];
+  uploadedFileName?: string;
+  validationStatus?: "pass" | "minor" | "major" | "critical";
+  aiDeclared?: boolean;
+  aiNote?: string;
+  attemptNumber?: number;
 }
 
 interface UserProgress {
@@ -113,6 +120,7 @@ function formatTimer(totalSec: number): string {
 
 const NAV_ITEMS: { key: RouteKey; label: string; icon: string }[] = [
   { key: "dashboard", label: "Dashboard", icon: "⌂" },
+  { key: "competencies", label: "My Competencies", icon: "📈" },
   { key: "learn", label: "Learn", icon: "🧭" },
   { key: "projects", label: "Project Simulation", icon: "📊" },
   { key: "achievements", label: "Achievements", icon: "🏆" },
@@ -396,6 +404,135 @@ const PROJECTS: ProjectDef[] = [
   },
 ];
 
+
+interface ProjectLabData {
+  stakeholder: string;
+  sheets: string[];
+  headers: string[];
+  rows: string[][];
+  csvFile: string;
+  taskFormulas: Record<string, { prompt: string; prefixes: string[]; example: string }>;
+}
+
+const PROJECT_LAB: Record<string, ProjectLabData> = {
+  "PRJ-INT-RETAIL-001": {
+    stakeholder: "VP Commercial Operations (Multi-City Retail)",
+    sheets: ["01_Sales_Log (60 rows)", "02_Product_Master (12 SKUs)", "03_Regional_Summary", "04_Executive_Brief"],
+    headers: ["Order_ID", "City", "SKU", "Qty", "Unit_Price", "Status"],
+    rows: [
+      ["ORD-101", "Jakarta", "SKU-A1", "12", "?", "Cek Formula"],
+      ["ORD-102", "Bandung", "SKU-B4", "8", "?", "Cek Formula"],
+      ["ORD-103", "Surabaya", "SKU-C2", "20", "?", "Cek Formula"],
+      ["ORD-104", "Medan", "SKU-A1", "5", "?", "Cek Formula"],
+    ],
+    csvFile: "Order_ID,City,SKU,Qty,Discount_Pct\nORD-101,Jakarta,SKU-A1,12,0.05\nORD-102,Bandung,SKU-B4,8,0.00\nORD-103,Surabaya,SKU-C2,20,0.10\nORD-104,Medan,SKU-A1,5,0.00",
+    taskFormulas: {
+      t1: { prompt: "Ambil Unit Price dari 02_Product_Master berdasarkan SKU di C5", prefixes: ["=XLOOKUP(", "=VLOOKUP("], example: "=XLOOKUP(C5,'02_Product_Master'!$A$2:$A$13,'02_Product_Master'!$C$2:$C$13,0)" },
+      t2: { prompt: "Hitung Gross Profit aman dari error (Revenue - COGS)", prefixes: ["=IFERROR(", "=E5-F5", "=(D5*E5)"], example: "=IFERROR((D5*E5)-(D5*F5),0)" },
+      t3: { prompt: "Total Revenue khusus wilayah Jakarta", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(G$2:G$61,B$2:B$61,"Jakarta")" },
+      t4: { prompt: "Tandai High Value jika Revenue >= 3000000", prefixes: ["=IF("], example: "=IF(G5>=3000000,"High Value","Standard")" },
+    },
+  },
+  "PRJ-INT-HR-002": {
+    stakeholder: "HR Operations Lead (Monthly Payroll Audit)",
+    sheets: ["01_Raw_Attendance (120 rows)", "02_Divisions_Clean", "03_Overtime_Calc", "04_Audit_Summary"],
+    headers: ["Emp_ID", "Dept_Raw", "Late_Min", "OT_Hours", "Status"],
+    rows: [
+      ["EMP-011", "  finance ", "0", "3.5", "Bersihkan"],
+      ["EMP-012", "MARKETING  ", "18", "0.0", "Telat"],
+      ["EMP-013", "  ops   ", "5", "4.0", "Bersihkan"],
+    ],
+    csvFile: "Emp_ID,Dept_Raw,Present_Days,Late_Min,OT_Hours\nEMP-011,  finance ,22,0,3.5\nEMP-012,MARKETING  ,21,18,0.0\nEMP-013,  ops   ,22,5,4.0",
+    taskFormulas: {
+      t1: { prompt: "Bersihkan spasi & kapitalisasi nama departemen di B5", prefixes: ["=PROPER(TRIM(", "=TRIM("], example: "=PROPER(TRIM(B5))" },
+      t2: { prompt: "Hitung jumlah karyawan telat (>10 menit) di divisi Finance", prefixes: ["=COUNTIFS(", "=COUNTIF("], example: "=COUNTIFS(B$2:B$121,"Finance",C$2:C$121,">10")" },
+      t3: { prompt: "Status lembur otomatis jika OT_Hours >= 2", prefixes: ["=IF(", "=IFS("], example: "=IF(D5>=2,"Bayar Lembur","Reguler")" },
+      t4: { prompt: "Total jam lembur per divisi", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(D$2:D$121,B$2:B$121,"Finance")" },
+    },
+  },
+  "PRJ-INT-INV-003": {
+    stakeholder: "Supply Chain Manager (Multi-SKU Warehouse)",
+    sheets: ["01_Stock_Movement", "02_SKU_Master", "03_Reorder_Monitor", "04_Summary"],
+    headers: ["SKU", "Stock_In", "Stock_Out", "Safety_Stock", "Alert"],
+    rows: [
+      ["SKU-101", "120", "110", "25", "Kritis?"],
+      ["SKU-102", "200", "90", "30", "Aman?"],
+      ["SKU-103", "80", "75", "15", "Kritis?"],
+    ],
+    csvFile: "SKU,Opening,Stock_In,Stock_Out,Safety_Stock\nSKU-101,10,120,110,25\nSKU-102,20,200,90,30\nSKU-103,5,80,75,15",
+    taskFormulas: {
+      t1: { prompt: "Ambil Safety Stock dari 02_SKU_Master berdasarkan SKU di A5", prefixes: ["=XLOOKUP(", "=VLOOKUP("], example: "=XLOOKUP(A5,'02_SKU_Master'!$A$2:$A$50,'02_SKU_Master'!$D$2:$D$50,0)" },
+      t2: { prompt: "Total barang keluar untuk SKU-101", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(C$2:C$100,A$2:A$100,"SKU-101")" },
+      t3: { prompt: "Buat label 'Reorder Now' jika Stok Akhir <= Safety Stock", prefixes: ["=IF("], example: "=IF(E5<=D5,"Reorder Now","OK")" },
+      t4: { prompt: "Hitung nilai persediaan aman error", prefixes: ["=IFERROR(", "=E5*"], example: "=IFERROR(E5*F5,0)" },
+    },
+  },
+  "PRJ-ADV-FREIGHT-001": {
+    stakeholder: "Regional Logistics Director (SLA & Margin Review)",
+    sheets: ["01_Shipments (72 rows)", "02_Rate_Matrix (2D)", "03_SLA_Analysis", "04_Pivot_Summary"],
+    headers: ["Ship_ID", "Origin", "Dest", "Service_Code", "Delay_Hrs"],
+    rows: [
+      ["SHP-201", "Jakarta", "Surabaya", "FREIGHT-EXP-01", "0"],
+      ["SHP-202", "Bandung", "Medan", "FREIGHT-COLD-04", "14"],
+      ["SHP-203", "Surabaya", "Jakarta", "FREIGHT-STD-02", "3"],
+    ],
+    csvFile: "Ship_ID,Origin,Dest,Service_Code,Weight_Kg,Delay_Hrs\nSHP-201,Jakarta,Surabaya,FREIGHT-EXP-01,120,0\nSHP-202,Bandung,Medan,FREIGHT-COLD-04,80,14\nSHP-203,Surabaya,Jakarta,FREIGHT-STD-02,200,3",
+    taskFormulas: {
+      t1: { prompt: "Two-Way lookup tarif berdasarkan Origin (B5) & Dest (C5)", prefixes: ["=IFERROR(INDEX(", "=INDEX("], example: "=IFERROR(INDEX('02_Rate_Matrix'!$B$2:$E$5,MATCH(B5,'02_Rate_Matrix'!$A$2:$A$5,0),MATCH(C5,'02_Rate_Matrix'!$B$1:$E$1,0)),0)" },
+      t2: { prompt: "Hitung jumlah pengiriman layanan wildcard *EXP*", prefixes: ["=COUNTIFS(", "=COUNTIF("], example: "=COUNTIFS(D$2:D$73,"*EXP*")" },
+      t3: { prompt: "Klasifikasi Critical Delay jika Delay_Hrs >= 12", prefixes: ["=IF("], example: "=IF(F5>=12,"Critical Delay","On SLA")" },
+      t4: { prompt: "Total biaya pengiriman layanan *COLD*", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(G$2:G$73,D$2:D$73,"*COLD*")" },
+    },
+  },
+  "PRJ-ADV-SAAS-002": {
+    stakeholder: "Head of Finance & Growth (B2B SaaS Board Pack)",
+    sheets: ["01_Subscriptions", "02_MRR_Bridge", "03_Cohort_Matrix", "04_Board_Summary"],
+    headers: ["Cust_ID", "Cohort_Month", "Plan", "MRR_Prev", "MRR_Curr"],
+    rows: [
+      ["C-001", "2026-01", "Pro", "1500000", "2000000"],
+      ["C-002", "2026-01", "Starter", "500000", "0"],
+      ["C-003", "2026-02", "Enterprise", "5000000", "5000000"],
+    ],
+    csvFile: "Cust_ID,Cohort_Month,Plan,MRR_Prev,MRR_Curr\nC-001,2026-01,Pro,1500000,2000000\nC-002,2026-01,Starter,500000,0\nC-003,2026-02,Enterprise,5000000,5000000",
+    taskFormulas: {
+      t1: { prompt: "Klasifikasi MRR Movement (Expansion / Churn / Retained)", prefixes: ["=IF(", "=IFS("], example: "=IF(E5=0,"Churn",IF(E5>D5,"Expansion","Retained"))" },
+      t2: { prompt: "Total Expansion MRR bulan berjalan", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(F$2:F$200,G$2:G$200,"Expansion")" },
+      t3: { prompt: "Hitung Churn Rate aman dari #DIV/0!", prefixes: ["=IFERROR("], example: "=IFERROR(SUMIFS(D$2:D$200,G$2:G$200,"Churn")/SUM(D$2:D$200),0)" },
+      t4: { prompt: "Ambil nilai retensi Cohort via INDEX/MATCH", prefixes: ["=INDEX(", "=IFERROR(INDEX("], example: "=INDEX($B$2:$M$13,MATCH(A5,$A$2:$A$13,0),MATCH(B5,$B$1:$M$1,0))" },
+    },
+  },
+  "PRJ-ADV-BUDGET-003": {
+    stakeholder: "CFO Office (Quarterly Variance Pack)",
+    sheets: ["01_GL_Actuals", "02_Budget_Plan", "03_Variance_Report", "04_Exec_Highlights"],
+    headers: ["GL_Code", "Dept", "Type", "Budget", "Actual"],
+    rows: [
+      ["GL-401", "Sales", "Revenue", "500000000", "540000000"],
+      ["GL-602", "Marketing", "Cost", "120000000", "138000000"],
+      ["GL-610", "IT", "Cost", "80000000", "74000000"],
+    ],
+    csvFile: "GL_Code,Dept,Type,Budget,Actual\nGL-401,Sales,Revenue,500000000,540000000\nGL-602,Marketing,Cost,120000000,138000000\nGL-610,IT,Cost,80000000,74000000",
+    taskFormulas: {
+      t1: { prompt: "Lookup nama Departemen dari GL_Code di A5", prefixes: ["=INDEX(", "=XLOOKUP(", "=VLOOKUP("], example: "=XLOOKUP(A5,'02_Budget_Plan'!$A$2:$A$50,'02_Budget_Plan'!$B$2:$B$50,"-")" },
+      t2: { prompt: "Hitung Variance (%) aman dari #DIV/0!", prefixes: ["=IFERROR("], example: "=IFERROR((E5-D5)/D5,0)" },
+      t3: { prompt: "Label Favorable/Unfavorable tergantung Type (Revenue vs Cost)", prefixes: ["=IF("], example: "=IF(C5="Revenue",IF(E5>=D5,"Favorable","Unfavorable"),IF(E5<=D5,"Favorable","Unfavorable"))" },
+      t4: { prompt: "Total deviasi biaya Unfavorable", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(F$2:F$100,G$2:G$100,"Unfavorable")" },
+    },
+  },
+};
+
+const MASTERY_QUIZ = [
+  { id: "q1", part: "Knowledge", q: "Keunggulan utama XLOOKUP dibanding VLOOKUP adalah...", opts: ["Bisa mencari ke arah kiri tanpa memindah kolom", "Hanya bisa dipakai di Excel 2010", "Otomatis menghapus duplikat"], ans: 0 },
+  { id: "q2", part: "Formula Interpretation", q: "Apa fungsi argumen terakhir 0 atau FALSE pada MATCH(val, rng, 0)?", opts: ["Urutan menurun", "Exact match (cocok persis)", "Pencarian wildcard saja"], ans: 1 },
+  { id: "q3", part: "Practical Exercise", q: "Untuk menghitung total penjualan hanya di Jakarta DAN kategori Elektronik, fungsi yang paling tepat adalah...", opts: ["SUMIF", "SUMIFS", "COUNTIF"], ans: 1 },
+  { id: "q4", part: "Error ID", q: "Error #DIV/0! paling rapi ditangani dengan membungkus rumus memakai...", opts: ["TRIM()", "IFERROR()", "PROPER()"], ans: 1 },
+];
+
+const CHALLENGE_QUIZ = [
+  { id: "c1", q: "Two-Way INDEX/MATCH yang dinamis untuk baris B5 & kolom C5 membutuhkan berapa fungsi MATCH?", opts: ["1 MATCH", "2 MATCH (baris & kolom)", "Tidak perlu MATCH"], ans: 1 },
+  { id: "c2", q: "Pada SUMIFS(sum_range, criteria_range1, criteria1), jika ukuran range tidak sama akan muncul error...", opts: ["#VALUE!", "#NAME?", "#REF!"], ans: 0 },
+  { id: "c3", q: "Wildcard untuk mencocokkan teks yang mengandung kata EXP di mana saja adalah...", opts: ["?EXP?", "*EXP*", "~EXP~"], ans: 1 },
+];
+
 /** Distinct 340x520 SVG card frame architecture per rarity tier + unique Mythical animations */
 function buildVerticalBadgeSVG(a: Achievement): string {
   const pts = RARITY_POINTS[a.rarity];
@@ -466,134 +603,199 @@ function buildVerticalBadgeSVG(a: Achievement): string {
   }
 
   if (a.rarity === "Epic") {
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="340" height="520" viewBox="0 0 340 520">
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 520" class="w-full h-auto block overflow-visible">
       <defs>
-        <linearGradient id="epicBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22113B"/><stop offset="100%" stop-color="#120721"/></linearGradient>
-        <linearGradient id="epicEdge" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#F0ABFC"/><stop offset="50%" stop-color="#9333EA"/><stop offset="100%" stop-color="#C084FC"/></linearGradient>
-        <radialGradient id="epicGlow" cx="50%" cy="32%" r="45%"><stop offset="0%" stop-color="#C084FC" stop-opacity="0.42"/><stop offset="100%" stop-color="#120721" stop-opacity="0"/></radialGradient>
+        <linearGradient id="epicBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#281247"/><stop offset="100%" stop-color="#11061F"/></linearGradient>
+        <linearGradient id="epicEdge" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#F5D0FE"/><stop offset="50%" stop-color="#9333EA"/><stop offset="100%" stop-color="#C084FC"/></linearGradient>
+        <radialGradient id="epicGlow" cx="50%" cy="32%" r="45%"><stop offset="0%" stop-color="#C084FC" stop-opacity="0.38"/><stop offset="100%" stop-color="#120721" stop-opacity="0"/></radialGradient>
       </defs>
-      <rect width="340" height="520" rx="28" fill="url(#epicEdge)"/>
-      <rect x="7" y="7" width="326" height="506" rx="22" fill="url(#epicBg)"/>
-      <rect x="7" y="7" width="326" height="506" rx="22" fill="url(#epicGlow)"/>
-      <path d="M18 60 L38 22 H302 L322 60 V460 L302 498 H38 L18 460 Z" fill="none" stroke="#D8B4FE" stroke-width="1.5" stroke-opacity="0.6"/>
-      <circle cx="170" cy="24" r="5" fill="#F0ABFC"/>
-      <text x="170" y="60" text-anchor="middle" fill="#E9D5FF" font-family="Inter,Arial,sans-serif" font-size="11.5" font-weight="800" letter-spacing="2.6">EPIC • ${pts} PTS</text>
-      <circle cx="170" cy="162" r="64" fill="none" stroke="#D8B4FE" stroke-width="1.2" stroke-dasharray="6 4"/>
-      <circle cx="170" cy="162" r="54" fill="#9333EA" fill-opacity="0.25" stroke="#E879F9" stroke-width="2.5"/>
-      <text x="170" y="180" text-anchor="middle" font-size="52">${a.icon}</text>
-      <text x="170" y="276" text-anchor="middle" fill="#FAF5FF" font-family="Inter,Arial,sans-serif" font-size="19" font-weight="900">${title.slice(0, 26)}</text>
-      <text x="170" y="302" text-anchor="middle" fill="#D8B4FE" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">${a.cat.toUpperCase()}</text>
-      <foreignObject x="32" y="328" width="276" height="100"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#E9D5FF;font-family:Inter,Arial,sans-serif;font-size:13px;line-height:1.45;text-align:center;">${desc}</div></foreignObject>
-      <line x1="48" y1="454" x2="292" y2="454" stroke="#E879F9" stroke-opacity="0.4"/>
-      <text x="170" y="482" text-anchor="middle" fill="#D8B4FE" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1.5">EXCEL / GRID • AMETHYST CREST</text>
+      <path d="M170 4 L298 46 Q326 56 326 88 V474 Q326 506 294 508 H46 Q14 506 14 474 V88 Q14 56 42 46 Z" fill="url(#epicEdge)"/>
+      <path d="M170 12 L292 52 Q318 60 318 90 V470 Q318 498 290 500 H50 Q22 498 22 470 V90 Q22 60 48 52 Z" fill="url(#epicBg)"/>
+      <path d="M170 12 L292 52 Q318 60 318 90 V470 Q318 498 290 500 H50 Q22 498 22 470 V90 Q22 60 48 52 Z" fill="url(#epicGlow)"/>
+      <polygon points="170,12 182,28 170,40 158,28" fill="#F5D0FE" stroke="#A855F7" stroke-width="1.5"/>
+      <text x="170" y="72" text-anchor="middle" fill="#E9D5FF" font-family="Inter,Arial,sans-serif" font-size="11.5" font-weight="800" letter-spacing="2.4">EPIC • ${pts} PTS</text>
+      <circle cx="170" cy="170" r="62" fill="none" stroke="#D8B4FE" stroke-width="1.2" stroke-dasharray="6 4"/>
+      <circle cx="170" cy="170" r="52" fill="#9333EA" fill-opacity="0.26" stroke="#E879F9" stroke-width="2.5"/>
+      <text x="170" y="188" text-anchor="middle" font-size="50">${a.icon}</text>
+      <text x="170" y="278" text-anchor="middle" fill="#FAF5FF" font-family="Inter,Arial,sans-serif" font-size="19" font-weight="900">${title.slice(0, 26)}</text>
+      <text x="170" y="304" text-anchor="middle" fill="#D8B4FE" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">${a.cat.toUpperCase()}</text>
+      <foreignObject x="36" y="330" width="268" height="96"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#E9D5FF;font-family:Inter,Arial,sans-serif;font-size:13px;line-height:1.45;text-align:center;">${desc}</div></foreignObject>
+      <line x1="52" y1="452" x2="288" y2="452" stroke="#E879F9" stroke-opacity="0.4"/>
+      <text x="170" y="478" text-anchor="middle" fill="#D8B4FE" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1.5">EXCEL / GRID • AMETHYST CREST</text>
     </svg>`;
   }
 
   if (isLeg) {
-    // Rotating golden sunrays + gold dust motes + diagonal glossy gold foil sweep
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="340" height="520" viewBox="0 0 340 520">
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 520" class="w-full h-auto block overflow-visible">
       <defs>
         <linearGradient id="legEdge" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#FDE68A"><animate attributeName="stop-color" values="#FDE68A;#B45309;#FEF08A;#FDE68A" dur="4s" repeatCount="indefinite"/></stop>
+          <stop offset="0%" stop-color="#FEF08A"><animate attributeName="stop-color" values="#FEF08A;#B45309;#FDE68A;#FEF08A" dur="5s" repeatCount="indefinite"/></stop>
           <stop offset="50%" stop-color="#D97706"/>
-          <stop offset="100%" stop-color="#FEF08A"><animate attributeName="stop-color" values="#FEF08A;#D97706;#FDE68A;#FEF08A" dur="4s" repeatCount="indefinite"/></stop>
+          <stop offset="100%" stop-color="#FDE68A"><animate attributeName="stop-color" values="#FDE68A;#D97706;#FEF08A;#FDE68A" dur="5s" repeatCount="indefinite"/></stop>
         </linearGradient>
-        <linearGradient id="legBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#311F04"/><stop offset="55%" stop-color="#1B1103"/><stop offset="100%" stop-color="#281803"/></linearGradient>
+        <linearGradient id="legBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#352205"/><stop offset="55%" stop-color="#1A1003"/><stop offset="100%" stop-color="#291904"/></linearGradient>
         <linearGradient id="goldSheen" x1="0%" y1="0%" x2="100%" y2="0%">
           <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0"/>
-          <stop offset="50%" stop-color="#FEF3C7" stop-opacity="0.34"/>
+          <stop offset="50%" stop-color="#FEF3C7" stop-opacity="0.18"/>
           <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
         </linearGradient>
-        <clipPath id="legClip"><rect x="8" y="8" width="324" height="504" rx="22"/></clipPath>
+        <clipPath id="legOctClip">
+          <path d="M72 34 H134 L170 8 L206 34 H268 L314 78 V438 L268 486 H204 L170 508 L136 486 H72 L26 438 V78 Z"/>
+        </clipPath>
       </defs>
-      <rect width="340" height="520" rx="28" fill="url(#legEdge)"/>
-      <rect x="8" y="8" width="324" height="504" rx="22" fill="url(#legBg)"/>
-      <g clip-path="url(#legClip)">
-        <g transform="translate(170,162)">
+      <path d="M4 176 L26 154 V212 L8 228 Z" fill="url(#legEdge)"/>
+      <path d="M336 176 L314 154 V212 L332 228 Z" fill="url(#legEdge)"/>
+      <path d="M68 26 H132 L170 0 L208 26 H272 L322 74 V442 L272 494 H206 L170 518 L134 494 H68 L18 442 V74 Z" fill="url(#legEdge)"/>
+      <path d="M72 34 H134 L170 8 L206 34 H268 L314 78 V438 L268 486 H204 L170 508 L136 486 H72 L26 438 V78 Z" fill="url(#legBg)"/>
+      <g clip-path="url(#legOctClip)">
+        <g transform="translate(170,170)">
           <g>
-            <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="22s" repeatCount="indefinite"/>
-            <polygon points="0,0 -28,-220 28,-220" fill="#FDE68A" fill-opacity="0.09"/>
-            <polygon points="0,0 160,-150 200,-95" fill="#FDE68A" fill-opacity="0.08"/>
-            <polygon points="0,0 220,-28 220,28" fill="#FDE68A" fill-opacity="0.08"/>
-            <polygon points="0,0 150,160 95,200" fill="#FDE68A" fill-opacity="0.07"/>
-            <polygon points="0,0 -28,220 28,220" fill="#FDE68A" fill-opacity="0.09"/>
-            <polygon points="0,0 -160,150 -200,95" fill="#FDE68A" fill-opacity="0.08"/>
-            <polygon points="0,0 -220,-28 -220,28" fill="#FDE68A" fill-opacity="0.08"/>
-            <polygon points="0,0 -150,-160 -95,-200" fill="#FDE68A" fill-opacity="0.07"/>
+            <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="28s" repeatCount="indefinite"/>
+            <polygon points="0,0 -26,-230 26,-230" fill="#FDE68A" fill-opacity="0.08"/>
+            <polygon points="0,0 165,-155 205,-100" fill="#FDE68A" fill-opacity="0.07"/>
+            <polygon points="0,0 230,-26 230,26" fill="#FDE68A" fill-opacity="0.07"/>
+            <polygon points="0,0 155,165 100,205" fill="#FDE68A" fill-opacity="0.06"/>
+            <polygon points="0,0 -26,230 26,230" fill="#FDE68A" fill-opacity="0.08"/>
+            <polygon points="0,0 -165,155 -205,100" fill="#FDE68A" fill-opacity="0.07"/>
+            <polygon points="0,0 -230,-26 -230,26" fill="#FDE68A" fill-opacity="0.07"/>
+            <polygon points="0,0 -155,-165 -100,-205" fill="#FDE68A" fill-opacity="0.06"/>
           </g>
         </g>
-        <circle cx="52" cy="430" r="3" fill="#FEF08A"><animate attributeName="cy" values="465;85;465" dur="5.8s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.95;0" dur="5.8s" repeatCount="indefinite"/></circle>
-        <circle cx="288" cy="410" r="2.8" fill="#FBBF24"><animate attributeName="cy" values="455;75;455" dur="4.9s" begin="-1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.9;0" dur="4.9s" begin="-1.8s" repeatCount="indefinite"/></circle>
-        <circle cx="115" cy="450" r="2.2" fill="#FDE68A"><animate attributeName="cy" values="475;140;475" dur="6.4s" begin="-3.2s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.85;0" dur="6.4s" begin="-3.2s" repeatCount="indefinite"/></circle>
-        <rect x="-140" y="0" width="90" height="560" fill="url(#goldSheen)" transform="skewX(-22)">
-          <animate attributeName="x" values="-180;520" dur="4.2s" repeatCount="indefinite"/>
+        <circle cx="62" cy="410" r="2.6" fill="#FEF08A"><animate attributeName="cy" values="450;90;450" dur="6.2s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.85;0" dur="6.2s" repeatCount="indefinite"/></circle>
+        <circle cx="278" cy="390" r="2.4" fill="#FBBF24"><animate attributeName="cy" values="440;80;440" dur="5.4s" begin="-2.1s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.8;0" dur="5.4s" begin="-2.1s" repeatCount="indefinite"/></circle>
+        <rect x="-150" y="0" width="80" height="560" fill="url(#goldSheen)" transform="skewX(-22)">
+          <animate attributeName="x" values="-180;520" dur="5s" repeatCount="indefinite"/>
         </rect>
       </g>
-      <rect x="18" y="18" width="304" height="484" rx="16" fill="none" stroke="#FBBF24" stroke-width="1.4" stroke-opacity="0.7"/>
-      <text x="170" y="56" text-anchor="middle" fill="#FDE68A" font-family="Inter,Arial,sans-serif" font-size="11.5" font-weight="900" letter-spacing="2.8">★ LEGENDARY • ${pts} PTS ★</text>
-      <circle cx="170" cy="162" r="68" fill="none" stroke="#FDE68A" stroke-width="1" stroke-dasharray="3 5" stroke-opacity="0.8"/>
-      <circle cx="170" cy="162" r="56" fill="#D97706" fill-opacity="0.24" stroke="url(#legEdge)" stroke-width="3"/>
-      <text x="170" y="181" text-anchor="middle" font-size="54">${a.icon}</text>
-      <text x="170" y="276" text-anchor="middle" fill="#FEF3C7" font-family="Inter,Arial,sans-serif" font-size="20" font-weight="900">${title.slice(0, 25)}</text>
-      <rect x="88" y="290" width="164" height="22" rx="11" fill="#F59E0B" fill-opacity="0.22" stroke="#FBBF24" stroke-opacity="0.5"/>
-      <text x="170" y="305" text-anchor="middle" fill="#FDE68A" font-family="Inter,Arial,sans-serif" font-size="10.5" font-weight="800">${a.cat.toUpperCase()}</text>
-      <foreignObject x="32" y="328" width="276" height="100"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#FEF3C7;font-family:Inter,Arial,sans-serif;font-size:13px;line-height:1.45;text-align:center;">${desc}</div></foreignObject>
-      <line x1="44" y1="454" x2="296" y2="454" stroke="#FBBF24" stroke-opacity="0.45"/>
-      <text x="170" y="482" text-anchor="middle" fill="#FDE68A" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="800" letter-spacing="1.8">EXCEL / GRID • IMPERIAL GOLD</text>
+      <path d="M78 44 H136 L170 20 L204 44 H262 L302 82 V434 L262 476 H202 L170 496 L138 476 H78 L38 434 V82 Z" fill="none" stroke="#FBBF24" stroke-width="1.3" stroke-opacity="0.72"/>
+      <polygon points="154,28 170,12 186,28 170,38" fill="#FEF08A" stroke="#B45309" stroke-width="1.5"/>
+      <text x="170" y="72" text-anchor="middle" fill="#FDE68A" font-family="Inter,Arial,sans-serif" font-size="11.5" font-weight="900" letter-spacing="2.4">★ LEGENDARY • ${pts} PTS ★</text>
+      <circle cx="170" cy="170" r="66" fill="none" stroke="#FDE68A" stroke-width="1" stroke-dasharray="3 5" stroke-opacity="0.75"/>
+      <circle cx="170" cy="170" r="54" fill="#D97706" fill-opacity="0.24" stroke="url(#legEdge)" stroke-width="3"/>
+      <text x="170" y="188" text-anchor="middle" font-size="52">${a.icon}</text>
+      <text x="170" y="278" text-anchor="middle" fill="#FEF3C7" font-family="Inter,Arial,sans-serif" font-size="19.5" font-weight="900">${title.slice(0, 25)}</text>
+      <rect x="88" y="292" width="164" height="22" rx="11" fill="#F59E0B" fill-opacity="0.22" stroke="#FBBF24" stroke-opacity="0.5"/>
+      <text x="170" y="307" text-anchor="middle" fill="#FDE68A" font-family="Inter,Arial,sans-serif" font-size="10.5" font-weight="800">${a.cat.toUpperCase()}</text>
+      <foreignObject x="42" y="330" width="256" height="94"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#FEF3C7;font-family:Inter,Arial,sans-serif;font-size:12.5px;line-height:1.45;text-align:center;">${desc}</div></foreignObject>
+      <line x1="60" y1="444" x2="280" y2="444" stroke="#FBBF24" stroke-opacity="0.45"/>
+      <text x="170" y="468" text-anchor="middle" fill="#FDE68A" font-family="Inter,Arial,sans-serif" font-size="9.5" font-weight="800" letter-spacing="1.6">IMPERIAL GOLD • CREST</text>
     </svg>`;
   }
 
-  // MYTHICAL: Animated iridescent holographic frame + title + unique elemental FX (Purple Flame vs Glitch Ice)
   const bg = isIce ? "#061524" : "#150726";
-  const elementalFX = isIce
-    ? `<g opacity="0.9">
-        <polygon points="56,50 61,63 56,76 51,63" fill="#BAE6FD"><animateTransform attributeName="transform" type="translate" values="0 -20;0 460" dur="5.6s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.95;0" dur="5.6s" repeatCount="indefinite"/></polygon>
-        <polygon points="282,90 288,105 282,120 276,105" fill="#38BDF8"><animateTransform attributeName="transform" type="translate" values="0 -30;0 410" dur="6.4s" begin="-2.1s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.9;0" dur="6.4s" begin="-2.1s" repeatCount="indefinite"/></polygon>
-        <rect x="18" y="102" width="120" height="3" fill="#22D3EE" opacity="0"><animate attributeName="opacity" values="0;0;0.95;0;0" dur="2.1s" repeatCount="indefinite"/></rect>
-        <rect x="205" y="388" width="110" height="3" fill="#E0F2FE" opacity="0"><animate attributeName="opacity" values="0;0;0.9;0;0" dur="2.6s" begin="-0.8s" repeatCount="indefinite"/></rect>
-        <path d="M16 16 L46 38 L24 62 M324 16 L294 38 L316 62 M16 504 L46 482 M324 504 L294 482" fill="none" stroke="#7DD3FC" stroke-width="2" stroke-opacity="0.75"/>
+  const outerFins = isIce
+    ? `<g opacity="0.95">
+        <polygon points="170,-4 188,20 170,38 152,20" fill="#BAE6FD" stroke="#38BDF8" stroke-width="1.5"/>
+        <polygon points="2,140 28,118 28,196 4,178" fill="#7DD3FC" fill-opacity="0.85"/>
+        <polygon points="338,140 312,118 312,196 336,178" fill="#7DD3FC" fill-opacity="0.85"/>
+        <polygon points="6,320 26,304 26,366 10,350" fill="#38BDF8" fill-opacity="0.7"/>
+        <polygon points="334,320 314,304 314,366 330,350" fill="#38BDF8" fill-opacity="0.7"/>
       </g>`
-    : `<g>
-        <path d="M72 496 Q60 450 82 418 Q90 448 104 434 Q112 468 96 496 Z" fill="#A855F7" opacity="0.55"><animate attributeName="opacity" values="0.35;0.75;0.35" dur="1.4s" repeatCount="indefinite"/></path>
-        <path d="M236 496 Q226 462 246 426 Q258 450 268 416 Q284 456 266 496 Z" fill="#E879F9" opacity="0.48"><animate attributeName="opacity" values="0.3;0.7;0.3" dur="1.15s" begin="-0.4s" repeatCount="indefinite"/></path>
-        <circle cx="80" cy="460" r="3.6" fill="#F5D0FE"><animate attributeName="cy" values="486;110;486" dur="3.9s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" dur="3.9s" repeatCount="indefinite"/></circle>
-        <circle cx="258" cy="470" r="3.2" fill="#E879F9"><animate attributeName="cy" values="490;95;490" dur="3.4s" begin="-1.3s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" dur="3.4s" begin="-1.3s" repeatCount="indefinite"/></circle>
-        <circle cx="172" cy="480" r="2.8" fill="#C084FC"><animate attributeName="cy" values="496;160;496" dur="4.4s" begin="-2.2s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.9;0" dur="4.4s" begin="-2.2s" repeatCount="indefinite"/></circle>
+    : `<g opacity="0.95">
+        <path d="M170 -6 C158 14 148 18 156 36 C164 26 176 26 184 36 C192 18 182 14 170 -6 Z" fill="#C084FC"><animate attributeName="opacity" values="0.7;1;0.7" dur="1.1s" repeatCount="indefinite"/></path>
+        <path d="M2 162 L28 128 L30 206 L6 226 Z" fill="url(#holo)" opacity="0.85"/>
+        <path d="M338 162 L312 128 L310 206 L334 226 Z" fill="url(#holo)" opacity="0.85"/>
       </g>`;
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="340" height="520" viewBox="0 0 340 520">
+  const elementalFX = isIce
+    ? `<g opacity="0.88">
+        <polygon points="68,66 73,79 68,92 63,79" fill="#BAE6FD"><animateTransform attributeName="transform" type="translate" values="0 -10;0 380" dur="5.8s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.9;0" dur="5.8s" repeatCount="indefinite"/></polygon>
+        <polygon points="272,90 278,105 272,120 266,105" fill="#38BDF8"><animateTransform attributeName="transform" type="translate" values="0 -20;0 350" dur="6.6s" begin="-2s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.85;0" dur="6.6s" begin="-2s" repeatCount="indefinite"/></polygon>
+        <rect x="34" y="114" width="110" height="2.5" fill="#22D3EE" opacity="0"><animate attributeName="opacity" values="0;0;0.85;0;0" dur="2.3s" repeatCount="indefinite"/></rect>
+        <rect x="196" y="380" width="108" height="2.5" fill="#E0F2FE" opacity="0"><animate attributeName="opacity" values="0;0;0.85;0;0" dur="2.8s" begin="-0.9s" repeatCount="indefinite"/></rect>
+      </g>`
+    : `<g>
+        <path d="M84 470 Q72 428 92 396 Q100 426 112 412 Q122 444 106 470 Z" fill="#A855F7" opacity="0.48"><animate attributeName="opacity" values="0.3;0.68;0.3" dur="1.5s" repeatCount="indefinite"/></path>
+        <path d="M226 470 Q218 436 236 402 Q248 426 258 394 Q272 432 256 470 Z" fill="#E879F9" opacity="0.42"><animate attributeName="opacity" values="0.25;0.62;0.25" dur="1.25s" begin="-0.4s" repeatCount="indefinite"/></path>
+        <circle cx="92" cy="430" r="3.2" fill="#F5D0FE"><animate attributeName="cy" values="460;115;460" dur="4.2s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.95;0" dur="4.2s" repeatCount="indefinite"/></circle>
+        <circle cx="248" cy="440" r="2.8" fill="#E879F9"><animate attributeName="cy" values="465;105;465" dur="3.7s" begin="-1.3s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.9;0" dur="3.7s" begin="-1.3s" repeatCount="indefinite"/></circle>
+      </g>`;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 520" class="w-full h-auto block overflow-visible">
     <defs>
       <linearGradient id="holo" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#FF7CE5"><animate attributeName="stop-color" values="#FF7CE5;#38BDF8;#6EE7B7;#FDE047;#A855F7;#FF7CE5" dur="4s" repeatCount="indefinite"/></stop>
-        <stop offset="50%" stop-color="#38BDF8"><animate attributeName="stop-color" values="#38BDF8;#6EE7B7;#FDE047;#A855F7;#FF7CE5;#38BDF8" dur="4s" repeatCount="indefinite"/></stop>
-        <stop offset="100%" stop-color="#FDE047"><animate attributeName="stop-color" values="#FDE047;#A855F7;#FF7CE5;#38BDF8;#6EE7B7;#FDE047" dur="4s" repeatCount="indefinite"/></stop>
+        <stop offset="0%" stop-color="#FF7CE5"><animate attributeName="stop-color" values="#FF7CE5;#38BDF8;#6EE7B7;#FDE047;#A855F7;#FF7CE5" dur="4.5s" repeatCount="indefinite"/></stop>
+        <stop offset="50%" stop-color="#38BDF8"><animate attributeName="stop-color" values="#38BDF8;#6EE7B7;#FDE047;#A855F7;#FF7CE5;#38BDF8" dur="4.5s" repeatCount="indefinite"/></stop>
+        <stop offset="100%" stop-color="#FDE047"><animate attributeName="stop-color" values="#FDE047;#A855F7;#FF7CE5;#38BDF8;#6EE7B7;#FDE047" dur="4.5s" repeatCount="indefinite"/></stop>
       </linearGradient>
       <linearGradient id="holoSheen" x1="0%" y1="0%" x2="100%" y2="0%">
         <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0"/>
-        <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.32"/>
+        <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.18"/>
         <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
       </linearGradient>
-      <clipPath id="myClip"><rect x="8" y="8" width="324" height="504" rx="22"/></clipPath>
+      <clipPath id="myShieldClip">
+        <path d="M170 14 L306 66 V406 L170 502 L34 406 V66 Z"/>
+      </clipPath>
     </defs>
-    <rect width="340" height="520" rx="28" fill="url(#holo)"/>
-    <rect x="8" y="8" width="324" height="504" rx="22" fill="${bg}"/>
-    <g clip-path="url(#myClip)">
+    ${outerFins}
+    <path d="M170 4 L316 60 V412 L170 514 L24 412 V60 Z" fill="url(#holo)"/>
+    <path d="M170 14 L306 66 V406 L170 502 L34 406 V66 Z" fill="${bg}"/>
+    <g clip-path="url(#myShieldClip)">
       ${elementalFX}
-      <rect x="-150" y="0" width="95" height="560" fill="url(#holoSheen)" transform="skewX(-24)">
-        <animate attributeName="x" values="-180;520" dur="3.6s" repeatCount="indefinite"/>
+      <rect x="-150" y="0" width="84" height="560" fill="url(#holoSheen)" transform="skewX(-24)">
+        <animate attributeName="x" values="-180;520" dur="4.4s" repeatCount="indefinite"/>
       </rect>
     </g>
-    <text x="170" y="56" text-anchor="middle" fill="url(#holo)" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="900" letter-spacing="2.6">◆ MYTHICAL • ${pts} PTS ◆</text>
-    <circle cx="170" cy="160" r="68" fill="none" stroke="url(#holo)" stroke-width="1.2" stroke-dasharray="6 4"/>
-    <circle cx="170" cy="160" r="56" fill="${isIce ? "#0284C7" : "#7E22CE"}" fill-opacity="0.28" stroke="url(#holo)" stroke-width="3"/>
-    <text x="170" y="179" text-anchor="middle" font-size="56">${a.icon}</text>
-    <text x="170" y="274" text-anchor="middle" fill="url(#holo)" font-family="Inter,Arial,sans-serif" font-size="20" font-weight="900">${title.slice(0, 25)}</text>
-    <text x="170" y="302" text-anchor="middle" fill="${isIce ? "#7DD3FC" : "#F0ABFC"}" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="800">${a.cat.toUpperCase()}</text>
-    <foreignObject x="30" y="328" width="280" height="100"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#E2E8F0;font-family:Inter,Arial,sans-serif;font-size:13px;line-height:1.45;text-align:center;">${desc}</div></foreignObject>
-    <line x1="44" y1="454" x2="296" y2="454" stroke="url(#holo)" stroke-opacity="0.55"/>
-    <text x="170" y="482" text-anchor="middle" fill="${isIce ? "#7DD3FC" : "#E9D5FF"}" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="800" letter-spacing="1.7">${isIce ? "EXCLUSIVE • GLITCH ICE FRAME" : "EXCLUSIVE • PURPLE FLAME FRAME"}</text>
+    <path d="M170 24 L296 72 V400 L170 490 L44 400 V72 Z" fill="none" stroke="url(#holo)" stroke-width="1.3" stroke-opacity="0.65"/>
+    <text x="170" y="76" text-anchor="middle" fill="url(#holo)" font-family="Inter,Arial,sans-serif" font-size="11.5" font-weight="900" letter-spacing="2.4">◆ MYTHICAL • ${pts} PTS ◆</text>
+    <polygon points="170,104 226,136 226,198 170,230 114,198 114,136" fill="${isIce ? "#0284C7" : "#7E22CE"}" fill-opacity="0.28" stroke="url(#holo)" stroke-width="2.5"/>
+    <text x="170" y="185" text-anchor="middle" font-size="52">${a.icon}</text>
+    <text x="170" y="274" text-anchor="middle" fill="url(#holo)" font-family="Inter,Arial,sans-serif" font-size="19.5" font-weight="900">${title.slice(0, 25)}</text>
+    <text x="170" y="300" text-anchor="middle" fill="${isIce ? "#7DD3FC" : "#F0ABFC"}" font-family="Inter,Arial,sans-serif" font-size="10.5" font-weight="800">${a.cat.toUpperCase()}</text>
+    <foreignObject x="44" y="324" width="252" height="90"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#E2E8F0;font-family:Inter,Arial,sans-serif;font-size:12.5px;line-height:1.42;text-align:center;">${desc}</div></foreignObject>
+    <line x1="76" y1="426" x2="264" y2="426" stroke="url(#holo)" stroke-opacity="0.5"/>
+    <text x="170" y="452" text-anchor="middle" fill="${isIce ? "#7DD3FC" : "#E9D5FF"}" font-family="Inter,Arial,sans-serif" font-size="9.5" font-weight="800" letter-spacing="1.4">${isIce ? "GLITCH ICE • RELIC" : "PURPLE FLAME • RELIC"}</text>
   </svg>`;
 }
+
+const BadgeCardStage = memo(function BadgeCardStage({ badge }: { badge: Achievement }) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const glareRef = useRef<HTMLDivElement>(null);
+  const svgHtml = useMemo(() => buildVerticalBadgeSVG(badge), [badge]);
+
+  const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = cardRef.current;
+    const gl = glareRef.current;
+    if (!el || !gl) return;
+    const rect = el.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width;
+    const y = (e.clientY - rect.top) / rect.height;
+    const rx = (0.5 - y) * 14;
+    const ry = (x - 0.5) * 16;
+    el.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg) scale(1.02)`;
+    gl.style.opacity = "0.22";
+    gl.style.background = `radial-gradient(circle at ${x * 100}% ${y * 100}%, rgba(255,255,255,0.55), rgba(255,255,255,0.06) 40%, transparent 64%)`;
+  };
+
+  const handleLeave = () => {
+    const el = cardRef.current;
+    const gl = glareRef.current;
+    if (el) el.style.transform = "rotateX(0deg) rotateY(0deg) scale(1)";
+    if (gl) gl.style.opacity = "0";
+  };
+
+  return (
+    <div className="flex justify-center py-2" style={{ perspective: "950px" }}>
+      <div
+        ref={cardRef}
+        onMouseMove={handleMove}
+        onMouseLeave={handleLeave}
+        style={{ transformStyle: "preserve-3d", transition: "transform 0.16s ease-out" }}
+        className="relative w-full max-w-[280px] sm:max-w-[300px] cursor-pointer overflow-visible drop-shadow-2xl"
+      >
+        <div
+          className="w-full [&>svg]:w-full [&>svg]:h-auto [&>svg]:block"
+          dangerouslySetInnerHTML={{ __html: svgHtml }}
+        />
+        <div
+          ref={glareRef}
+          className="pointer-events-none absolute inset-0 rounded-[28px]"
+          style={{ opacity: 0, transition: "opacity 0.25s ease", mixBlendMode: "screen" }}
+        />
+      </div>
+    </div>
+  );
+});
 
 /** Real SVG animated avatar overlay for Mythical frames */
 function AvatarWithFrame({
@@ -663,6 +865,16 @@ export default function PlatformAppPage() {
   const [dark, setDark] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [toast, setToast] = useState<string>("");
+  const [lang, setLang] = useState<"ID" | "EN">("ID");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
+  const [learnMode, setLearnMode] = useState<"learn" | "mastery" | "challenge">("learn");
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
+  const [quizResult, setQuizResult] = useState<string>("");
+  const [projFormulaFeedback, setProjFormulaFeedback] = useState<Record<string, string>>({});
+  const [lastSubmittedProj, setLastSubmittedProj] = useState<{ id: string; score: number; attempt: number; passed: boolean } | null>(null);
 
   // Session state
   const [user, setUser] = useState<StoredUser | null>(null);
@@ -689,13 +901,6 @@ export default function PlatformAppPage() {
   // Achievements & 3D Tilt modal state
   const [achCat, setAchCat] = useState<string>("All");
   const [selectedAch, setSelectedAch] = useState<Achievement | null>(null);
-  const [tilt, setTilt] = useState<{ rx: number; ry: number; gx: number; gy: number; active: boolean }>({
-    rx: 0,
-    ry: 0,
-    gx: 50,
-    gy: 50,
-    active: false,
-  });
 
   // Leaderboard state
   const [lbCat, setLbCat] = useState<string>("Project Performance");
@@ -998,6 +1203,10 @@ export default function PlatformAppPage() {
           paused: false,
           pauseCount: 0,
           checkedTasks: [],
+          formulaInputs: {},
+          verifiedTasks: [],
+          aiDeclared: false,
+          attemptNumber: 1,
         },
       }));
     }
@@ -1255,7 +1464,57 @@ export default function PlatformAppPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
+            <button
+              onClick={() => setSearchOpen(true)}
+              aria-label="Global Search"
+              title="Cari Modul, Proyek, atau Badge"
+              className="bouncy-btn w-8 h-8 rounded-full glass-card flex items-center justify-center text-xs font-bold"
+            >
+              🔍
+            </button>
+            <div className="relative">
+              <button
+                onClick={() => setNotifOpen((v) => !v)}
+                aria-label="Notifications"
+                title="Notifikasi"
+                className="bouncy-btn relative w-8 h-8 rounded-full glass-card flex items-center justify-center text-xs font-bold"
+              >
+                🔔
+                <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900" />
+              </button>
+              {notifOpen && (
+                <div className="absolute right-0 mt-2 w-72 glass-card rounded-2xl p-3.5 shadow-2xl z-40 space-y-2 text-xs">
+                  <div className="flex justify-between items-center font-extrabold">
+                    <span>{lang === "ID" ? "Notifikasi" : "Notifications"}</span>
+                    <button onClick={() => setNotifOpen(false)} className="text-slate-400">✕</button>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40">
+                    <div className="font-bold">Baseline v1.0 Aktif</div>
+                    <div className="text-[11px] text-slate-600 dark:text-slate-300">Akun baru dimulai bersih dari 0%. Data tersimpan lokal sampai backend Supabase aktif.</div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30">
+                    <div className="font-bold">Aturan Pause &amp; Deadline (FRS FR-14)</div>
+                    <div className="text-[11px] text-slate-600 dark:text-slate-300">Pause menyimpan progres sesi sementara; ekstensi deadline resmi memerlukan persetujuan admin.</div>
+                  </div>
+                </div>
+              )}
+            </div>
+            <button
+              onClick={() => setLang((l) => (l === "ID" ? "EN" : "ID"))}
+              className="bouncy-btn px-2 py-1.5 rounded-full text-[11px] font-black glass-card"
+              title="Switch ID / EN"
+            >
+              {lang}
+            </button>
+            <button
+              onClick={() => setSupportOpen(true)}
+              aria-label="Help & Support"
+              title="Bantuan & Support"
+              className="bouncy-btn hidden sm:flex w-8 h-8 rounded-full glass-card items-center justify-center text-xs font-bold"
+            >
+              ?
+            </button>
             <button
               onClick={toggleDark}
               className="bouncy-btn px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold glass-card"
@@ -1403,9 +1662,173 @@ export default function PlatformAppPage() {
             </div>
           )}
 
+          {/* 1B. MY COMPETENCIES (3 Layers per FRS FR-11) */}
+          {route === "competencies" && (
+            <div className="space-y-6">
+              <div>
+                <h1 className="text-xl sm:text-2xl font-black">
+                  {lang === "ID" ? "My Competencies (3 Lapis)" : "My Competencies (3 Layers)"}
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                  Formula bobot resmi v1.0: <strong>40% Universal</strong> · <strong>35% Level</strong> · <strong>25% Applied Project</strong> (cakupan min. 80%).
+                </p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="glass-card rounded-2xl p-5">
+                  <div className="text-xs font-bold text-slate-500">1. Overall Excel Proficiency</div>
+                  <div className="text-2xl font-black mt-1 text-brand-light">{avgProjectScore !== null ? `${avgProjectScore}/100` : "Belum Dinilai"}</div>
+                  <div className="text-[11px] text-slate-500 mt-1">Bands: Developing &lt;60 · Int 60–74 · Proficient 75–84 · Highly 85–94 · Expert 95–100</div>
+                </div>
+                <div className="glass-card rounded-2xl p-5">
+                  <div className="text-xs font-bold text-slate-500">2. Competency Group Coverage</div>
+                  <div className="text-2xl font-black mt-1 text-violetx-light">{prog.solvedModules.length} / {MODULES.length} Modul</div>
+                  <div className="text-[11px] text-slate-500 mt-1">Lookup, Conditional Agg, Logic, Data Cleaning, Two-Way, PivotTable</div>
+                </div>
+                <div className="glass-card rounded-2xl p-5">
+                  <div className="text-xs font-bold text-slate-500">3. Verification Status</div>
+                  <div className="text-2xl font-black mt-1 text-amber-500">Pending (12 bln)</div>
+                  <div className="text-[11px] text-slate-500 mt-1">Reassessment berkala tiap 12 bulan — tidak otomatis menggugurkan kompetensi.</div>
+                </div>
+              </div>
+              <div className="glass-card rounded-2xl p-5 space-y-3">
+                <h2 className="text-base font-extrabold">Individual Function Proficiency</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                  {["XLOOKUP / VLOOKUP", "SUMIFS / COUNTIFS", "IF / IFS / IFERROR", "TRIM / TEXTSPLIT", "INDEX / MATCH (2-Way)", "PivotTable & Slicer"].map((fnName, idx) => {
+                    const modId = `mod-${idx + 1}`;
+                    const mastered = prog.solvedModules.includes(modId);
+                    return (
+                      <div key={fnName} className="p-3.5 rounded-xl bg-white/60 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/60 flex items-center justify-between">
+                        <span className="font-bold">{fnName}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${mastered ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300" : "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300"}`}>
+                          {mastered ? "Mastered" : "Not Started"}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* 2. LEARN (6 Modules × 9 Interactive Clickable Parts + Live Simulator) */}
           {route === "learn" && (
             <div className="space-y-6">
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    { key: "learn", label: "📚 Learn (6 Modul × 9 Bagian)" },
+                    { key: "mastery", label: "🧪 Mastery Assessment (No Hint · 3x/Siklus)" },
+                    { key: "challenge", label: "⚡ Challenge Assessment (1x Coba · Fast-Track)" },
+                  ] as const
+                ).map((m) => (
+                  <button
+                    key={m.key}
+                    onClick={() => {
+                      setLearnMode(m.key);
+                      setQuizResult("");
+                    }}
+                    className={`bouncy-btn px-3.5 py-2 rounded-full text-xs font-bold ${
+                      learnMode === m.key ? "bg-brand-light text-white shadow-sm" : "glass-card"
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+
+              {learnMode === "mastery" && (
+                <div className="glass-card rounded-2xl p-5 space-y-4">
+                  <div>
+                    <h2 className="text-lg font-black">Mastery Assessment (4 Bagian · Tanpa Hint)</h2>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      Sesuai FRS FR-08: 3 percobaan awal per siklus; jika belum lulus wajib remediasi terarah sebelum siklus berikutnya.
+                    </p>
+                  </div>
+                  <div className="space-y-3">
+                    {MASTERY_QUIZ.map((item, idx) => (
+                      <div key={item.id} className="p-4 rounded-xl bg-white/60 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 space-y-2">
+                        <div className="text-[11px] font-bold text-brand-light">Bagian {idx + 1}: {item.part}</div>
+                        <div className="text-xs sm:text-sm font-bold">{item.q}</div>
+                        <div className="space-y-1.5">
+                          {item.opts.map((opt, oi) => (
+                            <label key={opt} className="flex items-center gap-2 text-xs cursor-pointer">
+                              <input
+                                type="radio"
+                                name={item.id}
+                                checked={quizAnswers[item.id] === oi}
+                                onChange={() => setQuizAnswers((p) => ({ ...p, [item.id]: oi }))}
+                              />
+                              <span>{opt}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <button
+                      onClick={() => {
+                        const score = Math.round(
+                          (MASTERY_QUIZ.filter((x) => quizAnswers[x.id] === x.ans).length / MASTERY_QUIZ.length) * 100
+                        );
+                        setQuizResult(score >= 75 ? `Lulus Mastery Assessment! Skor: ${score}/100.` : `Belum lulus (${score}/100). Silakan review modul terkait sebelum percobaan berikutnya.`);
+                      }}
+                      className="bouncy-btn px-5 py-2.5 rounded-xl text-xs font-bold bg-brand-light text-white"
+                    >
+                      Nilai Mastery Assessment →
+                    </button>
+                    {quizResult && <div className="text-xs font-bold text-brand-light">{quizResult}</div>}
+                  </div>
+                </div>
+              )}
+
+              {learnMode === "challenge" && (
+                <div className="glass-card rounded-2xl p-5 space-y-4">
+                  <div>
+                    <h2 className="text-lg font-black">Challenge Assessment (1 Kali Coba · Tanpa Hint)</h2>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      Sesuai FRS FR-09/FR-10: lulus memberikan status <strong>Prior Competency Recognized</strong> + <strong>Mastery Achieved</strong> (terpisah dari Learning Completed).
+                    </p>
+                  </div>
+                  <div className="space-y-3">
+                    {CHALLENGE_QUIZ.map((item, idx) => (
+                      <div key={item.id} className="p-4 rounded-xl bg-white/60 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 space-y-2">
+                        <div className="text-[11px] font-bold text-violetx-light">Soal Challenge {idx + 1}</div>
+                        <div className="text-xs sm:text-sm font-bold">{item.q}</div>
+                        <div className="space-y-1.5">
+                          {item.opts.map((opt, oi) => (
+                            <label key={opt} className="flex items-center gap-2 text-xs cursor-pointer">
+                              <input
+                                type="radio"
+                                name={item.id}
+                                checked={quizAnswers[item.id] === oi}
+                                onChange={() => setQuizAnswers((p) => ({ ...p, [item.id]: oi }))}
+                              />
+                              <span>{opt}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <button
+                      onClick={() => {
+                        const score = Math.round(
+                          (CHALLENGE_QUIZ.filter((x) => quizAnswers[x.id] === x.ans).length / CHALLENGE_QUIZ.length) * 100
+                        );
+                        setQuizResult(score >= 67 ? `Prior Competency Recognized! Skor Challenge: ${score}/100.` : `Skor ${score}/100. Lanjutkan lewat jalur Learn & Mastery Assessment.`);
+                      }}
+                      className="bouncy-btn px-5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-brand-light to-violetx-light text-white"
+                    >
+                      Submit Challenge (1x) →
+                    </button>
+                    {quizResult && <div className="text-xs font-bold text-violetx-light">{quizResult}</div>}
+                  </div>
+                </div>
+              )}
+
+              {learnMode === "learn" && (<>
               <div>
                 <h1 className="text-xl sm:text-2xl font-black">Learn — {MODULES.length} Modul Kurikulum</h1>
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
@@ -1547,13 +1970,82 @@ export default function PlatformAppPage() {
                   </div>
                 </div>
               </div>
+              </>)}
             </div>
           )}
 
-          {/* 3. PROJECT SIMULATION (6 Projects + Working Workspace + Live Countdown Timer + Real Pause/Resume) */}
+          {/* 3. PROJECT SIMULATION (Full FRS Workspace) */}
           {route === "projects" && (
             <div className="space-y-6">
-              {openProjectView && activeProjectDef && prog.activeProject ? (
+              {openProjectView && activeProjectDef && prog.activeProject ? (() => {
+                const lab = PROJECT_LAB[activeProjectDef.id];
+                const ap = prog.activeProject;
+                const verifiedList = ap.verifiedTasks || [];
+                const formulaInputs = ap.formulaInputs || {};
+                const earnedTaskPts = activeProjectDef.tasks.reduce(
+                  (s, t) => (verifiedList.includes(t.id) || ap.checkedTasks.includes(t.id) ? s + t.weight : s),
+                  0
+                );
+                const estScore = Math.max(0, earnedTaskPts - pausePenalty);
+
+                const downloadStarterCSV = () => {
+                  const blob = new Blob([lab.csvFile], { type: "text/csv;charset=utf-8" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = `${activeProjectDef.id}_starter.csv`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                  notify(`Starter dataset ${activeProjectDef.code} diunduh (bisa langsung dibuka di Excel).`);
+                };
+
+                const verifyTaskFormula = (taskId: string) => {
+                  const rule = lab.taskFormulas[taskId];
+                  const val = (formulaInputs[taskId] || "").trim().toUpperCase();
+                  if (!rule) return;
+                  const ok = rule.prefixes.some((p) => val.includes(p.toUpperCase()));
+                  if (ok) {
+                    setProg((prev) => {
+                      if (!prev.activeProject) return prev;
+                      const vt = Array.from(new Set([...(prev.activeProject.verifiedTasks || []), taskId]));
+                      const ct = Array.from(new Set([...prev.activeProject.checkedTasks, taskId]));
+                      return { ...prev, activeProject: { ...prev.activeProject, verifiedTasks: vt, checkedTasks: ct } };
+                    });
+                    setProjFormulaFeedback((p) => ({ ...p, [taskId]: "✓ Formula valid! Langkah ini terverifikasi." }));
+                  } else {
+                    setProjFormulaFeedback((p) => ({
+                      ...p,
+                      [taskId]: `Belum sesuai. Coba gunakan fungsi: ${rule.prefixes.join(" / ")} (contoh: ${rule.example})`,
+                    }));
+                  }
+                };
+
+                const handleWorkbookUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const extOk = /\.(xlsx|xls|csv)$/i.test(file.name);
+                  const status: "pass" | "minor" | "critical" = !extOk
+                    ? "critical"
+                    : file.size < 200
+                      ? "minor"
+                      : "pass";
+                  setProg((prev) =>
+                    prev.activeProject
+                      ? { ...prev, activeProject: { ...prev.activeProject, uploadedFileName: file.name, validationStatus: status } }
+                      : prev
+                  );
+                  notify(
+                    status === "pass"
+                      ? `Pre-validation lolos untuk ${file.name}.`
+                      : status === "minor"
+                        ? `Pre-validation Minor: file kecil terdeteksi (${file.name}), masih bisa submit.`
+                        : `Pre-validation Critical: format wajib .xlsx / .xls / .csv!`
+                  );
+                };
+
+                const canSubmit = Boolean(ap.aiDeclared) && ap.validationStatus !== "critical";
+
+                return (
                 <div className="space-y-5">
                   <button
                     onClick={() => setOpenProjectView(false)}
@@ -1562,34 +2054,41 @@ export default function PlatformAppPage() {
                     ← Kembali ke Katalog Proyek
                   </button>
 
-                  <div className="glass-card rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div>
+                  <div className="glass-card rounded-2xl p-5 flex flex-col md:flex-row md:items-start justify-between gap-4">
+                    <div className="space-y-1.5">
                       <div className="text-xs font-bold text-brand-light">
-                        {activeProjectDef.code} · {activeProjectDef.level} · Pass {activeProjectDef.pass}
+                        {activeProjectDef.code} · {activeProjectDef.level} · Pass {activeProjectDef.pass} · Percobaan #{ap.attemptNumber || 1} (1 awal + 2 resubmisi)
                       </div>
-                      <h1 className="text-xl font-black mt-0.5">{activeProjectDef.title}</h1>
-                      <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 max-w-2xl">
-                        {activeProjectDef.brief}
-                      </p>
+                      <h1 className="text-xl font-black">{activeProjectDef.title}</h1>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 max-w-2xl">{activeProjectDef.brief}</p>
+                      <div className="text-[11px] font-semibold text-slate-500">
+                        Stakeholder: <strong className="text-slate-700 dark:text-slate-200">{lab.stakeholder}</strong>
+                      </div>
                     </div>
 
                     <div className="shrink-0 text-left md:text-right space-y-1.5">
-                      <div className="text-[11px] font-bold text-slate-500">Sisa Waktu Pengerjaan</div>
-                      <div className={`text-3xl font-black font-mono ${prog.activeProject.paused ? "text-amber-500" : "text-brand-light"}`}>
-                        {formatTimer(prog.activeProject.remainingSec)}
+                      <div className="text-[11px] font-bold text-slate-500">Timer Sesi Pengerjaan</div>
+                      <div className={`text-3xl font-black font-mono ${ap.paused ? "text-amber-500" : "text-brand-light"}`}>
+                        {formatTimer(ap.remainingSec)}
                       </div>
-                      <div className="text-[11px] text-slate-500">
-                        Jeda: {prog.activeProject.pauseCount} (2 gratis · penalti -{pausePenalty} pt)
+                      <div className="text-[10px] text-slate-500 max-w-[200px]">
+                        Sesuai FRS FR-14: Pause menyimpan progres sesi; deadline resmi tidak berhenti otomatis tanpa ekstensi admin.
                       </div>
                     </div>
                   </div>
 
                   <div className="flex flex-wrap gap-2">
+                    <button onClick={downloadStarterCSV} className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm">
+                      ⬇ Download Starter Data (.CSV / Excel)
+                    </button>
+                    <button onClick={toggleProjectPause} className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold glass-card">
+                      {ap.paused ? "▶ Lanjutkan Sesi" : "⏸ Pause Sesi"}
+                    </button>
                     <button
-                      onClick={toggleProjectPause}
-                      className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold glass-card"
+                      onClick={() => notify("Permohonan ekstensi deadline resmi tercatat untuk ditinjau Evaluator/Admin (FRS FR-14).")}
+                      className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold glass-card text-amber-600 dark:text-amber-400"
                     >
-                      {prog.activeProject.paused ? "▶ Lanjutkan Timer" : "⏸ Jeda (Pause)"}
+                      Ajukan Ekstensi Resmi
                     </button>
                     <button
                       onClick={abandonProject}
@@ -1600,56 +2099,169 @@ export default function PlatformAppPage() {
                   </div>
 
                   <div className="glass-card rounded-2xl p-5 space-y-3">
-                    <h2 className="text-base font-extrabold">Checklist Pengerjaan (Rubrik 40/25/20/15)</h2>
-                    <div className="space-y-2">
+                    <h2 className="text-sm font-extrabold">Struktur Sheet Wajib &amp; Preview Dataset Input</h2>
+                    <div className="flex flex-wrap gap-1.5">
+                      {lab.sheets.map((sh) => (
+                        <span key={sh} className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-50 text-brand-light dark:bg-indigo-950/50">
+                          {sh}
+                        </span>
+                      ))}
+                    </div>
+                    <div className="overflow-x-auto rounded-xl border border-slate-200/70 dark:border-slate-700/60">
+                      <table className="w-full text-xs">
+                        <thead className="bg-slate-100/80 dark:bg-slate-800/70 text-left">
+                          <tr>
+                            {lab.headers.map((h) => (
+                              <th key={h} className="px-3 py-2 font-extrabold">{h}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200/60 dark:divide-slate-700/50">
+                          {lab.rows.map((r, ri) => (
+                            <tr key={ri}>
+                              {r.map((cell, ci) => (
+                                <td key={ci} className="px-3 py-2 font-mono text-[11px]">{cell}</td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <div className="glass-card rounded-2xl p-5 space-y-4">
+                    <div>
+                      <h2 className="text-base font-extrabold">Lab Verifikasi Formula &amp; Rubrik (40/25/20/15)</h2>
+                      <p className="text-xs text-slate-500">
+                        Bukan sekadar ceklis — uji rumus Excel asli yang kamu pakai pada tiap tahap di sini sebelum submit workbook final.
+                      </p>
+                    </div>
+                    <div className="space-y-3">
                       {activeProjectDef.tasks.map((t) => {
-                        const checked = prog.activeProject!.checkedTasks.includes(t.id);
+                        const isDone = verifiedList.includes(t.id);
+                        const rule = lab.taskFormulas[t.id];
                         return (
-                          <label
+                          <div
                             key={t.id}
-                            className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border cursor-pointer transition ${
-                              checked
+                            className={`p-4 rounded-xl border space-y-2 ${
+                              isDone
                                 ? "bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700"
                                 : "bg-white/60 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700"
                             }`}
                           >
-                            <div className="flex items-center gap-3">
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() => toggleProjectTask(t.id)}
-                              />
-                              <span className="text-xs sm:text-sm font-semibold">{t.label}</span>
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <div className="text-xs sm:text-sm font-extrabold">{t.label}</div>
+                                {rule && <div className="text-[11px] text-slate-500 mt-0.5">{rule.prompt}</div>}
+                              </div>
+                              <span className="text-xs font-black text-brand-light shrink-0">{isDone ? "✓ " : ""}{t.weight} pts</span>
                             </div>
-                            <span className="text-xs font-bold text-slate-500 shrink-0">{t.weight} pts</span>
-                          </label>
+                            <div className="flex flex-col sm:flex-row gap-2">
+                              <input
+                                value={formulaInputs[t.id] || ""}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setProg((prev) =>
+                                    prev.activeProject
+                                      ? {
+                                          ...prev,
+                                          activeProject: {
+                                            ...prev.activeProject,
+                                            formulaInputs: { ...(prev.activeProject.formulaInputs || {}), [t.id]: val },
+                                          },
+                                        }
+                                      : prev
+                                  );
+                                }}
+                                placeholder={rule?.example || "=SUMIFS(...)"}
+                                className="flex-1 px-3 py-2 rounded-xl text-xs font-mono border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                              />
+                              <button
+                                onClick={() => verifyTaskFormula(t.id)}
+                                className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold bg-brand-light text-white shrink-0"
+                              >
+                                Uji Formula
+                              </button>
+                            </div>
+                            {projFormulaFeedback[t.id] && (
+                              <div className={`text-[11px] font-bold ${isDone ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`}>
+                                {projFormulaFeedback[t.id]}
+                              </div>
+                            )}
+                          </div>
                         );
                       })}
                     </div>
+                  </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200/70 dark:border-slate-700/60">
+                  <div className="glass-card rounded-2xl p-5 space-y-4">
+                    <h2 className="text-base font-extrabold">Upload Workbook &amp; Pre-Validation (FRS FR-15/FR-16)</h2>
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                      <input
+                        type="file"
+                        accept=".xlsx,.xls,.csv"
+                        onChange={handleWorkbookUpload}
+                        className="text-xs file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-brand-light file:text-white cursor-pointer"
+                      />
+                      {ap.uploadedFileName && (
+                        <span className={`px-3 py-1 rounded-full text-[11px] font-bold ${
+                          ap.validationStatus === "pass"
+                            ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                            : ap.validationStatus === "minor"
+                              ? "bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+                              : "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                        }`}>
+                          {ap.validationStatus === "pass" ? "✓ Lolos Pre-Validation" : ap.validationStatus === "minor" ? "⚠ Minor Warning" : "✕ Critical Block"}: {ap.uploadedFileName}
+                        </span>
+                      )}
+                    </div>
+
+                    <label className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-100/70 dark:bg-slate-800/50 cursor-pointer text-xs">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(ap.aiDeclared)}
+                        onChange={(e) =>
+                          setProg((prev) =>
+                            prev.activeProject
+                              ? { ...prev, activeProject: { ...prev.activeProject, aiDeclared: e.target.checked } }
+                              : prev
+                          )
+                        }
+                        className="mt-0.5"
+                      />
+                      <span>
+                        <strong>Deklarasi Bantuan Eksternal / AI (Wajib):</strong> Saya menyatakan secara jujur seluruh penggunaan bantuan AI/referensi eksternal pada workbook ini dan memahami hak banding (Appeal) selama <strong>14 hari kalender</strong> setelah nilai keluar.
+                      </span>
+                    </label>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200/70 dark:border-slate-700/60">
                       <div className="text-xs font-semibold text-slate-500">
-                        Estimasi skor sementara:{" "}
-                        <strong className="text-slate-900 dark:text-white">
-                          {Math.max(
-                            0,
-                            activeProjectDef.tasks.reduce(
-                              (s, t) => (prog.activeProject!.checkedTasks.includes(t.id) ? s + t.weight : s),
-                              0
-                            ) - pausePenalty
-                          )}
-                          /100
-                        </strong>
+                        Estimasi skor terverifikasi: <strong className="text-slate-900 dark:text-white">{estScore}/100</strong>
                       </div>
                       <button
-                        onClick={submitProject}
-                        className="bouncy-btn px-5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-brand-light to-violetx-light text-white shadow-md"
+                        onClick={() => {
+                          if (!canSubmit) {
+                            notify("Centang Deklarasi AI/Eksternal dan pastikan tidak ada error Critical sebelum submit.");
+                            return;
+                          }
+                          setLastSubmittedProj({
+                            id: activeProjectDef.id,
+                            score: estScore,
+                            attempt: ap.attemptNumber || 1,
+                            passed: estScore >= activeProjectDef.pass,
+                          });
+                          submitProject();
+                        }}
+                        disabled={!canSubmit}
+                        className="bouncy-btn px-5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-brand-light to-violetx-light text-white shadow-md disabled:opacity-45 disabled:cursor-not-allowed"
                       >
                         Submit &amp; Nilai Proyek →
                       </button>
                     </div>
                   </div>
                 </div>
+                );
+              })()
               ) : (
                 <>
                   <div className="flex flex-wrap items-end justify-between gap-3">
@@ -1659,6 +2271,19 @@ export default function PlatformAppPage() {
                         Maksimal 1 proyek aktif bersamaan · Timer live + Pause/Resume · Rubrik 40/25/20/15.
                       </p>
                     </div>
+                    {lastSubmittedProj && (
+                      <div className="w-full p-3.5 rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span>
+                          <strong>Hasil {lastSubmittedProj.id}</strong> (Percobaan #{lastSubmittedProj.attempt}): Skor <strong>{lastSubmittedProj.score}/100</strong> — {lastSubmittedProj.passed ? "Lulus!" : "Belum Lulus (bisa resubmisi 2x lagi)"}.
+                        </span>
+                        <button
+                          onClick={() => notify("Permohonan Appeal 14 hari kalender tercatat untuk automated reassessment (FRS FR-19).")}
+                          className="bouncy-btn px-3 py-1.5 rounded-lg font-bold glass-card"
+                        >
+                          Ajukan Appeal (14 Hari)
+                        </button>
+                      </div>
+                    )}
                     <div className="flex gap-2">
                       {(["All", "Intermediate", "Advanced"] as const).map((lv) => (
                         <button
@@ -1786,7 +2411,6 @@ export default function PlatformAppPage() {
                         <p className="text-xs text-slate-600 dark:text-slate-300 flex-1">{a.desc}</p>
                         <button
                           onClick={() => {
-                            setTilt({ rx: 0, ry: 0, gx: 50, gy: 50, active: false });
                             setSelectedAch(a);
                           }}
                           className="bouncy-btn py-1.5 px-3 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-600"
@@ -2142,7 +2766,7 @@ export default function PlatformAppPage() {
         </div>
       )}
 
-      {/* Vertical Badge Card Modal with 3D Tilt, Glossy Glare & Real Social Share Links */}
+      {/* Vertical Badge Card Modal — Memoized 3D Tilt, Sculpted Frames & Mythical Avatar Preview */}
       {selectedAch && (
         <div
           onClick={() => setSelectedAch(null)}
@@ -2150,49 +2774,44 @@ export default function PlatformAppPage() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="glass-card rounded-3xl max-w-md w-full max-h-[92vh] overflow-y-auto p-5 space-y-4"
+            className="glass-card rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 space-y-4"
           >
             <div className="flex justify-between items-center">
-              <h3 className="text-base font-extrabold">Kartu Badge Vertikal</h3>
-              <button onClick={() => setSelectedAch(null)} className="w-8 h-8 rounded-lg font-bold">
+              <div>
+                <h3 className="text-base font-extrabold">Kartu Badge Vertikal</h3>
+                <div className="text-[11px] font-semibold text-slate-500">
+                  {selectedAch.rarity} · {RARITY_POINTS[selectedAch.rarity]} pts · Gerakkan kursor untuk tilt 3D
+                </div>
+              </div>
+              <button onClick={() => setSelectedAch(null)} className="w-8 h-8 rounded-lg font-bold hover:bg-slate-200/70 dark:hover:bg-slate-800">
                 ✕
               </button>
             </div>
 
-            {/* 3D Tilt Parallax + Moving Glossy Glare */}
-            <div className="flex justify-center" style={{ perspective: "900px" }}>
-              <div
-                onMouseMove={(e) => {
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  const x = (e.clientX - rect.left) / rect.width;
-                  const y = (e.clientY - rect.top) / rect.height;
-                  setTilt({
-                    rx: (0.5 - y) * 16,
-                    ry: (x - 0.5) * 18,
-                    gx: x * 100,
-                    gy: y * 100,
-                    active: true,
-                  });
-                }}
-                onMouseLeave={() => setTilt({ rx: 0, ry: 0, gx: 50, gy: 50, active: false })}
-                style={{
-                  transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) scale(${tilt.active ? 1.03 : 1})`,
-                  transition: tilt.active ? "transform 0.08s ease-out" : "transform 0.35s cubic-bezier(0.34,1.56,0.64,1)",
-                  transformStyle: "preserve-3d",
-                }}
-                className="relative w-full max-w-[260px] rounded-[24px] overflow-hidden shadow-2xl cursor-pointer [&>svg]:w-full [&>svg]:h-auto"
-              >
-                <div dangerouslySetInnerHTML={{ __html: buildVerticalBadgeSVG(selectedAch) }} />
-                <div
-                  className="pointer-events-none absolute inset-0 rounded-[24px]"
-                  style={{
-                    opacity: tilt.active ? 0.55 : 0,
-                    transition: "opacity 0.2s ease",
-                    background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,255,255,0.65), rgba(255,255,255,0.08) 42%, transparent 70%)`,
-                  }}
+            <BadgeCardStage badge={selectedAch} />
+
+            {(selectedAch.id === "a12" || selectedAch.id === "a27") && (
+              <div className="p-3.5 rounded-2xl bg-gradient-to-r from-purple-50/80 to-indigo-50/80 dark:from-purple-950/40 dark:to-slate-900/60 border border-purple-200/80 dark:border-purple-800/60 flex items-center gap-4">
+                <AvatarWithFrame
+                  initials={displayInitials}
+                  frame={selectedAch.id === "a27" ? "frame-glitch-ice" : "frame-purple-flame"}
+                  size="sm"
                 />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[11px] font-black uppercase tracking-wide text-purple-600 dark:text-purple-300">
+                    Reward Eksklusif: Animated Avatar Frame
+                  </div>
+                  <div className="text-xs font-bold">
+                    {selectedAch.id === "a27" ? "Glitch Ice Frame" : "Purple Flame Frame"}
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    {prog.earnedBadgeIds.includes(selectedAch.id)
+                      ? "Sudah terbuka! Aktifkan di halaman Profile."
+                      : "Terkunci — raih badge Mythical ini untuk membuka frame."}
+                  </div>
+                </div>
               </div>
-            </div>
+            )}
 
             <button
               onClick={() => toggleHighlight(selectedAch.id)}
@@ -2249,6 +2868,81 @@ export default function PlatformAppPage() {
                 >
                   Salin Caption
                 </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Global Search Modal (IA §2.3) */}
+      {searchOpen && (
+        <div onClick={() => setSearchOpen(false)} className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-start justify-center pt-20 p-4">
+          <div onClick={(e) => e.stopPropagation()} className="glass-card rounded-3xl max-w-lg w-full p-5 space-y-3 shadow-2xl">
+            <div className="flex items-center gap-2">
+              <input
+                autoFocus
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari modul, proyek, atau badge..."
+                className="flex-1 px-4 py-2.5 rounded-xl text-sm border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+              />
+              <button onClick={() => setSearchOpen(false)} className="w-9 h-9 rounded-xl font-bold glass-card">✕</button>
+            </div>
+            <div className="max-h-64 overflow-y-auto space-y-1.5 text-xs">
+              {MODULES.filter((m) => m.title.toLowerCase().includes(searchQuery.toLowerCase())).map((m) => (
+                <button
+                  key={m.id}
+                  onClick={() => { setActiveModId(m.id); setRoute("learn"); setLearnMode("learn"); setSearchOpen(false); }}
+                  className="w-full text-left p-2.5 rounded-xl hover:bg-indigo-50/70 dark:hover:bg-slate-800/70 flex justify-between"
+                >
+                  <span className="font-bold">📚 {m.code}: {m.title}</span>
+                  <span className="text-slate-400">Modul</span>
+                </button>
+              ))}
+              {PROJECTS.filter((p) => p.title.toLowerCase().includes(searchQuery.toLowerCase())).map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => { setRoute("projects"); setSearchOpen(false); }}
+                  className="w-full text-left p-2.5 rounded-xl hover:bg-indigo-50/70 dark:hover:bg-slate-800/70 flex justify-between"
+                >
+                  <span className="font-bold">🧩 {p.code}: {p.title}</span>
+                  <span className="text-slate-400">Proyek</span>
+                </button>
+              ))}
+              {ACHIEVEMENTS.filter((a) => a.title.toLowerCase().includes(searchQuery.toLowerCase())).slice(0, 5).map((a) => (
+                <button
+                  key={a.id}
+                  onClick={() => { setSelectedAch(a); setSearchOpen(false); }}
+                  className="w-full text-left p-2.5 rounded-xl hover:bg-indigo-50/70 dark:hover:bg-slate-800/70 flex justify-between"
+                >
+                  <span className="font-bold">{a.icon} {a.title}</span>
+                  <span className="text-slate-400">{a.rarity}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Help & Support Modal (FRS FR-22) */}
+      {supportOpen && (
+        <div onClick={() => setSupportOpen(false)} className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-4">
+          <div onClick={(e) => e.stopPropagation()} className="glass-card rounded-3xl max-w-md w-full p-5 space-y-3 shadow-2xl">
+            <div className="flex justify-between items-center">
+              <h3 className="text-base font-extrabold">Help &amp; Support</h3>
+              <button onClick={() => setSupportOpen(false)} className="w-8 h-8 rounded-lg font-bold">✕</button>
+            </div>
+            <div className="space-y-2 text-xs">
+              <div className="p-3 rounded-xl bg-white/60 dark:bg-slate-800/40">
+                <div className="font-bold">📘 Knowledge Base</div>
+                <div className="text-slate-500">Panduan XLOOKUP, Two-Way INDEX/MATCH, dan format upload workbook (.xlsx/.csv).</div>
+              </div>
+              <div className="p-3 rounded-xl bg-white/60 dark:bg-slate-800/40">
+                <div className="font-bold">🤖 AI Learning Assistant</div>
+                <div className="text-slate-500">Bantuan kontekstual bertahap (maks 3 hint per latihan di Learn Mode; nonaktif saat ujian).</div>
+              </div>
+              <div className="p-3 rounded-xl bg-white/60 dark:bg-slate-800/40">
+                <div className="font-bold">🎫 Tiket Support Manusia</div>
+                <div className="text-slate-500">Untuk kendala ekstensi deadline, akun, atau Appeal hasil penilaian (14 hari kalender).</div>
               </div>
             </div>
           </div>
