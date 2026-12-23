@@ -501,9 +501,7 @@ export default function LandingPage() {
         {/* Hero */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           <div className="lg:col-span-7 space-y-5 text-center lg:text-left">
-            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-bold glass-card text-brand-light">
-              ✨ Intermediate &amp; Advanced • Minimalist &amp; Playful
-            </span>
+
             <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-[1.13]">
               Belajar Excel yang nggak bikin ngantuk, lengkap dengan proyek bisnis nyata.
             </h1>
@@ -648,7 +646,7 @@ export default function LandingPage() {
       </main>
 
       <footer className="border-t border-slate-200/70 dark:border-slate-800 py-6 text-center text-xs text-slate-500">
-        FUNCEL : Learn Excel with Fun · v2.0 · Minimalist &amp; Playful Excel Competency Platform
+        FUNCEL : Learn Excel with Fun · Platform Kompetensi Excel
       </footer>
 
       {/* Login / Sign Up Modal */}
