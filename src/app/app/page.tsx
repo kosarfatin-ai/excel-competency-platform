@@ -1079,6 +1079,147 @@ const BadgeCardStage = memo(function BadgeCardStage({ badge, isLocked = false }:
 });
 
 /** Real SVG animated avatar overlay for Mythical frames */
+
+// EXACT APPROVED SVGs FROM avatar_frame_gallery.html v5
+const EXPANSION_FRAME_ASSETS: Record<string, { mythical: boolean; ringClass: string; glossBg: string; glow: string; backSvg: string; frontSvg: string }> = {
+  "frame-jade-resonance": {
+    "mythical": false,
+    "ringClass": "",
+    "glossBg": "conic-gradient(#064e3b,#34d399,#d1fae5,#10b981,#064e3b)",
+    "glow": "#34d399",
+    "backSvg": "",
+    "frontSvg": "<svg viewBox=\"0 0 120 120\" class=\"frame-svg\">\n      <defs>\n        <linearGradient id=\"jd1\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#ecfdf5\"/><stop offset=\"45%\" stop-color=\"#10b981\"/><stop offset=\"100%\" stop-color=\"#064e3b\"/></linearGradient>\n        <filter id=\"g-jd\"><feDropShadow dx=\"0\" dy=\"0\" stdDeviation=\"3.5\" flood-color=\"#34d399\"/></filter>\n      </defs>\n      <g filter=\"url(#g-jd)\">\n        <g class=\"bob-slow\">\n          <polygon points=\"60,-6 70,12 60,22 50,12\" fill=\"url(#jd1)\" stroke=\"#a7f3d0\" stroke-width=\"1\"/>\n          <polygon points=\"41,4 48,17 40,24 34,15\" fill=\"#10b981\"/>\n          <polygon points=\"79,4 86,15 80,24 72,17\" fill=\"#34d399\"/>\n        </g>\n        <g class=\"bob-med\" style=\"animation-delay:-0.8s\">\n          <polygon points=\"8,42 18,30 22,48 12,56\" fill=\"url(#jd1)\"/>\n          <polygon points=\"112,42 102,30 98,48 108,56\" fill=\"url(#jd1)\"/>\n        </g>\n        <g class=\"bob-slow\" style=\"animation-delay:-1.5s\">\n          <polygon points=\"18,98 28,88 34,104 20,108\" fill=\"#34d399\"/>\n          <polygon points=\"102,98 92,88 86,104 100,108\" fill=\"#059669\"/>\n        </g>\n      </g>\n      <circle cx=\"24\" cy=\"60\" r=\"2.6\" fill=\"#d1fae5\" class=\"rise-1\"/>\n      <circle cx=\"96\" cy=\"58\" r=\"2.4\" fill=\"#6ee7b7\" class=\"rise-2\"/>\n    </svg>"
+  },
+  "frame-cobalt-pulse": {
+    "mythical": false,
+    "ringClass": "",
+    "glossBg": "conic-gradient(#1e3a8a,#38bdf8,#e0f2fe,#2563eb,#1e3a8a)",
+    "glow": "#38bdf8",
+    "backSvg": "",
+    "frontSvg": "<svg viewBox=\"0 0 120 120\" class=\"frame-svg\">\n      <defs>\n        <filter id=\"g-cb\"><feDropShadow dx=\"0\" dy=\"0\" stdDeviation=\"3.5\" flood-color=\"#38bdf8\"/></filter>\n      </defs>\n      <g filter=\"url(#g-cb)\">\n        <polyline points=\"20,18 6,34 17,40 4,58 16,60 8,82\" fill=\"none\" stroke=\"#e0f2fe\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\">\n          <animate attributeName=\"opacity\" values=\"0.15;1;0.2;1;0.1;0.9;0.15\" dur=\"1.1s\" repeatCount=\"indefinite\"/>\n        </polyline>\n        <polyline points=\"100,18 114,34 103,40 116,58 104,60 112,82\" fill=\"none\" stroke=\"#38bdf8\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\">\n          <animate attributeName=\"opacity\" values=\"1;0.1;0.95;0.2;1;0.15;1\" dur=\"0.95s\" repeatCount=\"indefinite\"/>\n        </polyline>\n        <polyline points=\"36,12 46,0 53,11 60,-4 67,11 74,0 84,12\" fill=\"none\" stroke=\"#bae6fd\" stroke-width=\"2.6\" stroke-linejoin=\"round\">\n          <animate attributeName=\"opacity\" values=\"0.3;1;0.2;1;0.3\" dur=\"1.3s\" repeatCount=\"indefinite\"/>\n        </polyline>\n      </g>\n      <g class=\"spin-fast\">\n        <circle cx=\"60\" cy=\"4\" r=\"3.6\" fill=\"#e0f2fe\"/>\n        <circle cx=\"60\" cy=\"116\" r=\"3.2\" fill=\"#38bdf8\"/>\n      </g>\n    </svg>"
+  },
+  "frame-chrono-dial": {
+    "mythical": false,
+    "ringClass": "",
+    "glossBg": "conic-gradient(#1e293b,#cbd5e1,#fef08a,#475569,#1e293b)",
+    "glow": "#cbd5e1",
+    "backSvg": "",
+    "frontSvg": "<svg viewBox=\"0 0 120 120\" class=\"frame-svg\">\n      <defs>\n        <filter id=\"g-ch\"><feDropShadow dx=\"0\" dy=\"0\" stdDeviation=\"2.5\" flood-color=\"#fef08a\" flood-opacity=\"0.7\"/></filter>\n      </defs>\n      <g filter=\"url(#g-ch)\">\n        <!-- Outer rotating toothed gear ring -->\n        <g class=\"spin-slow\">\n          <circle cx=\"60\" cy=\"60\" r=\"54\" fill=\"none\" stroke=\"#94a3b8\" stroke-width=\"7\" stroke-dasharray=\"7 7\"/>\n          <circle cx=\"60\" cy=\"60\" r=\"50\" fill=\"none\" stroke=\"#e2e8f0\" stroke-width=\"1.5\"/>\n        </g>\n        <!-- Corner mini spinning gear -->\n        <g transform=\"translate(100,22)\"><g class=\"spin-rev-fast\">\n          <circle r=\"10\" fill=\"#1e293b\" stroke=\"#fbbf24\" stroke-width=\"2.5\"/>\n          <circle r=\"13\" fill=\"none\" stroke=\"#fde047\" stroke-width=\"3.5\" stroke-dasharray=\"4 4\"/>\n          <circle r=\"3\" fill=\"#fef08a\"/>\n        </g></g>\n        <!-- Sweeping golden clock hand marker -->\n        <g class=\"spin-med\">\n          <polygon points=\"60,-3 65,12 60,9 55,12\" fill=\"#fde047\"/>\n        </g>\n      </g>\n    </svg>"
+  },
+  "frame-tidal-glass": {
+    "mythical": false,
+    "ringClass": "",
+    "glossBg": "conic-gradient(#164e63,#22d3ee,#ecfeff,#06b6d4,#164e63)",
+    "glow": "#22d3ee",
+    "backSvg": "",
+    "frontSvg": "<svg viewBox=\"0 0 120 120\" class=\"frame-svg\">\n      <defs>\n        <linearGradient id=\"td1\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#ecfeff\"/><stop offset=\"50%\" stop-color=\"#06b6d4\"/><stop offset=\"100%\" stop-color=\"#155e75\"/></linearGradient>\n        <filter id=\"g-td\"><feDropShadow dx=\"0\" dy=\"0\" stdDeviation=\"3.2\" flood-color=\"#22d3ee\"/></filter>\n      </defs>\n      <g filter=\"url(#g-td)\">\n        <g class=\"spin-slow\">\n          <path d=\"M16 42 C4 18 26 2 52 8 C36 14 28 24 30 34 C42 22 56 16 68 12 C42 0 16 4 6 24 C0 38 6 54 16 62 Z\" fill=\"url(#td1)\"/>\n          <path d=\"M104 78 C116 102 94 118 68 112 C84 106 92 96 90 86 C78 98 64 104 52 108 C78 120 104 116 114 96 C120 82 114 66 104 58 Z\" fill=\"url(#td1)\"/>\n        </g>\n      </g>\n      <circle cx=\"22\" cy=\"84\" r=\"3.4\" fill=\"#ecfeff\" opacity=\"0.9\" class=\"rise-1\"/>\n      <circle cx=\"96\" cy=\"80\" r=\"2.8\" fill=\"#a5f3fc\" class=\"rise-2\"/>\n      <circle cx=\"60\" cy=\"96\" r=\"2.6\" fill=\"#67e8f9\" class=\"rise-3\"/>\n    </svg>"
+  },
+  "frame-obsidian-pendulum": {
+    "mythical": false,
+    "ringClass": "",
+    "glossBg": "conic-gradient(#0f172a,#f59e0b,#334155,#b45309,#0f172a)",
+    "glow": "#f59e0b",
+    "backSvg": "",
+    "frontSvg": "<svg viewBox=\"0 0 120 120\" class=\"frame-svg\">\n      <defs>\n        <filter id=\"g-ob\"><feDropShadow dx=\"0\" dy=\"0\" stdDeviation=\"3\" flood-color=\"#f59e0b\"/></filter>\n      </defs>\n      <g filter=\"url(#g-ob)\">\n        <polygon points=\"16,32 0,12 6,54 18,62\" fill=\"#0f172a\" stroke=\"#f59e0b\" stroke-width=\"1.3\"/>\n        <polygon points=\"104,32 120,12 114,54 102,62\" fill=\"#0f172a\" stroke=\"#f59e0b\" stroke-width=\"1.3\"/>\n        <polygon points=\"60,-4 68,12 60,18 52,12\" fill=\"#1e293b\" stroke=\"#fde68a\" stroke-width=\"1.2\"/>\n        <!-- Real swinging clock pendulum underneath -->\n        <g class=\"pendulum-swing\">\n          <line x1=\"60\" y1=\"98\" x2=\"60\" y2=\"115\" stroke=\"#fbbf24\" stroke-width=\"2.5\"/>\n          <polygon points=\"60,109 68,117 60,125 52,117\" fill=\"#d97706\" stroke=\"#fef08a\" stroke-width=\"1.2\"/>\n        </g>\n      </g>\n      <circle cx=\"24\" cy=\"70\" r=\"2.2\" fill=\"#fbbf24\" class=\"rise-1\"/>\n      <circle cx=\"96\" cy=\"72\" r=\"2.2\" fill=\"#fde68a\" class=\"rise-2\"/>\n    </svg>"
+  },
+  "frame-magnetic-flux": {
+    "mythical": false,
+    "ringClass": "",
+    "glossBg": "conic-gradient(#0f766e,#99f6e4,#64748b,#14b8a6,#0f766e)",
+    "glow": "#2dd4bf",
+    "backSvg": "",
+    "frontSvg": "<svg viewBox=\"0 0 120 120\" class=\"frame-svg\">\n      <defs>\n        <filter id=\"g-mg\"><feDropShadow dx=\"0\" dy=\"0\" stdDeviation=\"3.2\" flood-color=\"#2dd4bf\"/></filter>\n      </defs>\n      <g filter=\"url(#g-mg)\">\n        <path d=\"M12 40 C-2 40 -2 80 12 80\" fill=\"none\" stroke=\"#94a3b8\" stroke-width=\"6\" stroke-linecap=\"round\"/>\n        <path d=\"M108 40 C122 40 122 80 108 80\" fill=\"none\" stroke=\"#2dd4bf\" stroke-width=\"6\" stroke-linecap=\"round\"/>\n        <!-- Traveling dash energy waves -->\n        <path d=\"M14 34 C38 -2 82 -2 106 34\" fill=\"none\" stroke=\"#5eead4\" stroke-width=\"2.4\" stroke-dasharray=\"12 8\" class=\"dash-flow\"/>\n        <path d=\"M14 86 C38 122 82 122 106 86\" fill=\"none\" stroke=\"#cbd5e1\" stroke-width=\"2.4\" stroke-dasharray=\"12 8\" class=\"dash-flow-rev\"/>\n      </g>\n      <g class=\"spin-med\">\n        <circle cx=\"60\" cy=\"4\" r=\"3.4\" fill=\"#99f6e4\"/>\n        <circle cx=\"60\" cy=\"116\" r=\"3.4\" fill=\"#e2e8f0\"/>\n      </g>\n    </svg>"
+  },
+  "frame-deepfield-atlas": {
+    "mythical": false,
+    "ringClass": "",
+    "glossBg": "conic-gradient(#0f172a,#38bdf8,#e0f2fe,#1e40af,#0f172a)",
+    "glow": "#60a5fa",
+    "backSvg": "",
+    "frontSvg": "<svg viewBox=\"0 0 120 120\" class=\"frame-svg\">\n      <defs>\n        <filter id=\"g-df\"><feDropShadow dx=\"0\" dy=\"0\" stdDeviation=\"3.2\" flood-color=\"#60a5fa\"/></filter>\n      </defs>\n      <g filter=\"url(#g-df)\">\n        <!-- Tilted Saturn-like luminous orbit ring -->\n        <g transform=\"rotate(-22 60 60)\">\n          <ellipse cx=\"60\" cy=\"60\" rx=\"60\" ry=\"18\" fill=\"none\" stroke=\"#38bdf8\" stroke-width=\"2.6\" stroke-dasharray=\"28 8\"/>\n        </g>\n        <!-- Orbiting glowing moon -->\n        <g class=\"spin-med\">\n          <circle cx=\"110\" cy=\"36\" r=\"5\" fill=\"#e0f2fe\"/>\n          <circle cx=\"110\" cy=\"36\" r=\"8\" fill=\"none\" stroke=\"#38bdf8\" stroke-width=\"1\" opacity=\"0.6\"/>\n        </g>\n        <path d=\"M18 12 L20 20 L28 22 L20 24 L18 32 L16 24 L8 22 L16 20 Z\" fill=\"#e0f2fe\" class=\"twinkle\"/>\n        <path d=\"M98 92 L100 98 L106 100 L100 102 L98 108 L96 102 L90 100 L96 98 Z\" fill=\"#93c5fd\" class=\"twinkle\" style=\"animation-delay:-0.9s\"/>\n      </g>\n    </svg>"
+  },
+  "frame-ember-sigil": {
+    "mythical": false,
+    "ringClass": "",
+    "glossBg": "conic-gradient(#450a0a,#f97316,#fef08a,#ea580c,#450a0a)",
+    "glow": "#fb923c",
+    "backSvg": "",
+    "frontSvg": "<svg viewBox=\"0 0 120 120\" class=\"frame-svg\">\n      <defs>\n        <filter id=\"g-em\"><feDropShadow dx=\"0\" dy=\"0\" stdDeviation=\"3.8\" flood-color=\"#f97316\"/></filter>\n      </defs>\n      <g filter=\"url(#g-em)\">\n        <!-- Active dancing fire tongues like Purple Flame -->\n        <path d=\"M60 -6 C48 12 42 18 48 30 C54 22 60 22 66 30 C72 18 68 12 60 -6 Z\" fill=\"#f97316\">\n          <animate attributeName=\"d\" dur=\"0.65s\" repeatCount=\"indefinite\" values=\"M60 -6 C48 12 42 18 48 30 C54 22 60 22 66 30 C72 18 68 12 60 -6 Z;M54 -10 C45 10 44 18 49 30 C56 20 62 24 67 30 C72 14 64 8 54 -10 Z;M66 -8 C50 12 44 18 48 30 C55 24 61 20 66 30 C74 16 70 10 66 -8 Z;M60 -6 C48 12 42 18 48 30 C54 22 60 22 66 30 C72 18 68 12 60 -6 Z\"/>\n        </path>\n        <path d=\"M60 2 C53 14 50 18 54 26 C57 22 63 22 66 26 C70 18 67 14 60 2 Z\" fill=\"#fef08a\"/>\n        <path d=\"M22 96 C6 76 10 56 18 46 C22 64 28 76 34 86 Z\" fill=\"#ea580c\">\n          <animate attributeName=\"d\" dur=\"0.8s\" repeatCount=\"indefinite\" values=\"M22 96 C6 76 10 56 18 46 C22 64 28 76 34 86 Z;M22 96 C2 70 8 48 16 38 C22 60 28 74 34 86 Z;M22 96 C6 76 10 56 18 46 C22 64 28 76 34 86 Z\"/>\n        </path>\n        <path d=\"M98 96 C114 76 110 56 102 46 C98 64 92 76 86 86 Z\" fill=\"#fb923c\">\n          <animate attributeName=\"d\" dur=\"0.75s\" begin=\"-0.3s\" repeatCount=\"indefinite\" values=\"M98 96 C114 76 110 56 102 46 C98 64 92 76 86 86 Z;M98 96 C118 70 112 48 104 38 C98 60 92 74 86 86 Z;M98 96 C114 76 110 56 102 46 C98 64 92 76 86 86 Z\"/>\n        </path>\n      </g>\n      <circle cx=\"28\" cy=\"60\" r=\"2.8\" fill=\"#fef08a\" class=\"rise-1\"/>\n      <circle cx=\"92\" cy=\"56\" r=\"2.6\" fill=\"#fdba74\" class=\"rise-2\"/>\n      <circle cx=\"60\" cy=\"18\" r=\"2.4\" fill=\"#fb923c\" class=\"rise-3\"/>\n    </svg>"
+  },
+  "frame-verdant-circuit": {
+    "mythical": false,
+    "ringClass": "",
+    "glossBg": "conic-gradient(#052e16,#4ade80,#dcfce7,#16a34a,#052e16)",
+    "glow": "#4ade80",
+    "backSvg": "",
+    "frontSvg": "<svg viewBox=\"0 0 120 120\" class=\"frame-svg\">\n      <defs>\n        <filter id=\"g-vc\"><feDropShadow dx=\"0\" dy=\"0\" stdDeviation=\"3.2\" flood-color=\"#4ade80\"/></filter>\n      </defs>\n      <g filter=\"url(#g-vc)\" fill=\"none\" stroke=\"#4ade80\" stroke-width=\"2.4\" stroke-linecap=\"round\">\n        <path d=\"M18 32 L6 20 L6 8\" stroke-dasharray=\"10 6\" class=\"dash-flow\"/>\n        <path d=\"M102 32 L114 20 L114 8\" stroke-dasharray=\"10 6\" class=\"dash-flow\"/>\n        <path d=\"M16 80 L4 92 L4 106\" stroke-dasharray=\"10 6\" class=\"dash-flow-rev\"/>\n        <path d=\"M104 80 L116 92 L116 106\" stroke-dasharray=\"10 6\" class=\"dash-flow-rev\"/>\n      </g>\n      <g class=\"bob-med\">\n        <circle cx=\"6\" cy=\"8\" r=\"4\" fill=\"#dcfce7\"/>\n        <circle cx=\"114\" cy=\"8\" r=\"4\" fill=\"#4ade80\"/>\n        <circle cx=\"4\" cy=\"106\" r=\"4\" fill=\"#86efac\"/>\n        <circle cx=\"116\" cy=\"106\" r=\"4\" fill=\"#4ade80\"/>\n      </g>\n    </svg>"
+  },
+  "frame-aurora-meridian": {
+    "mythical": false,
+    "ringClass": "",
+    "glossBg": "conic-gradient(#06b6d4,#a78bfa,#2dd4bf,#f0abfc,#06b6d4)",
+    "glow": "#67e8f9",
+    "backSvg": "",
+    "frontSvg": "<svg viewBox=\"0 0 120 120\" class=\"frame-svg\">\n      <defs>\n        <linearGradient id=\"au1\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0\"><stop offset=\"0%\" stop-color=\"#22d3ee\"/><stop offset=\"50%\" stop-color=\"#c084fc\"/><stop offset=\"100%\" stop-color=\"#2dd4bf\"/></linearGradient>\n        <filter id=\"g-au\"><feDropShadow dx=\"0\" dy=\"0\" stdDeviation=\"4\" flood-color=\"#67e8f9\"/></filter>\n      </defs>\n      <g filter=\"url(#g-au)\">\n        <g class=\"bob-slow\">\n          <path d=\"M4 42 C24 -6 52 14 68 0 C86 -12 110 16 116 44 C100 20 82 16 66 20 C46 28 24 14 4 42 Z\" fill=\"url(#au1)\" opacity=\"0.92\">\n            <animate attributeName=\"d\" dur=\"3.4s\" repeatCount=\"indefinite\" values=\"M4 42 C24 -6 52 14 68 0 C86 -12 110 16 116 44 C100 20 82 16 66 20 C46 28 24 14 4 42 Z;M4 38 C28 10 50 -10 68 10 C88 -4 110 22 116 46 C98 20 80 24 66 16 C46 14 24 26 4 38 Z;M4 42 C24 -6 52 14 68 0 C86 -12 110 16 116 44 C100 20 82 16 66 20 C46 28 24 14 4 42 Z\"/>\n          </path>\n        </g>\n        <path d=\"M12 88 C30 120 90 120 108 88 C90 108 30 108 12 88 Z\" fill=\"url(#au1)\" opacity=\"0.82\"/>\n      </g>\n      <circle cx=\"34\" cy=\"8\" r=\"2.2\" fill=\"#fff\" class=\"twinkle\"/>\n      <circle cx=\"88\" cy=\"10\" r=\"2.4\" fill=\"#e0e7ff\" class=\"twinkle\" style=\"animation-delay:-0.8s\"/>\n    </svg>"
+  },
+  "frame-mosaic-current": {
+    "mythical": false,
+    "ringClass": "",
+    "glossBg": "conic-gradient(#4f46e5,#f472b6,#22d3ee,#fbbf24,#4f46e5)",
+    "glow": "#a78bfa",
+    "backSvg": "",
+    "frontSvg": "<svg viewBox=\"0 0 120 120\" class=\"frame-svg\">\n      <defs>\n        <filter id=\"g-ms\"><feDropShadow dx=\"0\" dy=\"0\" stdDeviation=\"3\" flood-color=\"#a78bfa\"/></filter>\n      </defs>\n      <g filter=\"url(#g-ms)\" class=\"spin-med\">\n        <polygon points=\"60,-4 70,10 60,18 50,10\" fill=\"#818cf8\"/>\n        <polygon points=\"108,22 120,26 108,40 100,32\" fill=\"#f472b6\"/>\n        <polygon points=\"122,68 108,78 102,64 112,56\" fill=\"#22d3ee\"/>\n        <polygon points=\"90,114 102,104 86,98 80,108\" fill=\"#a78bfa\"/>\n        <polygon points=\"30,114 18,104 34,98 40,108\" fill=\"#34d399\"/>\n        <polygon points=\"-2,68 12,58 18,72 8,80\" fill=\"#fbbf24\"/>\n        <polygon points=\"12,22 0,26 12,40 20,32\" fill=\"#38bdf8\"/>\n      </g>\n    </svg>"
+  },
+  "frame-pearlshift": {
+    "mythical": false,
+    "ringClass": "",
+    "glossBg": "conic-gradient(#e2e8f0,#c4b5fd,#a5f3fc,#ffffff,#e2e8f0)",
+    "glow": "#ddd6fe",
+    "backSvg": "",
+    "frontSvg": "<svg viewBox=\"0 0 120 120\" class=\"frame-svg\">\n      <defs>\n        <linearGradient id=\"pr1\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#ffffff\"/><stop offset=\"50%\" stop-color=\"#ddd6fe\"/><stop offset=\"100%\" stop-color=\"#a5f3fc\"/></linearGradient>\n        <filter id=\"g-pr\"><feDropShadow dx=\"0\" dy=\"0\" stdDeviation=\"3.4\" flood-color=\"#e9d5ff\"/></filter>\n      </defs>\n      <g filter=\"url(#g-pr)\">\n        <g class=\"bob-slow\">\n          <path d=\"M18 30 C-2 26 -4 56 14 70 C2 78 12 100 30 98 C20 82 16 60 18 30 Z\" fill=\"url(#pr1)\"/>\n          <path d=\"M102 30 C122 26 124 56 106 70 C118 78 108 100 90 98 C100 82 104 60 102 30 Z\" fill=\"url(#pr1)\"/>\n        </g>\n        <!-- Levitating luminous pearl -->\n        <g class=\"bob-med\">\n          <circle cx=\"60\" cy=\"6\" r=\"7\" fill=\"url(#pr1)\"/>\n          <circle cx=\"57.5\" cy=\"3.5\" r=\"2.2\" fill=\"#ffffff\"/>\n        </g>\n      </g>\n    </svg>"
+  },
+  "frame-infinite-loom": {
+    "mythical": true,
+    "ringClass": "fx-silk-ring",
+    "glossBg": "conic-gradient(#fde68a,#f0abfc,#ffffff,#c084fc,#fde68a)",
+    "glow": "#f0abfc",
+    "backSvg": "<svg viewBox=\"0 0 140 140\" class=\"mythic-back-svg\">\n            <defs>\n              <linearGradient id=\"slk1\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#fff\"/><stop offset=\"45%\" stop-color=\"#e879f9\"/><stop offset=\"100%\" stop-color=\"#fde68a\"/></linearGradient>\n              <filter id=\"slk-g\"><feDropShadow dx=\"0\" dy=\"0\" stdDeviation=\"4\" flood-color=\"#f0abfc\"/></filter>\n            </defs>\n            <g filter=\"url(#slk-g)\" class=\"silk-f\">\n              <path d=\"M18 32 C-12 20 8 -8 42 18 C28 24 24 32 30 42 Z\" fill=\"url(#slk1)\" opacity=\"0.92\"/>\n              <path d=\"M122 108 C152 120 132 148 98 122 C112 116 116 108 110 98 Z\" fill=\"url(#slk1)\" opacity=\"0.92\"/>\n              <path d=\"M108 26 C134 2 146 32 118 52 C116 40 112 32 108 26 Z\" fill=\"#c084fc\" opacity=\"0.78\"/>\n            </g>\n          </svg>",
+    "frontSvg": "<svg viewBox=\"0 0 120 120\" class=\"mythic-front-svg\">\n            <defs>\n              <filter id=\"slk-fg\"><feDropShadow dx=\"0\" dy=\"0\" stdDeviation=\"3.2\" flood-color=\"#fde047\"/></filter>\n            </defs>\n            <g filter=\"url(#slk-fg)\">\n              <path d=\"M40 10 C48 -8 60 6 60 14 C60 6 72 -8 80 10 C74 18 66 20 60 16 C54 20 46 18 40 10 Z\" fill=\"#fef08a\">\n                <animate attributeName=\"d\" dur=\"2.2s\" repeatCount=\"indefinite\" values=\"M40 10 C48 -8 60 6 60 14 C60 6 72 -8 80 10 C74 18 66 20 60 16 C54 20 46 18 40 10 Z;M36 6 C46 -12 60 8 60 14 C60 8 74 -12 84 6 C76 18 66 20 60 16 C54 20 44 18 36 6 Z;M40 10 C48 -8 60 6 60 14 C60 6 72 -8 80 10 C74 18 66 20 60 16 C54 20 46 18 40 10 Z\"/>\n              </path>\n              <path d=\"M8 78 C2 100 18 112 36 106 C24 102 18 92 18 82 Z\" fill=\"#f5d0fe\" class=\"bob-med\"/>\n              <path d=\"M112 42 C118 20 102 8 84 14 C96 18 102 28 102 38 Z\" fill=\"#fde68a\" class=\"bob-slow\"/>\n            </g>\n            <circle cx=\"16\" cy=\"48\" r=\"2.6\" fill=\"#fff\" class=\"rise-1\"/>\n            <circle cx=\"104\" cy=\"72\" r=\"2.8\" fill=\"#fde047\" class=\"rise-2\"/>\n          </svg>"
+  },
+  "frame-abyssal-resonance": {
+    "mythical": true,
+    "ringClass": "fx-abyss-ring",
+    "glossBg": "conic-gradient(#082f49,#22d3ee,#ecfeff,#4f46e5,#06b6d4,#082f49)",
+    "glow": "#22d3ee",
+    "backSvg": "<svg viewBox=\"0 0 140 140\" class=\"mythic-back-svg\">\n            <circle cx=\"70\" cy=\"70\" r=\"46\" fill=\"none\" stroke=\"#22d3ee\" stroke-width=\"2.4\" class=\"sonar sonar-1\"/>\n            <circle cx=\"70\" cy=\"70\" r=\"46\" fill=\"none\" stroke=\"#818cf8\" stroke-width=\"1.6\" class=\"sonar sonar-2\"/>\n          </svg>",
+    "frontSvg": "<svg viewBox=\"0 0 120 120\" class=\"mythic-front-svg\">\n            <defs>\n              <linearGradient id=\"tr-g\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#ecfeff\"/><stop offset=\"45%\" stop-color=\"#06b6d4\"/><stop offset=\"100%\" stop-color=\"#1e1b4b\"/></linearGradient>\n              <filter id=\"tr-f\"><feDropShadow dx=\"0\" dy=\"0\" stdDeviation=\"3.6\" flood-color=\"#22d3ee\"/></filter>\n            </defs>\n            <g filter=\"url(#tr-f)\">\n              <!-- Sharp sculpted abyssal trident/coral horns curving upward -->\n              <path d=\"M18 46 C-4 28 -2 -6 22 6 C14 14 14 28 24 38 Z\" fill=\"url(#tr-g)\" class=\"wing-l\"/>\n              <path d=\"M102 46 C124 28 122 -6 98 6 C106 14 106 28 96 38 Z\" fill=\"url(#tr-g)\" class=\"wing-r\"/>\n              <!-- Center sharp crown fin -->\n              <polygon points=\"60,-10 66,8 60,16 54,8\" fill=\"#a5f3fc\" class=\"bob-med\"/>\n              <!-- Waving glowing jellyfish tendrils hanging below -->\n              <path d=\"M30 96 C22 108 32 118 24 130\" fill=\"none\" stroke=\"#22d3ee\" stroke-width=\"2.8\" stroke-linecap=\"round\">\n                <animate attributeName=\"d\" dur=\"2.1s\" repeatCount=\"indefinite\" values=\"M30 96 C22 108 32 118 24 130;M30 96 C36 108 20 118 30 130;M30 96 C22 108 32 118 24 130\"/>\n              </path>\n              <path d=\"M90 96 C98 108 88 118 96 130\" fill=\"none\" stroke=\"#38bdf8\" stroke-width=\"2.8\" stroke-linecap=\"round\">\n                <animate attributeName=\"d\" dur=\"2.3s\" repeatCount=\"indefinite\" values=\"M90 96 C98 108 88 118 96 130;M90 96 C84 108 100 118 90 130;M90 96 C98 108 88 118 96 130\"/>\n              </path>\n              <path d=\"M60 104 C54 114 66 122 58 134\" fill=\"none\" stroke=\"#bae6fd\" stroke-width=\"2.6\" stroke-linecap=\"round\">\n                <animate attributeName=\"d\" dur=\"1.9s\" repeatCount=\"indefinite\" values=\"M60 104 C54 114 66 122 58 134;M60 104 C66 114 54 122 62 134;M60 104 C54 114 66 122 58 134\"/>\n              </path>\n            </g>\n            <circle cx=\"14\" cy=\"72\" r=\"3\" fill=\"#ecfeff\" class=\"rise-1\"/>\n            <circle cx=\"106\" cy=\"70\" r=\"2.8\" fill=\"#67e8f9\" class=\"rise-2\"/>\n          </svg>"
+  },
+  "frame-eclipse-first-cell": {
+    "mythical": true,
+    "ringClass": "fx-solar-ring",
+    "glossBg": "conic-gradient(#020617 0deg 170deg,#f59e0b 210deg,#fef08a 260deg,#ffffff 290deg,#020617 360deg)",
+    "glow": "#fde047",
+    "backSvg": "<svg viewBox=\"0 0 140 140\" class=\"mythic-back-svg\">\n            <g class=\"ec-phase\">\n              <!-- Asymmetric erupting solar spikes on right/top only, dark left -->\n              <path d=\"M84 12 L94 -12 L100 18 L128 8 L108 36 L138 48 L110 62 L134 84 L104 86 L108 112 L84 96\" fill=\"#fde047\" opacity=\"0.65\"/>\n            </g>\n          </svg>",
+    "frontSvg": "<svg viewBox=\"0 0 120 120\" class=\"mythic-front-svg\">\n            <defs>\n              <filter id=\"ec-fg\"><feDropShadow dx=\"0\" dy=\"0\" stdDeviation=\"4.5\" flood-color=\"#facc15\"/></filter>\n            </defs>\n            <g filter=\"url(#ec-fg)\">\n              <!-- Thin bright crescent rim on dark left side -->\n              <path d=\"M44 12 A49 49 0 0 0 22 92\" fill=\"none\" stroke=\"#fef9c3\" stroke-width=\"2\" opacity=\"0.9\"/>\n              <!-- Blazing molten prominence on right -->\n              <path d=\"M92 18 C118 28 122 60 106 82 C110 62 106 38 92 18 Z\" fill=\"#f59e0b\">\n                <animate attributeName=\"opacity\" values=\"0.65;1;0.65\" dur=\"2.1s\" repeatCount=\"indefinite\"/>\n              </path>\n              <!-- Huge diamond-ring starburst flare -->\n              <g class=\"dburst\">\n                <path d=\"M92 20 L95 -6 L98 20 L124 23 L98 26 L95 52 L92 26 L66 23 Z\" fill=\"#ffffff\"/>\n              </g>\n            </g>\n          </svg>"
+  },
+  "frame-genesis-engine": {
+    "mythical": true,
+    "ringClass": "fx-glitch-ring",
+    "glossBg": "conic-gradient(#0f172a,#22d3ee,#f43f5e,#e879f9,#0f172a)",
+    "glow": "#22d3ee",
+    "backSvg": "",
+    "frontSvg": "<svg viewBox=\"0 0 120 120\" class=\"mythic-front-svg\">\n            <defs>\n              <filter id=\"me-f\"><feDropShadow dx=\"0\" dy=\"0\" stdDeviation=\"3\" flood-color=\"#22d3ee\"/></filter>\n            </defs>\n            <g filter=\"url(#me-f)\" class=\"jaw-snap\">\n              <!-- 4 Angular Mecha Armor Clamps -->\n              <path d=\"M40 12 L48 0 L72 0 L80 12 L68 12 L64 6 L56 6 L52 12 Z\" fill=\"#0f172a\" stroke=\"#22d3ee\" stroke-width=\"1.8\"/>\n              <path d=\"M40 108 L48 120 L72 120 L80 108 L68 108 L64 114 L56 114 L52 108 Z\" fill=\"#0f172a\" stroke=\"#f43f5e\" stroke-width=\"1.8\"/>\n              <path d=\"M12 40 L0 48 L0 72 L12 80 L12 68 L6 64 L6 56 L12 52 Z\" fill=\"#0f172a\" stroke=\"#22d3ee\" stroke-width=\"1.8\"/>\n              <path d=\"M108 40 L120 48 L120 72 L108 80 L108 68 L114 64 L114 56 L108 52 Z\" fill=\"#0f172a\" stroke=\"#e879f9\" stroke-width=\"1.8\"/>\n            </g>\n            <!-- Real horizontal chromatic glitch tear bars (ice-glitch style!) -->\n            <rect x=\"-4\" y=\"28\" width=\"38\" height=\"4\" fill=\"#22d3ee\" class=\"gl-bar-1\"/>\n            <rect x=\"86\" y=\"84\" width=\"38\" height=\"4\" fill=\"#f43f5e\" class=\"gl-bar-2\"/>\n            <rect x=\"74\" y=\"20\" width=\"28\" height=\"2.5\" fill=\"#e879f9\" class=\"gl-bar-1\"/>\n            <rect x=\"14\" y=\"94\" width=\"30\" height=\"2.5\" fill=\"#38bdf8\" class=\"gl-bar-2\"/>\n          </svg>"
+  },
+  "frame-paradox-architecture": {
+    "mythical": true,
+    "ringClass": "",
+    "glossBg": "conic-gradient(#312e81,#e879f9,#bae6fd,#6366f1,#f5d0fe,#312e81)",
+    "glow": "#a78bfa",
+    "backSvg": "<svg viewBox=\"0 0 140 140\" class=\"mythic-back-svg\">\n            <g class=\"spin-slow\">\n              <polygon points=\"70,4 127,37 127,103 70,136 13,103 13,37\" fill=\"none\" stroke=\"#c4b5fd\" stroke-width=\"2\" stroke-dasharray=\"16 8\" opacity=\"0.8\"/>\n            </g>\n          </svg>",
+    "frontSvg": "<svg viewBox=\"0 0 120 120\" class=\"mythic-front-svg\">\n            <defs>\n              <linearGradient id=\"pa-g\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#f5f3ff\"/><stop offset=\"50%\" stop-color=\"#a855f7\"/><stop offset=\"100%\" stop-color=\"#312e81\"/></linearGradient>\n              <filter id=\"pa-f\"><feDropShadow dx=\"0\" dy=\"0\" stdDeviation=\"3.8\" flood-color=\"#a78bfa\"/></filter>\n            </defs>\n            <g filter=\"url(#pa-f)\">\n              <g class=\"spire-a\">\n                <polygon points=\"60,-10 75,14 60,26 45,14\" fill=\"url(#pa-g)\" stroke=\"#e0e7ff\" stroke-width=\"1.2\"/>\n                <polygon points=\"60,-10 67,14 60,26\" fill=\"#ffffff\" opacity=\"0.35\"/>\n              </g>\n              <g class=\"spire-b\">\n                <polygon points=\"6,24 22,12 22,42 6,46\" fill=\"#818cf8\" stroke=\"#e0e7ff\" stroke-width=\"1\"/>\n                <polygon points=\"114,24 98,12 98,42 114,46\" fill=\"#38bdf8\" stroke=\"#e0f2fe\" stroke-width=\"1\"/>\n              </g>\n              <g class=\"spire-a\" style=\"animation-delay:-1.2s\">\n                <polygon points=\"10,98 26,80 28,112 8,108\" fill=\"#a855f7\" stroke=\"#f5d0fe\" stroke-width=\"1\"/>\n                <polygon points=\"110,98 94,80 92,112 112,108\" fill=\"#e879f9\" stroke=\"#f5d0fe\" stroke-width=\"1\"/>\n              </g>\n              <circle cx=\"60\" cy=\"4\" r=\"2.8\" fill=\"#fff\" class=\"twinkle\"/>\n            </g>\n            <circle cx=\"30\" cy=\"20\" r=\"2\" fill=\"#e0e7ff\" class=\"rise-1\"/>\n            <circle cx=\"90\" cy=\"22\" r=\"2\" fill=\"#f0abfc\" class=\"rise-2\"/>\n          </svg>"
+  }
+};
+
 function AvatarWithFrame({
   initials,
   frame,
@@ -1088,6 +1229,41 @@ function AvatarWithFrame({
   frame: AvatarFrame;
   size?: "sm" | "lg";
 }) {
+  const expAsset = EXPANSION_FRAME_ASSETS[frame];
+  if (expAsset) {
+    const dim = size === "lg" ? "w-20 h-20 text-xl fe-lg" : "w-9 h-9 text-[11px]";
+    return (
+      <div
+        className={`fe-av-wrap shrink-0 ${dim}`}
+        style={{ ["--glow" as string]: expAsset.glow }}
+      >
+        {expAsset.backSvg && (
+          <div
+            className="contents"
+            dangerouslySetInnerHTML={{ __html: expAsset.backSvg }}
+          />
+        )}
+        <div
+          className={`avatar-ring ${expAsset.mythical ? "fe-mythic-ring" : ""} ${expAsset.ringClass}`}
+        >
+          <div
+            className={`gloss-spin ${expAsset.mythical ? "fe-mythic-gloss" : ""}`}
+            style={{ background: expAsset.glossBg }}
+          />
+          <div className="relative z-[2] w-full h-full rounded-full bg-gradient-to-br from-indigo-950 to-indigo-700 text-white font-black flex items-center justify-center">
+            {initials}
+          </div>
+        </div>
+        {expAsset.frontSvg && (
+          <div
+            className="contents"
+            dangerouslySetInnerHTML={{ __html: expAsset.frontSvg }}
+          />
+        )}
+      </div>
+    );
+  }
+
   const dim = size === "lg" ? "w-20 h-20 text-xl" : "w-9 h-9 text-[11px]";
   const ring =
     frame === "frame-purple-flame"
