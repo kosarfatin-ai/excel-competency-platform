@@ -26,6 +26,34 @@ function getInitials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+function FuncelLogo({ className = "w-9 h-9" }: { className?: string }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" className={className} role="img" aria-label="FUNCEL logo">
+      <defs>
+        <linearGradient id="funcelBg" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#4F46E5" />
+          <stop offset="55%" stopColor="#6366F1" />
+          <stop offset="100%" stopColor="#A855F7" />
+        </linearGradient>
+        <linearGradient id="funcelSpark" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#FDE68A" />
+          <stop offset="100%" stopColor="#38BDF8" />
+        </linearGradient>
+      </defs>
+      <rect x="6" y="6" width="116" height="116" rx="30" fill="url(#funcelBg)" />
+      <g stroke="#FFFFFF" strokeOpacity="0.16" strokeWidth="2">
+        <line x1="6" y1="44" x2="122" y2="44" />
+        <line x1="6" y1="84" x2="122" y2="84" />
+        <line x1="44" y1="6" x2="44" y2="122" />
+        <line x1="84" y1="6" x2="84" y2="122" />
+      </g>
+      <rect x="86" y="20" width="22" height="18" rx="6" fill="url(#funcelSpark)" opacity="0.92" />
+      <path d="M36 28 H90 C94.4 28 98 31.6 98 36 V40 C98 44.4 94.4 48 90 48 H54 V62 H82 C86.4 62 90 65.6 90 70 V72 C90 76.4 86.4 80 82 80 H54 V96 C54 100.4 50.4 104 46 104 H42 C37.6 104 34 100.4 34 96 V36 C34 31.6 37.6 28 42 28 Z" fill="#FFFFFF" />
+      <circle cx="88" cy="96" r="8" fill="#34D399" />
+    </svg>
+  );
+}
+
 export default function LandingPage() {
   const router = useRouter();
   const [dark, setDark] = useState(false);
@@ -39,6 +67,7 @@ export default function LandingPage() {
   const [formError, setFormError] = useState("");
 
   useEffect(() => {
+    document.title = "FUNCEL : Learn Excel with Fun";
     try {
       const savedTheme = localStorage.getItem("excel_grid_theme");
       if (savedTheme === "dark") {
@@ -138,13 +167,11 @@ export default function LandingPage() {
       <header className="sticky top-0 z-30 border-b border-slate-200/70 dark:border-slate-700/60 bg-white/75 dark:bg-[#0B1220]/75 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2.5 shrink-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-light to-violetx-light text-white font-black flex items-center justify-center shadow-md">
-              E
-            </div>
+            <FuncelLogo className="w-9 h-9 rounded-xl shadow-md" />
             <div className="leading-tight">
-              <div className="text-sm font-extrabold tracking-tight">EXCEL / GRID</div>
+              <div className="text-sm font-extrabold tracking-tight">FUNCEL</div>
               <div className="hidden sm:block text-[10px] font-semibold text-slate-500">
-                Learn · Simulate · Flex
+                Learn Excel with Fun
               </div>
             </div>
           </Link>
@@ -214,8 +241,8 @@ export default function LandingPage() {
             <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-xl mx-auto lg:mx-0">
               Kuasai <strong>XLOOKUP</strong>, <strong>Two-Way INDEX/MATCH</strong>, dan{" "}
               <strong>PivotTable</strong> lewat simulasi kasus perusahaan asli. Koleksi{" "}
-              <strong>29 badge witty</strong>, kartu vertikal <strong>holographic</strong>, dan{" "}
-              <strong>animated avatar frame</strong> Mythical.
+              <strong>39 badge witty</strong>, kartu vertikal <strong>holographic</strong>, dan{" "}
+              <strong>animated avatar frame</strong> eksklusif Legendary &amp; Mythical.
             </p>
             <div className="flex flex-col sm:flex-row justify-center lg:justify-start gap-3 pt-1">
               <button
@@ -232,7 +259,7 @@ export default function LandingPage() {
               </button>
             </div>
             <div className="flex flex-wrap justify-center lg:justify-start gap-2 pt-2 text-[11px] font-semibold text-slate-500">
-              <span className="px-2.5 py-1 rounded-full bg-white/60 dark:bg-slate-800/60">✓ 29 Badge Witty</span>
+              <span className="px-2.5 py-1 rounded-full bg-white/60 dark:bg-slate-800/60">✓ 39 Badge Witty</span>
               <span className="px-2.5 py-1 rounded-full bg-white/60 dark:bg-slate-800/60">✓ 6 Rarity Tier</span>
               <span className="px-2.5 py-1 rounded-full bg-white/60 dark:bg-slate-800/60">✓ Light &amp; Dark Mode</span>
             </div>
@@ -278,7 +305,7 @@ export default function LandingPage() {
             },
             {
               icon: "🏆",
-              title: "29 Badge & Showcase 3 Slot",
+              title: "39 Badge & Showcase 3 Slot",
               desc: "Pilih maks 3 badge favoritmu untuk dipajang di profil dan preview di Leaderboard.",
             },
           ].map((f) => (
@@ -333,7 +360,7 @@ export default function LandingPage() {
                   <td className="py-3 pl-4 font-bold text-mint-light">✓</td>
                 </tr>
                 <tr>
-                  <td className="py-3 pr-4">29 badge, maks 3 Highlighted &amp; Leaderboard</td>
+                  <td className="py-3 pr-4">39 badge, maks 3 Highlighted &amp; Leaderboard</td>
                   <td className="py-3 px-4 text-slate-400">—</td>
                   <td className="py-3 pl-4 font-bold text-mint-light">✓</td>
                 </tr>
@@ -352,7 +379,7 @@ export default function LandingPage() {
       </main>
 
       <footer className="border-t border-slate-200/70 dark:border-slate-800 py-6 text-center text-xs text-slate-500">
-        EXCEL / GRID · Baseline v1.0 · Minimalist &amp; Playful Excel Competency Platform
+        FUNCEL : Learn Excel with Fun · v2.0 · Minimalist &amp; Playful Excel Competency Platform
       </footer>
 
       {/* Login / Sign Up Modal */}
