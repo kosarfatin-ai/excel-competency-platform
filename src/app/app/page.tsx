@@ -19,6 +19,25 @@ import {
 } from "@/data/learnExercises";
 import { generateProjectPack } from "@/data/projectGenerator";
 import { consumeOAuthSession } from "@/lib/supabaseClient";
+import {
+  CURRICULUM_MODULES,
+  CURRICULUM_CATEGORIES,
+  LEGACY_MODULE_MAP,
+  getMissingRequiredPrereqs,
+  isModuleAvailable,
+  buildMasteryAssessment,
+  buildChallengeAssessment,
+  type CurriculumModule,
+} from "@/data/curriculumCatalog";
+
+const CORE_EXERCISE_MAP: Record<string, string> = {
+  M05: "mod-1",
+  M03: "mod-2",
+  M04: "mod-3",
+  M06: "mod-4",
+  M13: "mod-5",
+  M12: "mod-6",
+};
 
 type RouteKey = "dashboard" | "competencies" | "learn" | "projects" | "achievements" | "leaderboard" | "profile";
 type AvatarFrame = "default" | AvatarFrameId;
@@ -79,6 +98,9 @@ interface ActiveProjectSession {
 interface UserProgress {
   completedModuleParts: Record<string, number[]>;
   solvedModules: string[];
+  completedLearnIds: string[];
+  masteredModuleIds: string[];
+  legacyHistory?: Record<string, string[]>;
   completedProjects: { id: string; score: number; completedAt: string }[];
   earnedBadgeIds: string[];
   highlighted: string[];
@@ -105,6 +127,9 @@ function defaultProgress(): UserProgress {
   return {
     completedModuleParts: {},
     solvedModules: [],
+    completedLearnIds: [],
+    masteredModuleIds: [],
+    legacyHistory: {},
     completedProjects: [],
     earnedBadgeIds: [],
     highlighted: [],
@@ -1046,6 +1071,17 @@ export default function PlatformAppPage() {
   const [simResult, setSimResult] = useState("");
   const [failedAttempts, setFailedAttempts] = useState<Record<string, number>>({});
   const [diagnosis, setDiagnosis] = useState<FormulaDiagnosis | null>(null);
+  // 20-module Curriculum Catalog & Roadmap state
+  const [currModId, setCurrModId] = useState<string>("M01");
+  const [learnSearch, setLearnSearch] = useState<string>("");
+  const [learnCatFilter, setLearnCatFilter] = useState<string>("All");
+  const [learnDiffFilter, setLearnDiffFilter] = useState<"All" | "Intermediate" | "Advanced">("All");
+  const [learnStatusFilter, setLearnStatusFilter] = useState<"All" | "Completed" | "Not Completed">("All");
+  const [learnSort, setLearnSort] = useState<"roadmap" | "az" | "za">("roadmap");
+  const [masteryAnswers, setMasteryAnswers] = useState<Record<string, number>>({});
+  const [challengeAnswers, setChallengeAnswers] = useState<Record<string, number>>({});
+  const [masteryOutcome, setMasteryOutcome] = useState<{ score: number; passed: boolean; msg: string } | null>(null);
+  const [challengeOutcome, setChallengeOutcome] = useState<{ score: number; passed: boolean; msg: string } | null>(null);
 
   // Projects state
   const [projFilter, setProjFilter] = useState<"All" | "Intermediate" | "Advanced">("All");
@@ -1075,18 +1111,19 @@ export default function PlatformAppPage() {
         const rawProg = localStorage.getItem(progressKey(parsed.email));
         setProg(rawProg ? { ...defaultProgress(), ...JSON.parse(rawProg) } : defaultProgress());
       } else {
-        const rawProg = localStorage.getItem(progressKey("guest"));
-        setProg(rawProg ? { ...defaultProgress(), ...JSON.parse(rawProg) } : defaultProgress());
+        // Guests always start fresh without persisting progress
+        setProg(defaultProgress());
       }
     } catch {
       // ignore
     }
   }, []);
 
-  // Save per-user progress automatically
+  // Save per-user progress automatically (REGISTERED users only — Guests do not persist progress)
   useEffect(() => {
+    if (!user || user.mode !== "registered") return;
     try {
-      const key = progressKey(user?.email || "guest");
+      const key = progressKey(user.email);
       localStorage.setItem(key, JSON.stringify(prog));
     } catch {
       // ignore
@@ -1121,6 +1158,10 @@ export default function PlatformAppPage() {
   };
 
   const awardBadge = (badgeId: string) => {
+    if (!isRegistered) {
+      showToast("Daftar / Masuk gratis untuk meraih badge dan menyimpan progres!");
+      return;
+    }
     const a = ACHIEVEMENTS.find((x) => x.id === badgeId);
     if (!a) return;
     setProg((prev) => {
@@ -1288,6 +1329,7 @@ export default function PlatformAppPage() {
 
   // Learn helpers
   const activeMod = MODULES.find((m) => m.id === activeModId) || MODULES[0];
+  const _legacyMapRef = LEGACY_MODULE_MAP;
   const modDoneParts = prog.completedModuleParts[activeMod.id] || [];
   const scoreCap = [100, 90, 75, 60][Math.min(hintsUsed, 3)];
 
@@ -1301,6 +1343,10 @@ export default function PlatformAppPage() {
   };
 
   const markPartComplete = () => {
+    if (!isRegistered) {
+      showToast("Mode Tamu: Daftar / Masuk gratis untuk menyimpan progres belajar!");
+      return;
+    }
     setProg((prev) => {
       const existing = prev.completedModuleParts[activeMod.id] || [];
       if (existing.includes(activePartIdx)) return prev;
@@ -1367,6 +1413,11 @@ export default function PlatformAppPage() {
     : 0;
 
   const startProject = (p: ProjectDef) => {
+    if (!isRegistered) {
+      showToast("Simulasi proyek eksklusif untuk akun terdaftar. Daftar / Masuk gratis dulu ya!");
+      openAuth("signup");
+      return;
+    }
     if (prog.activeProject && prog.activeProject.id !== p.id) {
       showToast("Batas maksimal 1 proyek In Progress. Selesaikan atau batalkan proyek aktif dulu ya!");
       return;
@@ -1468,6 +1519,11 @@ export default function PlatformAppPage() {
   };
 
   const submitProject = () => {
+    if (!isRegistered) {
+      showToast("Daftar / Masuk gratis untuk submit proyek & menyimpan skor!");
+      openAuth("signup");
+      return;
+    }
     if (!prog.activeProject || !activeProjectDef) return;
     const rawScore = activeProjectDef.tasks.reduce(
       (s, t) => (prog.activeProject!.checkedTasks.includes(t.id) ? s + t.weight : s),
@@ -1935,310 +1991,666 @@ export default function PlatformAppPage() {
             </div>
           )}
 
-          {/* 2. LEARN (6 Modules × 9 Interactive Clickable Parts + Live Simulator) */}
-          {route === "learn" && (
-            <div className="space-y-6">
-              <div className="flex flex-wrap gap-2">
-                {(
-                  [
-                    { key: "learn", label: "📚 Learn (6 Modul × 9 Bagian)" },
-                    { key: "mastery", label: "🧪 Mastery Assessment (No Hint · 3x/Siklus)" },
-                    { key: "challenge", label: "⚡ Challenge Assessment (1x Coba · Fast-Track)" },
-                  ] as const
-                ).map((m) => (
-                  <button
-                    key={m.key}
-                    onClick={() => {
-                      setLearnMode(m.key);
-                      setQuizResult("");
-                    }}
-                    className={`bouncy-btn px-3.5 py-2 rounded-full text-xs font-bold ${
-                      learnMode === m.key ? "bg-brand-light text-white shadow-sm" : "glass-card"
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
+          {/* 2. LEARN — 20 Curated Modules, Prerequisite Roadmap, PDF Companions, 5-Q Mastery & 10-Q Challenge */}
+          {route === "learn" && (() => {
+            const completedLearnIds = prog.completedLearnIds || [];
+            const masteredModuleIds = prog.masteredModuleIds || [];
+            const activeCurrMod: CurriculumModule =
+              CURRICULUM_MODULES.find((m) => m.id === currModId) || CURRICULUM_MODULES[0];
+            const missingReqs = getMissingRequiredPrereqs(activeCurrMod, masteredModuleIds);
+            const activeModAvailable = missingReqs.length === 0;
+            const masteryBank = buildMasteryAssessment(activeCurrMod.id);
+            const challengeBank = buildChallengeAssessment(activeCurrMod.id);
+            const linkedLegacyModId = CORE_EXERCISE_MAP[activeCurrMod.id] || "";
+            const linkedEx = linkedLegacyModId ? EXERCISE_CASES[linkedLegacyModId] : undefined;
 
-              {learnMode === "mastery" && (
-                <div className="glass-card rounded-2xl p-5 space-y-4">
-                  <div>
-                    <h2 className="text-lg font-black">Mastery Assessment (4 Bagian · Tanpa Hint)</h2>
-                    <p className="text-xs text-slate-600 dark:text-slate-300">
-                      Sesuai FRS FR-08: 3 percobaan awal per siklus; jika belum lulus wajib remediasi terarah sebelum siklus berikutnya.
-                    </p>
-                  </div>
-                  <div className="space-y-3">
-                    {MASTERY_QUIZ.map((item, idx) => (
-                      <div key={item.id} className="p-4 rounded-xl bg-white/60 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 space-y-2">
-                        <div className="text-[11px] font-bold text-brand-light">Bagian {idx + 1}: {item.part}</div>
-                        <div className="text-xs sm:text-sm font-bold">{item.q}</div>
-                        <div className="space-y-1.5">
-                          {item.opts.map((opt, oi) => (
-                            <label key={opt} className="flex items-center gap-2 text-xs cursor-pointer">
-                              <input
-                                type="radio"
-                                name={item.id}
-                                checked={quizAnswers[item.id] === oi}
-                                onChange={() => setQuizAnswers((p) => ({ ...p, [item.id]: oi }))}
-                              />
-                              <span>{opt}</span>
-                            </label>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+            const filteredModules = CURRICULUM_MODULES.filter((m) => {
+              if (learnCatFilter !== "All" && m.category !== learnCatFilter) return false;
+              if (learnDiffFilter !== "All" && m.difficulty !== learnDiffFilter) return false;
+              const isLearnDone = completedLearnIds.includes(m.id);
+              if (learnStatusFilter === "Completed" && !isLearnDone) return false;
+              if (learnStatusFilter === "Not Completed" && isLearnDone) return false;
+              if (learnSearch.trim()) {
+                const q = learnSearch.trim().toLowerCase();
+                const hay = `${m.id} ${m.title} ${m.category} ${m.functions.join(" ")}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+              }
+              return true;
+            }).sort((a, b) => {
+              if (learnSort === "az") return a.title.localeCompare(b.title);
+              if (learnSort === "za") return b.title.localeCompare(a.title);
+              return a.id.localeCompare(b.id);
+            });
+
+            const clearAllFilters = () => {
+              setLearnSearch("");
+              setLearnCatFilter("All");
+              setLearnDiffFilter("All");
+              setLearnStatusFilter("All");
+              setLearnSort("roadmap");
+            };
+
+            const selectCurriculumModule = (id: string) => {
+              setCurrModId(id);
+              setMasteryAnswers({});
+              setChallengeAnswers({});
+              setMasteryOutcome(null);
+              setChallengeOutcome(null);
+              const mapped = CORE_EXERCISE_MAP[id];
+              if (mapped) {
+                selectModule(mapped);
+              }
+            };
+
+            const markLearnCompleted = (id: string) => {
+              if (!isRegistered) {
+                showToast("Mode Tamu: Daftar / Masuk gratis untuk menyimpan status belajar!");
+                openAuth("signup");
+                return;
+              }
+              setProg((prev) => {
+                const cur = prev.completedLearnIds || [];
+                if (cur.includes(id)) return prev;
+                return {
+                  ...prev,
+                  streakDays: Math.max(1, prev.streakDays),
+                  completedLearnIds: [...cur, id],
+                };
+              });
+              showToast(`✓ ${id} ditandai Learning Completed! (Lulus Mastery/Challenge untuk membuka modul lanjutan.)`);
+            };
+
+            const submitMastery = () => {
+              const answeredCount = masteryBank.filter((q) => masteryAnswers[q.id] !== undefined).length;
+              if (answeredCount < masteryBank.length) {
+                showToast(`Jawab semua ${masteryBank.length} soal Mastery dulu ya (${answeredCount}/${masteryBank.length}).`);
+                return;
+              }
+              const correct = masteryBank.filter((q) => masteryAnswers[q.id] === q.answer).length;
+              const score = Math.round((correct / masteryBank.length) * 100);
+              const passed = score >= 75;
+              if (passed && isRegistered) {
+                setProg((prev) => {
+                  const cur = prev.masteredModuleIds || [];
+                  if (cur.includes(activeCurrMod.id)) return prev;
+                  return {
+                    ...prev,
+                    streakDays: Math.max(1, prev.streakDays),
+                    masteredModuleIds: [...cur, activeCurrMod.id],
+                  };
+                });
+                if (!prog.earnedBadgeIds.includes("a1")) awardBadge("a1");
+              }
+              setMasteryOutcome({
+                score,
+                passed,
+                msg: passed
+                  ? isRegistered
+                    ? `Lulus Mastery Assessment (${correct}/5 • ${score}/100)! Status Mastery Achieved tersimpan.`
+                    : `Skor latihan ${correct}/5 (${score}/100). Daftar / Masuk gratis untuk menyimpan status Mastery!`
+                  : `Belum lulus (${correct}/5 • ${score}/100, minimal 75). Review materi PDF & coba lagi!`,
+              });
+            };
+
+            const submitChallenge = () => {
+              const answeredCount = challengeBank.filter((q) => challengeAnswers[q.id] !== undefined).length;
+              if (answeredCount < challengeBank.length) {
+                showToast(`Jawab semua ${challengeBank.length} soal Challenge dulu ya (${answeredCount}/${challengeBank.length}).`);
+                return;
+              }
+              const correct = challengeBank.filter((q) => challengeAnswers[q.id] === q.answer).length;
+              const score = Math.round((correct / challengeBank.length) * 100);
+              const passed = score >= 70;
+              if (passed && isRegistered) {
+                setProg((prev) => {
+                  const cur = prev.masteredModuleIds || [];
+                  if (cur.includes(activeCurrMod.id)) return prev;
+                  return {
+                    ...prev,
+                    streakDays: Math.max(1, prev.streakDays),
+                    masteredModuleIds: [...cur, activeCurrMod.id],
+                  };
+                });
+                if (!prog.earnedBadgeIds.includes("a3")) awardBadge("a3");
+              }
+              setChallengeOutcome({
+                score,
+                passed,
+                msg: passed
+                  ? isRegistered
+                    ? `Prior Competency Recognized (${correct}/10 • ${score}/100)! Status Mastery Achieved terbuka.`
+                    : `Skor preview ${correct}/10 (${score}/100). Daftar / Masuk gratis untuk menyimpan status Mastery!`
+                  : `Skor ${correct}/10 (${score}/100, minimal 70). Pelajari lewat jalur Learn & Mastery Assessment.`,
+              });
+            };
+
+            return (
+              <div className="space-y-6">
+                {/* Guest Banner */}
+                {!isRegistered && (
+                  <div className="glass-card rounded-2xl p-4 border border-amber-300/80 dark:border-amber-700/70 bg-amber-50/70 dark:bg-amber-950/30 flex flex-wrap items-center justify-between gap-3">
+                    <div className="text-xs text-amber-900 dark:text-amber-100">
+                      <strong>Mode Tamu (Preview):</strong> Kamu bebas membaca katalog 20 modul & mengunduh PDF. Untuk <strong>menyimpan progres, meraih badge, membuka prerequisite resmi, atau mengerjakan proyek</strong>, daftar gratis dulu ya.
+                    </div>
                     <button
-                      onClick={() => {
-                        const score = Math.round(
-                          (MASTERY_QUIZ.filter((x) => quizAnswers[x.id] === x.ans).length / MASTERY_QUIZ.length) * 100
-                        );
-                        setQuizResult(score >= 75 ? `Lulus Mastery Assessment! Skor: ${score}/100.` : `Belum lulus (${score}/100). Silakan review modul terkait sebelum percobaan berikutnya.`);
-                      }}
-                      className="bouncy-btn px-5 py-2.5 rounded-xl text-xs font-bold bg-brand-light text-white"
+                      onClick={() => openAuth("signup")}
+                      className="bouncy-btn px-4 py-2 rounded-xl text-xs font-extrabold bg-brand-light text-white shrink-0"
                     >
-                      Nilai Mastery Assessment →
+                      Daftar / Masuk Gratis →
                     </button>
-                    {quizResult && <div className="text-xs font-bold text-brand-light">{quizResult}</div>}
                   </div>
-                </div>
-              )}
+                )}
 
-              {learnMode === "challenge" && (
-                <div className="glass-card rounded-2xl p-5 space-y-4">
-                  <div>
-                    <h2 className="text-lg font-black">Challenge Assessment (1 Kali Coba · Tanpa Hint)</h2>
-                    <p className="text-xs text-slate-600 dark:text-slate-300">
-                      Sesuai FRS FR-09/FR-10: lulus memberikan status <strong>Prior Competency Recognized</strong> + <strong>Mastery Achieved</strong> (terpisah dari Learning Completed).
-                    </p>
-                  </div>
-                  <div className="space-y-3">
-                    {CHALLENGE_QUIZ.map((item, idx) => (
-                      <div key={item.id} className="p-4 rounded-xl bg-white/60 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 space-y-2">
-                        <div className="text-[11px] font-bold text-violetx-light">Soal Challenge {idx + 1}</div>
-                        <div className="text-xs sm:text-sm font-bold">{item.q}</div>
-                        <div className="space-y-1.5">
-                          {item.opts.map((opt, oi) => (
-                            <label key={opt} className="flex items-center gap-2 text-xs cursor-pointer">
-                              <input
-                                type="radio"
-                                name={item.id}
-                                checked={quizAnswers[item.id] === oi}
-                                onChange={() => setQuizAnswers((p) => ({ ...p, [item.id]: oi }))}
-                              />
-                              <span>{opt}</span>
-                            </label>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <button
-                      onClick={() => {
-                        const score = Math.round(
-                          (CHALLENGE_QUIZ.filter((x) => quizAnswers[x.id] === x.ans).length / CHALLENGE_QUIZ.length) * 100
-                        );
-                        setQuizResult(score >= 67 ? `Prior Competency Recognized! Skor Challenge: ${score}/100.` : `Skor ${score}/100. Lanjutkan lewat jalur Learn & Mastery Assessment.`);
-                      }}
-                      className="bouncy-btn px-5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-brand-light to-violetx-light text-white"
-                    >
-                      Submit Challenge (1x) →
-                    </button>
-                    {quizResult && <div className="text-xs font-bold text-violetx-light">{quizResult}</div>}
-                  </div>
-                </div>
-              )}
-
-              {learnMode === "learn" && (<>
-              <div>
-                <h1 className="text-xl sm:text-2xl font-black">Learn — {MODULES.length} Modul Kurikulum</h1>
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                  Pilih modul di bawah, baca tiap bagiannya (1–9), lalu uji rumus di simulator.
-                </p>
-              </div>
-
-              {/* Module Switcher Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {MODULES.map((m) => {
-                  const done = (prog.completedModuleParts[m.id] || []).length;
-                  const active = m.id === activeMod.id;
-                  return (
-                    <button
-                      key={m.id}
-                      onClick={() => selectModule(m.id)}
-                      className={`bouncy-btn text-left p-4 rounded-2xl border transition ${
-                        active
-                          ? "bg-brand-light text-white border-brand-light shadow-lg"
-                          : "glass-card border-transparent"
-                      }`}
-                    >
-                      <div className={`text-[10px] font-extrabold uppercase tracking-wider ${active ? "text-indigo-100" : "text-brand-light"}`}>
-                        {m.code} · {m.level} · {m.duration}
-                      </div>
-                      <div className="text-sm font-extrabold mt-1 leading-snug">{m.title}</div>
-                      <div className={`text-[11px] mt-2 font-semibold ${active ? "text-indigo-100" : "text-slate-500"}`}>
-                        {done} / {m.parts.length} bagian selesai
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Interactive Module Reader + Live Simulator */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                {/* Clickable 9 Parts Navigation */}
-                <div className="lg:col-span-4 glass-card rounded-2xl p-4 space-y-1.5">
-                  <div className="text-xs font-extrabold uppercase text-brand-light mb-2">
-                    {activeMod.code} — Daftar Bagian (1–9)
-                  </div>
-                  {activeMod.parts.map((part, i) => {
-                    const isDone = modDoneParts.includes(i);
-                    const isCur = i === activePartIdx;
-                    return (
+                {/* Mode Switcher */}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap gap-2">
+                    {(
+                      [
+                        { key: "learn", label: "📚 Roadmap & Katalog (20 Modul)" },
+                        { key: "mastery", label: `🧪 Mastery Assessment (${masteryBank.length} Soal)` },
+                        { key: "challenge", label: `⚡ Challenge Assessment (${challengeBank.length} Soal)` },
+                      ] as const
+                    ).map((m) => (
                       <button
-                        key={part.title}
-                        onClick={() => setActivePartIdx(i)}
-                        className={`w-full flex items-center justify-between gap-2 text-xs py-2 px-3 rounded-xl text-left transition ${
-                          isCur
-                            ? "bg-indigo-100 dark:bg-indigo-950/70 text-brand-light font-extrabold"
-                            : "hover:bg-slate-100/80 dark:hover:bg-slate-800/60"
+                        key={m.key}
+                        onClick={() => setLearnMode(m.key)}
+                        className={`bouncy-btn px-3.5 py-2 rounded-full text-xs font-bold ${
+                          learnMode === m.key ? "bg-brand-light text-white shadow-sm" : "glass-card"
                         }`}
                       >
-                        <span className="truncate">{part.title}</span>
-                        <span className={isDone ? "text-mint-light font-bold shrink-0" : "text-slate-400 shrink-0"}>
-                          {isDone ? "✓" : "•"}
-                        </span>
+                        {m.label}
                       </button>
-                    );
-                  })}
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px] font-bold">
+                    <span className="px-2.5 py-1 rounded-full bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300">
+                      Learning: {completedLearnIds.length}/20
+                    </span>
+                    <span className="px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                      Mastery: {masteredModuleIds.length}/20
+                    </span>
+                  </div>
                 </div>
 
-                {/* Active Part Content + Formula Simulator */}
-                <div className="lg:col-span-8 space-y-5">
+                {/* MASTERY ASSESSMENT (EXACTLY 5 QUESTIONS, NO HINTS) */}
+                {learnMode === "mastery" && (
                   <div className="glass-card rounded-2xl p-5 space-y-4">
-                    <div className="text-xs font-bold text-brand-light">{activeMod.code} · {activeMod.parts[activePartIdx].title}</div>
-                    <h2 className="text-lg font-black">{activeMod.title}</h2>
-                    <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
-                      {activeMod.parts[activePartIdx].body}
-                    </p>
-                    <div className="p-3 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200/70 dark:border-indigo-800/60 text-xs">
-                      <strong>Tips:</strong> {activeMod.parts[activePartIdx].tip}
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-                      <button
-                        disabled={activePartIdx === 0}
-                        onClick={() => setActivePartIdx((i) => Math.max(0, i - 1))}
-                        className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold glass-card disabled:opacity-40"
-                      >
-                        ← Sebelumnya
-                      </button>
-                      <button
-                        onClick={markPartComplete}
-                        className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold bg-brand-light text-white"
-                      >
-                        {modDoneParts.includes(activePartIdx)
-                          ? activePartIdx < activeMod.parts.length - 1
-                            ? "Lanjut →"
-                            : "Sudah Selesai ✓"
-                          : "Tandai Selesai & Lanjut →"}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="glass-card rounded-2xl p-5 space-y-4">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <h3 className="text-base font-extrabold">Mini Spreadsheet Exercise — {activeMod.code}</h3>
-                        {activeEx && (
-                          <div className="text-[11px] font-bold text-brand-light">
-                            {activeEx.company} · {activeEx.role} · {activeEx.rows.length} baris data
-                          </div>
-                        )}
+                        <div className="text-[11px] font-extrabold uppercase text-brand-light">
+                          {activeCurrMod.id} · {activeCurrMod.category} · {activeCurrMod.difficulty}
+                        </div>
+                        <h2 className="text-lg font-black mt-0.5">
+                          Mastery Assessment — {activeCurrMod.title}
+                        </h2>
+                        <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                          Tepat <strong>5 soal</strong> tanpa hint · Passing score <strong>≥ 75/100</strong>. Lulus memberikan status <strong>Mastery Achieved</strong> untuk membuka modul lanjutan.
+                        </p>
                       </div>
-                      {prog.solvedModules.includes(activeMod.id) && (
-                        <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                          ✓ Terjawab
-                        </span>
+                      <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-indigo-100 dark:bg-indigo-950/70 text-brand-light">
+                        Terjawab {masteryBank.filter((q) => masteryAnswers[q.id] !== undefined).length} / {masteryBank.length}
+                      </span>
+                    </div>
+
+                    <div className="space-y-3">
+                      {masteryBank.map((item, idx) => (
+                        <div key={item.id} className="p-4 rounded-xl bg-white/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 space-y-2">
+                          <div className="text-[11px] font-bold text-brand-light">
+                            Soal {idx + 1} dari {masteryBank.length} · {item.type}
+                          </div>
+                          <div className="text-xs sm:text-sm font-bold">{item.prompt}</div>
+                          <div className="space-y-1.5">
+                            {item.options.map((opt, oi) => (
+                              <label key={opt} className="flex items-start gap-2 text-xs cursor-pointer">
+                                <input
+                                  type="radio"
+                                  name={`m_${item.id}`}
+                                  className="mt-0.5"
+                                  checked={masteryAnswers[item.id] === oi}
+                                  onChange={() => setMasteryAnswers((p) => ({ ...p, [item.id]: oi }))}
+                                />
+                                <span>{opt}</span>
+                              </label>
+                            ))}
+                          </div>
+                          {masteryOutcome && (
+                            <div className={`text-[11px] pt-1.5 border-t border-slate-200/70 dark:border-slate-700/60 ${masteryAnswers[item.id] === item.answer ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                              {masteryAnswers[item.id] === item.answer ? "✓ Benar — " : `✗ Jawaban benar: ${item.options[item.answer]} — `}
+                              {item.explain}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <button
+                        onClick={submitMastery}
+                        className="bouncy-btn px-5 py-2.5 rounded-xl text-xs font-bold bg-brand-light text-white"
+                      >
+                        Nilai Mastery Assessment (5 Soal) →
+                      </button>
+                      {masteryOutcome && (
+                        <div className={`text-xs font-extrabold ${masteryOutcome.passed ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                          {masteryOutcome.msg}
+                        </div>
                       )}
                     </div>
+                  </div>
+                )}
 
-                    {activeEx && (
-                      <>
-                        <div className="p-3.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/60 space-y-1.5">
-                          <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
-                            {activeEx.scenario}
-                          </p>
-                          <div className="text-[11px] text-slate-600 dark:text-slate-300">
-                            <strong>Clue:</strong> {activeEx.clue}
+                {/* CHALLENGE ASSESSMENT (EXACTLY 10 QUESTIONS, NO HINTS) */}
+                {learnMode === "challenge" && (
+                  <div className="glass-card rounded-2xl p-5 space-y-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <div className="text-[11px] font-extrabold uppercase text-violetx-light">
+                          {activeCurrMod.id} · Fast-Track Competency · {activeCurrMod.difficulty}
+                        </div>
+                        <h2 className="text-lg font-black mt-0.5">
+                          Challenge Assessment — {activeCurrMod.title}
+                        </h2>
+                        <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                          Tepat <strong>10 soal</strong> lebih menantang tanpa hint · Passing score <strong>≥ 70/100</strong>. Lulus memberikan <strong>Prior Competency Recognized</strong> + <strong>Mastery Achieved</strong>.
+                        </p>
+                      </div>
+                      <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-violet-100 dark:bg-violet-950/70 text-violetx-light">
+                        Terjawab {challengeBank.filter((q) => challengeAnswers[q.id] !== undefined).length} / {challengeBank.length}
+                      </span>
+                    </div>
+
+                    <div className="space-y-3">
+                      {challengeBank.map((item, idx) => (
+                        <div key={item.id} className="p-4 rounded-xl bg-white/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 space-y-2">
+                          <div className="text-[11px] font-bold text-violetx-light">
+                            Soal Challenge {idx + 1} dari {challengeBank.length} · {item.type}
                           </div>
-                          <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                            Target sel <code>{activeEx.targetCell}</code> ({activeEx.targetHeader}): {activeEx.expectedSummary}
+                          <div className="text-xs sm:text-sm font-bold">{item.prompt}</div>
+                          <div className="space-y-1.5">
+                            {item.options.map((opt, oi) => (
+                              <label key={opt} className="flex items-start gap-2 text-xs cursor-pointer">
+                                <input
+                                  type="radio"
+                                  name={`c_${item.id}`}
+                                  className="mt-0.5"
+                                  checked={challengeAnswers[item.id] === oi}
+                                  onChange={() => setChallengeAnswers((p) => ({ ...p, [item.id]: oi }))}
+                                />
+                                <span>{opt}</span>
+                              </label>
+                            ))}
+                          </div>
+                          {challengeOutcome && (
+                            <div className={`text-[11px] pt-1.5 border-t border-slate-200/70 dark:border-slate-700/60 ${challengeAnswers[item.id] === item.answer ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                              {challengeAnswers[item.id] === item.answer ? "✓ Benar — " : `✗ Jawaban benar: ${item.options[item.answer]} — `}
+                              {item.explain}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <button
+                        onClick={submitChallenge}
+                        className="bouncy-btn px-5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-brand-light to-violetx-light text-white"
+                      >
+                        Submit Challenge Assessment (10 Soal) →
+                      </button>
+                      {challengeOutcome && (
+                        <div className={`text-xs font-extrabold ${challengeOutcome.passed ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                          {challengeOutcome.msg}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* LEARN ROADMAP, FILTERS & MODULE READER */}
+                {learnMode === "learn" && (
+                  <>
+                    <div>
+                      <h1 className="text-xl sm:text-2xl font-black">Learn Roadmap — 20 Modul Excel Terkurasi</h1>
+                      <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-0.5">
+                        Ikuti alur prerequisite yang terstruktur. <strong>Learning Completed</strong> dan <strong>Mastery Achieved</strong> dicatat terpisah — modul terkunci terbuka setelah prerequisite wajib mencapai Mastery atau lulus Challenge.
+                      </p>
+                    </div>
+
+                    {/* Combined Search, Filter & Sort Controls */}
+                    <div className="glass-card rounded-2xl p-4 space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                        <input
+                          value={learnSearch}
+                          onChange={(e) => setLearnSearch(e.target.value)}
+                          placeholder="Cari modul atau fungsi (mis. XLOOKUP)..."
+                          className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white/90 dark:bg-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-brand-light"
+                        />
+                        <select
+                          value={learnCatFilter}
+                          onChange={(e) => setLearnCatFilter(e.target.value)}
+                          className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white/90 dark:bg-slate-900 text-xs"
+                        >
+                          <option value="All">All Categories</option>
+                          {CURRICULUM_CATEGORIES.map((cat) => (
+                            <option key={cat} value={cat}>{cat}</option>
+                          ))}
+                        </select>
+                        <select
+                          value={learnDiffFilter}
+                          onChange={(e) => setLearnDiffFilter(e.target.value as "All" | "Intermediate" | "Advanced")}
+                          className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white/90 dark:bg-slate-900 text-xs"
+                        >
+                          <option value="All">All Difficulties</option>
+                          <option value="Intermediate">Intermediate</option>
+                          <option value="Advanced">Advanced</option>
+                        </select>
+                        <select
+                          value={learnStatusFilter}
+                          onChange={(e) => setLearnStatusFilter(e.target.value as "All" | "Completed" | "Not Completed")}
+                          className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white/90 dark:bg-slate-900 text-xs"
+                        >
+                          <option value="All">All Learning Status</option>
+                          <option value="Completed">Completed</option>
+                          <option value="Not Completed">Not Completed</option>
+                        </select>
+                        <select
+                          value={learnSort}
+                          onChange={(e) => setLearnSort(e.target.value as "roadmap" | "az" | "za")}
+                          className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white/90 dark:bg-slate-900 text-xs"
+                        >
+                          <option value="roadmap">Sort: Roadmap (M01–M20)</option>
+                          <option value="az">Sort: A–Z</option>
+                          <option value="za">Sort: Z–A</option>
+                        </select>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                        <span>Menampilkan {filteredModules.length} dari {CURRICULUM_MODULES.length} modul</span>
+                        <button
+                          onClick={clearAllFilters}
+                          className="px-2.5 py-1 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:opacity-80"
+                        >
+                          Clear All Filters
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Filtered 20 Module Grid */}
+                    {filteredModules.length === 0 ? (
+                      <div className="glass-card rounded-2xl p-8 text-center space-y-2">
+                        <div className="text-2xl">🔍</div>
+                        <div className="text-sm font-extrabold">Tidak ada modul yang sesuai dengan filter ini</div>
+                        <p className="text-xs text-slate-500">Coba ubah kata kunci atau klik Clear All Filters.</p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        {filteredModules.map((m) => {
+                          const missing = getMissingRequiredPrereqs(m, masteredModuleIds);
+                          const isUnlocked = missing.length === 0;
+                          const isLearnDone = completedLearnIds.includes(m.id);
+                          const isMastered = masteredModuleIds.includes(m.id);
+                          const isActive = m.id === activeCurrMod.id;
+                          return (
+                            <button
+                              key={m.id}
+                              onClick={() => selectCurriculumModule(m.id)}
+                              className={`bouncy-btn text-left p-4 rounded-2xl border transition flex flex-col justify-between gap-2.5 ${
+                                isActive
+                                  ? "bg-brand-light text-white border-brand-light shadow-lg"
+                                  : isUnlocked
+                                    ? "glass-card border-transparent"
+                                    : "glass-card border-slate-300/60 dark:border-slate-700/60 opacity-85"
+                              }`}
+                            >
+                              <div className="space-y-1.5">
+                                <div className="flex items-center justify-between gap-1 text-[10px] font-extrabold uppercase">
+                                  <span className={isActive ? "text-indigo-100" : "text-brand-light"}>
+                                    {m.id} · {m.difficulty}
+                                  </span>
+                                  <span className={`px-1.5 py-0.5 rounded-full ${
+                                    isActive
+                                      ? "bg-white/20 text-white"
+                                      : isMastered
+                                        ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300"
+                                        : isUnlocked
+                                          ? "bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300"
+                                          : "bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300"
+                                  }`}>
+                                    {isMastered ? "Mastered" : isUnlocked ? "Available" : "Locked"}
+                                  </span>
+                                </div>
+                                <div className="text-xs font-extrabold leading-snug">{m.title}</div>
+                                <div className={`text-[10px] font-semibold ${isActive ? "text-indigo-100" : "text-slate-500"}`}>
+                                  {m.category} · {m.duration}
+                                </div>
+                              </div>
+
+                              <div className="space-y-1 pt-2 border-t border-current/10 text-[10px]">
+                                <div className="flex flex-wrap gap-1">
+                                  {isLearnDone && (
+                                    <span className={`px-1.5 py-0.5 rounded font-bold ${isActive ? "bg-white/20" : "bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300"}`}>
+                                      Learning Completed
+                                    </span>
+                                  )}
+                                  {m.requiredPrerequisites.length === 0 && (
+                                    <span className={isActive ? "text-indigo-100" : "text-slate-500"}>No Prerequisite</span>
+                                  )}
+                                  {m.requiredPrerequisites.length > 0 && (
+                                    <span className={isActive ? "text-indigo-100" : missing.length > 0 ? "text-rose-600 dark:text-rose-400 font-bold" : "text-emerald-600 dark:text-emerald-400"}>
+                                      Req: {m.requiredPrerequisites.join(", ")}
+                                    </span>
+                                  )}
+                                </div>
+                                {!isUnlocked && (
+                                  <div className={`text-[10px] ${isActive ? "text-indigo-100" : "text-rose-600 dark:text-rose-400"}`}>
+                                    🔒 Selesaikan Mastery: {missing.join(", ")}
+                                  </div>
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Active Module Full Reading & Action Panel */}
+                    <div className="glass-card rounded-2xl p-5 sm:p-6 space-y-5">
+                      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200/70 dark:border-slate-700/60 pb-4">
+                        <div className="space-y-1.5 max-w-2xl">
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] font-extrabold">
+                            <span className="px-2 py-0.5 rounded-full bg-brand-light text-white">{activeCurrMod.id}</span>
+                            <span className="px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/60 text-brand-light">{activeCurrMod.category}</span>
+                            <span className="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800">{activeCurrMod.difficulty}</span>
+                            <span className="text-slate-500">{activeCurrMod.duration}</span>
+                            {completedLearnIds.includes(activeCurrMod.id) && (
+                              <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">✓ Learning Completed</span>
+                            )}
+                            {masteredModuleIds.includes(activeCurrMod.id) && (
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">★ Mastery Achieved</span>
+                            )}
+                          </div>
+                          <h2 className="text-xl font-black">{activeCurrMod.title}</h2>
+                          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                            {activeCurrMod.description}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2 shrink-0">
+                          <a
+                            href={activeCurrMod.pdfUrl}
+                            download
+                            className="bouncy-btn px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 text-white hover:opacity-95"
+                          >
+                            ⬇ Download Reading Material (PDF)
+                          </a>
+                          <button
+                            onClick={() => markLearnCompleted(activeCurrMod.id)}
+                            className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold glass-card border border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300"
+                          >
+                            {completedLearnIds.includes(activeCurrMod.id) ? "✓ Sudah Ditandai Selesai" : "Tandai Belajar Selesai"}
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Lock Explanation Banner */}
+                      {!activeModAvailable && (
+                        <div className="p-4 rounded-xl bg-rose-50/90 dark:bg-rose-950/35 border border-rose-300 dark:border-rose-800 space-y-2">
+                          <div className="text-xs font-extrabold text-rose-800 dark:text-rose-200">
+                            🔒 Modul ini terkunci — Required Prerequisite belum mencapai Mastery Achieved
+                          </div>
+                          <p className="text-xs text-rose-700 dark:text-rose-300">
+                            Untuk membuka akses penuh ke {activeCurrMod.id}, capai <strong>Mastery Achieved</strong> (via Mastery Assessment atau Challenge Assessment) pada: <strong>{missingReqs.join(", ")}</strong>. Membaca materi atau PDF saja tidak membuka kunci.
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {missingReqs.map((reqId) => (
+                              <button
+                                key={reqId}
+                                onClick={() => selectCurriculumModule(reqId)}
+                                className="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-rose-600 text-white"
+                              >
+                                Buka Prerequisite {reqId} →
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Recommended Prerequisites info */}
+                      {activeCurrMod.recommendedPrerequisites.length > 0 && (
+                        <div className="text-xs text-slate-600 dark:text-slate-300">
+                          <strong>Recommended Prerequisite (tidak mengunci akses):</strong> {activeCurrMod.recommendedPrerequisites.join(", ")}
+                        </div>
+                      )}
+
+                      {/* Main Content Grid */}
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+                        <div className="p-4 rounded-xl bg-white/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 space-y-2">
+                          <div className="font-extrabold text-brand-light uppercase text-[11px]">1. Konsep Utama</div>
+                          <p className="leading-relaxed text-slate-700 dark:text-slate-200">{activeCurrMod.concept}</p>
+                          <div className="pt-2 font-bold text-slate-600 dark:text-slate-300">Tujuan Pembelajaran:</div>
+                          <ul className="list-disc pl-4 space-y-1 text-slate-600 dark:text-slate-300">
+                            {activeCurrMod.objectives.map((o) => <li key={o}>{o}</li>)}
+                          </ul>
+                        </div>
+
+                        <div className="p-4 rounded-xl bg-white/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 space-y-2">
+                          <div className="font-extrabold text-brand-light uppercase text-[11px]">2. Fungsi & Sintaks</div>
+                          <div className="flex flex-wrap gap-1.5 pb-1">
+                            {activeCurrMod.functions.map((fn) => (
+                              <code key={fn} className="px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/70 text-brand-light text-[10px] font-bold">
+                                {fn}
+                              </code>
+                            ))}
+                          </div>
+                          <div className="space-y-2">
+                            {activeCurrMod.syntaxList.map((s) => (
+                              <div key={s.code} className="p-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700/60">
+                                <code className="font-mono text-[11px] font-bold text-indigo-700 dark:text-indigo-300">{s.code}</code>
+                                <div className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">{s.desc}</div>
+                              </div>
+                            ))}
                           </div>
                         </div>
 
-                        {/* Interactive 24-row Browser Spreadsheet Preview */}
-                        <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-white/95 dark:bg-slate-950">
-                          <div className="flex items-center justify-between px-3 py-1.5 bg-slate-100 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-500">
-                            <span>SHEET1 · DATA LATIHAN ({activeEx.rows.length} BARIS)</span>
-                            <span>Sel aktif: {activeEx.targetCell}</span>
+                        <div className="p-4 rounded-xl bg-white/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 space-y-2">
+                          <div className="font-extrabold text-brand-light uppercase text-[11px]">3. Step-by-Step & Kasus Bisnis</div>
+                          <ol className="list-decimal pl-4 space-y-1 text-slate-700 dark:text-slate-200">
+                            {activeCurrMod.steps.map((st) => <li key={st}>{st}</li>)}
+                          </ol>
+                          <div className="p-2.5 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-[11px] text-emerald-900 dark:text-emerald-100 mt-2">
+                            <strong>Contoh Bisnis:</strong> {activeCurrMod.businessExample}
                           </div>
+                        </div>
+
+                        <div className="p-4 rounded-xl bg-white/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 space-y-2">
+                          <div className="font-extrabold text-brand-light uppercase text-[11px]">4. Kesalahan Umum & Latihan Cepat</div>
+                          <div className="space-y-1.5">
+                            {activeCurrMod.mistakes.map((mk) => (
+                              <div key={mk.bad} className="p-2 rounded-lg bg-rose-50/60 dark:bg-rose-950/25 border border-rose-200/70 dark:border-rose-800/60 text-[11px]">
+                                <div className="text-rose-700 dark:text-rose-300"><strong>✗ Hindari:</strong> {mk.bad}</div>
+                                <div className="text-emerald-700 dark:text-emerald-300 mt-0.5"><strong>✓ Solusi:</strong> {mk.fix}</div>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="pt-1 font-bold text-slate-600 dark:text-slate-300">Quick Practice:</div>
+                          <ul className="list-disc pl-4 space-y-1 text-slate-600 dark:text-slate-300">
+                            {activeCurrMod.practice.map((pr) => <li key={pr}>{pr}</li>)}
+                          </ul>
+                        </div>
+                      </div>
+
+                      {/* Assessment CTA Row */}
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200/70 dark:border-slate-700/60">
+                        <div className="text-[11px] text-slate-500">
+                          Ingin membuka modul lanjutan? Ambil <strong>Mastery Assessment (5 soal)</strong> atau <strong>Challenge Assessment (10 soal)</strong>.
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            onClick={() => setLearnMode("mastery")}
+                            className="bouncy-btn px-4 py-2 rounded-xl text-xs font-extrabold bg-brand-light text-white"
+                          >
+                            🧪 Mastery Assessment (5 Soal)
+                          </button>
+                          <button
+                            onClick={() => setLearnMode("challenge")}
+                            className="bouncy-btn px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-brand-light to-violetx-light text-white"
+                          >
+                            ⚡ Challenge (10 Soal)
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Linked 24-Row Interactive Mini Spreadsheet Exercise for Core Modules */}
+                    {linkedEx && (
+                      <div className="glass-card rounded-2xl p-5 space-y-4">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <h3 className="text-base font-extrabold">
+                              🧪 Mini Spreadsheet Exercise (24 Baris) — {activeCurrMod.id}
+                            </h3>
+                            <div className="text-[11px] font-bold text-brand-light">
+                              {linkedEx.company} · {linkedEx.role} · {linkedEx.rows.length} baris data
+                            </div>
+                          </div>
+                          {prog.solvedModules.includes(linkedLegacyModId) && (
+                            <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                              ✓ Terjawab
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="p-3.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/60 space-y-1.5 text-xs">
+                          <p className="text-slate-700 dark:text-slate-200">{linkedEx.scenario}</p>
+                          <div className="text-[11px] text-slate-600 dark:text-slate-300"><strong>Clue:</strong> {linkedEx.clue}</div>
+                          <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                            Target sel <code>{linkedEx.targetCell}</code> ({linkedEx.targetHeader}): {linkedEx.expectedSummary}
+                          </div>
+                        </div>
+
+                        <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-white/95 dark:bg-slate-950">
                           <div className="max-h-60 overflow-auto">
                             <table className="w-full text-[11px] font-mono border-collapse min-w-[440px]">
                               <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10">
                                 <tr>
                                   <th className="w-8 px-2 py-1.5 text-center border-b border-r border-slate-200 dark:border-slate-700 text-slate-400">#</th>
-                                  {activeEx.columns.map((col, idx) => (
-                                    <th
-                                      key={col}
-                                      className={`px-2.5 py-1.5 text-left border-b border-r last:border-r-0 border-slate-200 dark:border-slate-700 font-sans font-bold ${
-                                        idx === activeEx.columns.length - 1
-                                          ? "bg-indigo-100/80 dark:bg-indigo-900/50 text-brand-light"
-                                          : "text-slate-600 dark:text-slate-300"
-                                      }`}
-                                    >
+                                  {linkedEx.columns.map((col, idx) => (
+                                    <th key={col} className={`px-2.5 py-1.5 text-left border-b border-r last:border-r-0 border-slate-200 dark:border-slate-700 font-sans font-bold ${idx === linkedEx.columns.length - 1 ? "bg-indigo-100/80 dark:bg-indigo-900/50 text-brand-light" : "text-slate-600 dark:text-slate-300"}`}>
                                       {col}
                                     </th>
                                   ))}
                                 </tr>
                               </thead>
                               <tbody>
-                                {activeEx.rows.map((row, rIdx) => (
-                                  <tr
-                                    key={rIdx}
-                                    className={
-                                      rIdx === 0
-                                        ? "bg-indigo-50/50 dark:bg-indigo-950/30"
-                                        : rIdx % 2 === 1
-                                          ? "bg-slate-50/40 dark:bg-slate-900/30"
-                                          : ""
-                                    }
-                                  >
-                                    <td className="px-2 py-1 text-center text-slate-400 border-b border-r border-slate-200/70 dark:border-slate-800">
-                                      {rIdx + 5}
-                                    </td>
+                                {linkedEx.rows.map((row, rIdx) => (
+                                  <tr key={rIdx} className={rIdx === 0 ? "bg-indigo-50/50 dark:bg-indigo-950/30" : rIdx % 2 === 1 ? "bg-slate-50/40 dark:bg-slate-900/30" : ""}>
+                                    <td className="px-2 py-1 text-center text-slate-400 border-b border-r border-slate-200/70 dark:border-slate-800">{rIdx + 5}</td>
                                     {row.map((val, cIdx) => {
                                       const isTarget = cIdx === row.length - 1 && rIdx === 0;
-                                      const showVal =
-                                        isTarget && diagnosis?.ok && diagnosis.previewValue
-                                          ? diagnosis.previewValue
-                                          : typeof val === "number"
-                                            ? val.toLocaleString("id-ID")
-                                            : val;
+                                      const showVal = isTarget && diagnosis?.ok && diagnosis.previewValue
+                                        ? diagnosis.previewValue
+                                        : typeof val === "number" ? val.toLocaleString("id-ID") : val;
                                       return (
-                                        <td
-                                          key={cIdx}
-                                          className={`px-2.5 py-1 border-b border-r last:border-r-0 border-slate-200/70 dark:border-slate-800 whitespace-nowrap ${
-                                            isTarget
-                                              ? diagnosis?.ok
-                                                ? "font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/30 ring-1 ring-inset ring-emerald-400"
-                                                : "font-bold text-brand-light ring-2 ring-inset ring-brand-light bg-indigo-50/80 dark:bg-indigo-900/40"
-                                              : ""
-                                          }`}
-                                        >
+                                        <td key={cIdx} className={`px-2.5 py-1 border-b border-r last:border-r-0 border-slate-200/70 dark:border-slate-800 whitespace-nowrap ${isTarget ? diagnosis?.ok ? "font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50/70" : "font-bold text-brand-light ring-2 ring-inset ring-brand-light" : ""}`}>
                                           {showVal}
                                         </td>
                                       );
@@ -2249,124 +2661,45 @@ export default function PlatformAppPage() {
                             </table>
                           </div>
                         </div>
-                      </>
-                    )}
 
-                    {/* Excel-style fx Formula Bar */}
-                    <div className="flex items-center rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 overflow-hidden focus-within:ring-2 focus-within:ring-brand-light">
-                      <span className="px-3 py-2.5 text-xs font-black italic text-brand-light border-r border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
-                        fx
-                      </span>
-                      <input
-                        value={formula}
-                        onChange={(e) => setFormula(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") checkFormula();
-                        }}
-                        placeholder={`Ketik rumus Excel untuk sel ${activeEx?.targetCell || "target"}, contoh: =${activeEx?.acceptedFunctions[0] || "XLOOKUP"}(...)`}
-                        className="flex-1 px-3 py-2.5 font-mono text-xs bg-transparent focus:outline-none"
-                      />
-                    </div>
+                        <div className="flex items-center rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 overflow-hidden focus-within:ring-2 focus-within:ring-brand-light">
+                          <span className="px-3 py-2.5 text-xs font-black italic text-brand-light border-r border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">fx</span>
+                          <input
+                            value={formula}
+                            onChange={(e) => setFormula(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === "Enter") checkFormula(); }}
+                            placeholder={`Ketik rumus Excel untuk sel ${linkedEx.targetCell}, contoh: =${linkedEx.acceptedFunctions[0]}(...)`}
+                            className="flex-1 px-3 py-2.5 font-mono text-xs bg-transparent focus:outline-none"
+                          />
+                        </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        onClick={checkFormula}
-                        className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold bg-brand-light text-white"
-                      >
-                        Cek Formula
-                      </button>
-                      <button
-                        onClick={() => setHintsUsed((h) => Math.min(h + 1, 3))}
-                        disabled={hintsUsed >= 3}
-                        className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold glass-card disabled:opacity-50"
-                      >
-                        Buka Hint ({hintsUsed}/3)
-                      </button>
-                      <span className="text-xs font-bold text-slate-500">
-                        Batas skor: {scoreCap}/100 · Gagal: {Math.min(modFails, 3)}/3
-                      </span>
-                    </div>
-
-                    {/* Smart Formula Diagnostic Panel */}
-                    {diagnosis && (
-                      <div
-                        className={`p-3.5 rounded-xl border text-xs space-y-1.5 ${
-                          diagnosis.ok
-                            ? "bg-emerald-50/90 dark:bg-emerald-950/35 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-100"
-                            : "bg-rose-50/90 dark:bg-rose-950/35 border-rose-300 dark:border-rose-700 text-rose-900 dark:text-rose-100"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-extrabold">
-                            {diagnosis.ok ? "✓ " : "⚠ "}
-                            {diagnosis.title}
-                          </span>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-black ${
-                              diagnosis.ok
-                                ? "bg-emerald-600 text-white"
-                                : "bg-rose-600 text-white"
-                            }`}
-                          >
-                            {diagnosis.errorCode}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button onClick={checkFormula} className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold bg-brand-light text-white">Cek Formula</button>
+                          <button onClick={() => setHintsUsed((h) => Math.min(h + 1, 3))} disabled={hintsUsed >= 3} className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold glass-card disabled:opacity-50">
+                            Buka Hint ({hintsUsed}/3)
+                          </button>
+                          <span className="text-xs font-bold text-slate-500">
+                            Batas skor: {scoreCap}/100 · Gagal: {Math.min(modFails, 3)}/3
                           </span>
                         </div>
-                        <p className="leading-relaxed">{diagnosis.message}</p>
-                        <p className="text-[11px] font-semibold opacity-90">💡 {diagnosis.tip}</p>
-                        {!diagnosis.ok && activeEx && (
-                          <p className="text-[11px] opacity-80 pt-1 border-t border-rose-200/70 dark:border-rose-800/60">
-                            Contoh dampak jika salah: <span className="font-mono">{activeEx.wrongResultSample}</span>
-                          </p>
+
+                        {diagnosis && (
+                          <div className={`p-3.5 rounded-xl border text-xs space-y-1 ${diagnosis.ok ? "bg-emerald-50/90 dark:bg-emerald-950/35 border-emerald-300 text-emerald-900 dark:text-emerald-100" : "bg-rose-50/90 dark:bg-rose-950/35 border-rose-300 text-rose-900 dark:text-rose-100"}`}>
+                            <div className="flex items-center justify-between gap-2 font-extrabold">
+                              <span>{diagnosis.ok ? "✓ " : "⚠ "}{diagnosis.title}</span>
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono ${diagnosis.ok ? "bg-emerald-600 text-white" : "bg-rose-600 text-white"}`}>{diagnosis.errorCode}</span>
+                            </div>
+                            <p>{diagnosis.message}</p>
+                            <p className="text-[11px] opacity-90">💡 {diagnosis.tip}</p>
+                          </div>
                         )}
                       </div>
                     )}
-
-                    {/* Reveal Example Formula strictly after 3 failed attempts or Hint 3 */}
-                    {activeEx && (
-                      exampleUnlocked ? (
-                        <div className="p-3 rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700 space-y-1.5">
-                          <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold text-amber-800 dark:text-amber-200">
-                            <span>🔓 Contoh Rumus Benar (Terbuka)</span>
-                            <button
-                              type="button"
-                              onClick={() => setFormula(activeEx.exampleFormula)}
-                              className="px-2 py-0.5 rounded-lg bg-amber-200/80 dark:bg-amber-800/60 hover:opacity-90"
-                            >
-                              Salin ke Formula Bar
-                            </button>
-                          </div>
-                          <code className="block text-[11px] font-mono break-all text-slate-800 dark:text-slate-100 bg-white/80 dark:bg-slate-900 p-2 rounded-lg border border-amber-200/70 dark:border-amber-800/50">
-                            {activeEx.exampleFormula}
-                          </code>
-                        </div>
-                      ) : (
-                        <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
-                          <span>🔒</span>
-                          <span>
-                            Contoh rumus benar terkunci — otomatis terbuka setelah <strong>3× percobaan gagal</strong> ({modFails}/3) atau Hint ke-3.
-                          </span>
-                        </div>
-                      )
-                    )}
-
-                    {hintsUsed > 0 && (
-                      <div className="space-y-1.5">
-                        {activeMod.hints.slice(0, hintsUsed).map((h) => (
-                          <div
-                            key={h}
-                            className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs"
-                          >
-                            {h}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
+                  </>
+                )}
               </div>
-              </>)}
-            </div>
-          )}
+            );
+          })()}
 
           {/* 3. PROJECT SIMULATION (Full FRS Workspace) */}
           {route === "projects" && (
