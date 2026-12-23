@@ -4632,7 +4632,7 @@ export default function PlatformAppPage() {
                                       <button
                                         key={id}
                                         onClick={() => { setSelectedAch(a); playUiClick(); }}
-                                        title={`${a.title} • ${a.rarity} (${a.pts} pts)`}
+                                        title={`${a.title} • ${a.rarity}`}
                                         className={`bouncy-btn w-9 h-11 rounded-lg p-[1.5px] flex items-center justify-center shadow-sm ${
                                           a.rarity === "Mythical"
                                             ? "mythic-holo-border"
