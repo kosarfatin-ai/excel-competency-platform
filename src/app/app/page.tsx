@@ -54,7 +54,7 @@ import {
   CORE_SIX_MODULE_IDS,
   FULL_CURRICULUM_MODULE_COUNT,
 } from "@/data/achievementExpansion";
-import { getSfxEnabled, setSfxEnabled, playSuccess, playUiClick } from "@/lib/soundFx";
+import { getSfxEnabled, setSfxEnabled, playSuccess, playUiClick, playTabSwitch, playToggle, playStartProject, playSubmit, playAchievementUnlock, playError } from "@/lib/soundFx";
 
 const CORE_EXERCISE_MAP: Record<string, string> = {
   M05: "mod-1",
@@ -278,7 +278,7 @@ function defaultProgress(): UserProgress {
     highlighted: [],
     frame: "default",
     excelVer: "Microsoft 365",
-    consents: { learning: false, project: false, ai: false, analytics: false },
+    consents: { learning: true, project: true, ai: true, analytics: true },
     lbOptIn: true,
     activeProject: null,
     streakDays: 0,
@@ -1518,7 +1518,7 @@ function AvatarWithFrame({
 export default function PlatformAppPage() {
   const [route, setRoute] = useState<RouteKey>("dashboard");
   const [dark, setDark] = useState(false);
-  const [sfxEnabled, setSfxEnabledState] = useState(false);
+  const [sfxEnabled, setSfxEnabledState] = useState(true);
   const heroRef = useRef<HTMLDivElement | null>(null);
   const heroRafRef = useRef<number | null>(null);
 
@@ -1533,7 +1533,7 @@ export default function PlatformAppPage() {
     const next = !sfxEnabled;
     setSfxEnabledState(next);
     setSfxEnabled(next);
-    if (next) playSuccess(true);
+    if (next) playAchievementUnlock();
     showToast(next ? "Sound Effects aktif (volume lembut 12%)." : "Sound Effects dinonaktifkan.");
   };
 
@@ -1598,7 +1598,22 @@ export default function PlatformAppPage() {
   }, []);
   const [notifOpen, setNotifOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
-  const [learnMode, setLearnMode] = useState<"learn" | "mastery" | "challenge">("learn");
+  const [learnMode, setLearnMode] = useState<"learn" | "mastery" | "challenge" | "result">("learn");
+  const [learnModuleOpen, setLearnModuleOpen] = useState(false);
+  const [quickSimFormula, setQuickSimFormula] = useState("");
+  const [quickSimFeedback, setQuickSimFeedback] = useState<{ ok: boolean; errCode: string; detail: string; expected: string } | null>(null);
+  const [lastResultView, setLastResultView] = useState<{
+    type: "mastery" | "challenge";
+    moduleId: string;
+    moduleTitle: string;
+    score: number;
+    correct: number;
+    total: number;
+    passed: boolean;
+    passingScore: number;
+    items: { id: string; q: string; options: string[]; answer: number; chosen: number; explain: string }[];
+  } | null>(null);
+  const [assessmentHistory, setAssessmentHistory] = useState<Record<string, { score: number; correct: number; total: number; passed: boolean; date: string; type: "mastery" | "challenge" }>>({});
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
   const [quizResult, setQuizResult] = useState<string>("");
   const [projFormulaFeedback, setProjFormulaFeedback] = useState<Record<string, string>>({});
@@ -1651,6 +1666,7 @@ export default function PlatformAppPage() {
 
   // Achievements & 3D Tilt modal state
   const [achCat, setAchCat] = useState<string>("All");
+  const [achStatus, setAchStatus] = useState<"all" | "earned" | "locked">("all");
   const [selectedAch, setSelectedAch] = useState<Achievement | null>(null);
 
   // Leaderboard & Cloud Sync state
@@ -2396,8 +2412,14 @@ export default function PlatformAppPage() {
   }, [route]);
 
   const filteredAch = useMemo(
-    () => ALL_ACHIEVEMENTS.filter((a) => achCat === "All" || a.cat === achCat),
-    [achCat]
+    () =>
+      ALL_ACHIEVEMENTS.filter((a) => {
+        const catOk = achCat === "All" || a.cat === achCat;
+        const isEarned = prog.earnedBadgeIds.includes(a.id);
+        const statusOk = achStatus === "all" || (achStatus === "earned" ? isEarned : !isEarned);
+        return catOk && statusOk;
+      }),
+    [achCat, achStatus, prog.earnedBadgeIds]
   );
 
   // Global Supabase Leaderboard merged with current user (ZERO fake users!)
@@ -2753,9 +2775,6 @@ export default function PlatformAppPage() {
                 onMouseMove={handleHeroPointerMove}
                 className="ma-hero-surface rounded-2xl p-5 sm:p-6 transition-colors"
               >
-                <div className="text-[10px] font-bold uppercase tracking-widest text-brand-light mb-1">
-                  Midnight Aurora Workspace
-                </div>
                 <h1 className="text-xl sm:text-2xl font-black">
                   {isRegistered ? `Halo, ${displayName}!` : "Selamat datang!"}
                 </h1>
@@ -2992,10 +3011,16 @@ export default function PlatformAppPage() {
 
             const selectCurriculumModule = (id: string) => {
               setCurrModId(id);
+              setLearnModuleOpen(true);
+              setLearnMode("learn");
               setMasteryAnswers({});
               setChallengeAnswers({});
               setMasteryOutcome(null);
               setChallengeOutcome(null);
+              setQuickSimFormula("");
+              setQuickSimFeedback(null);
+              playTabSwitch();
+              if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
               const mapped = CORE_EXERCISE_MAP[id];
               if (mapped) {
                 selectModule(mapped);
@@ -3041,6 +3066,23 @@ export default function PlatformAppPage() {
                 });
                 if (!prog.earnedBadgeIds.includes("a1")) awardBadge("a1");
               }
+              playSubmit();
+              if (passed) playSuccess(); else playError();
+              setAssessmentHistory((prev) => ({
+                ...prev,
+                [`${activeCurrMod.id}:mastery`]: { score, correct, total: masteryBank.length, passed, date: new Date().toLocaleDateString("id-ID"), type: "mastery" },
+              }));
+              setLastResultView({
+                type: "mastery",
+                moduleId: activeCurrMod.id,
+                moduleTitle: activeCurrMod.title,
+                score,
+                correct,
+                total: masteryBank.length,
+                passed,
+                passingScore: 75,
+                items: masteryBank.map((q) => ({ ...q, chosen: masteryAnswers[q.id] ?? -1 })),
+              });
               setMasteryOutcome({
                 score,
                 passed,
@@ -3050,6 +3092,8 @@ export default function PlatformAppPage() {
                     : `Skor latihan ${correct}/5 (${score}/100). Daftar / Masuk gratis untuk menyimpan status Mastery!`
                   : `Belum lulus (${correct}/5 • ${score}/100, minimal 75). Review materi PDF & coba lagi!`,
               });
+              setLearnMode("result");
+              if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
             };
 
             const submitChallenge = () => {
@@ -3073,6 +3117,23 @@ export default function PlatformAppPage() {
                 });
                 if (!prog.earnedBadgeIds.includes("a3")) awardBadge("a3");
               }
+              playSubmit();
+              if (passed) playSuccess(); else playError();
+              setAssessmentHistory((prev) => ({
+                ...prev,
+                [`${activeCurrMod.id}:challenge`]: { score, correct, total: challengeBank.length, passed, date: new Date().toLocaleDateString("id-ID"), type: "challenge" },
+              }));
+              setLastResultView({
+                type: "challenge",
+                moduleId: activeCurrMod.id,
+                moduleTitle: activeCurrMod.title,
+                score,
+                correct,
+                total: challengeBank.length,
+                passed,
+                passingScore: 70,
+                items: challengeBank.map((q) => ({ ...q, chosen: challengeAnswers[q.id] ?? -1 })),
+              });
               setChallengeOutcome({
                 score,
                 passed,
@@ -3082,6 +3143,8 @@ export default function PlatformAppPage() {
                     : `Skor preview ${correct}/10 (${score}/100). Daftar / Masuk gratis untuk menyimpan status Mastery!`
                   : `Skor ${correct}/10 (${score}/100, minimal 70). Pelajari lewat jalur Learn & Mastery Assessment.`,
               });
+              setLearnMode("result");
+              if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
             };
 
             return (
@@ -3131,6 +3194,157 @@ export default function PlatformAppPage() {
                     </span>
                   </div>
                 </div>
+
+                {/* ASSESSMENT RESULT REVIEW PAGE (PIE CHART + QUESTION REVIEW + REMEDIAL / NEXT / RETAKE) */}
+                {learnMode === "result" && lastResultView && (() => {
+                  const pct = lastResultView.score;
+                  const wrong = lastResultView.total - lastResultView.correct;
+                  const r = 46;
+                  const circ = 2 * Math.PI * r;
+                  const correctLen = (lastResultView.correct / Math.max(1, lastResultView.total)) * circ;
+                  const nextModIdx = CURRICULUM_MODULES.findIndex((m) => m.id === lastResultView.moduleId) + 1;
+                  const nextMod = nextModIdx > 0 && nextModIdx < CURRICULUM_MODULES.length ? CURRICULUM_MODULES[nextModIdx] : null;
+                  return (
+                    <div className="space-y-5">
+                      <button
+                        onClick={() => { setLearnMode("learn"); setLearnModuleOpen(true); playTabSwitch(); }}
+                        className="text-xs font-bold text-brand-light hover:underline"
+                      >
+                        ← Kembali ke Modul {lastResultView.moduleId}
+                      </button>
+
+                      <div className="glass-card rounded-2xl p-6 flex flex-col md:flex-row items-center gap-6">
+                        <div className="relative w-36 h-36 shrink-0 flex items-center justify-center">
+                          <svg viewBox="0 0 120 120" className="w-36 h-36 -rotate-90">
+                            <circle cx="60" cy="60" r={r} fill="none" stroke="rgba(244,63,94,0.35)" strokeWidth="14" />
+                            <circle
+                              cx="60"
+                              cy="60"
+                              r={r}
+                              fill="none"
+                              stroke="#10b981"
+                              strokeWidth="14"
+                              strokeDasharray={`${correctLen} ${circ}`}
+                              strokeLinecap="round"
+                            />
+                          </svg>
+                          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                            <div className={`text-2xl font-black ${lastResultView.passed ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                              {pct}%
+                            </div>
+                            <div className="text-[10px] font-bold text-slate-500">SKOR</div>
+                          </div>
+                        </div>
+
+                        <div className="flex-1 space-y-3 text-center md:text-left">
+                          <div className="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase">
+                            <span className={`px-2.5 py-0.5 rounded-full ${lastResultView.passed ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300" : "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"}`}>
+                              {lastResultView.passed ? "✓ LULUS" : "PERLU REMEDIAL"}
+                            </span>
+                            <span className="text-slate-500">{lastResultView.type === "mastery" ? "Mastery Assessment" : "Challenge Assessment"} · {lastResultView.moduleId}</span>
+                          </div>
+                          <h2 className="text-xl sm:text-2xl font-black">{lastResultView.moduleTitle}</h2>
+                          <div className="flex flex-wrap justify-center md:justify-start gap-3 text-xs font-bold">
+                            <span className="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                              ✓ Benar: {lastResultView.correct} soal
+                            </span>
+                            <span className="px-3 py-1 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300">
+                              ✗ Salah: {wrong} soal
+                            </span>
+                            <span className="px-3 py-1 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                              Passing Score: {lastResultView.passingScore}%
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap justify-center md:justify-start gap-2.5 pt-2">
+                            {lastResultView.passed && nextMod && (
+                              <button
+                                onClick={() => selectCurriculumModule(nextMod.id)}
+                                className="bouncy-btn px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 text-white"
+                              >
+                                Lanjut ke {nextMod.id}: {nextMod.title} →
+                              </button>
+                            )}
+                            {!lastResultView.passed && (
+                              <button
+                                onClick={() => {
+                                  if (lastResultView.type === "mastery") { setMasteryAnswers({}); setMasteryOutcome(null); setLearnMode("mastery"); }
+                                  else { setChallengeAnswers({}); setChallengeOutcome(null); setLearnMode("challenge"); }
+                                  playTabSwitch();
+                                }}
+                                className="bouncy-btn px-4 py-2 rounded-xl text-xs font-extrabold bg-rose-600 text-white"
+                              >
+                                ↻ Mulai Remedial Sekarang
+                              </button>
+                            )}
+                            <button
+                              onClick={() => {
+                                if (lastResultView.type === "mastery") { setMasteryAnswers({}); setMasteryOutcome(null); setLearnMode("mastery"); }
+                                else { setChallengeAnswers({}); setChallengeOutcome(null); setLearnMode("challenge"); }
+                                playUiClick();
+                              }}
+                              className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold glass-card"
+                            >
+                              Retake Assessment
+                            </button>
+                            <button
+                              onClick={() => { setLearnMode("learn"); setLearnModuleOpen(false); playTabSwitch(); }}
+                              className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold glass-card"
+                            >
+                              Kembali ke Roadmap
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-3">
+                        <h3 className="text-sm font-extrabold">Review Jawaban &amp; Pembahasan Lengkap</h3>
+                        {lastResultView.items.map((item, idx) => {
+                          const isCorrect = item.chosen === item.answer;
+                          return (
+                            <div
+                              key={item.id}
+                              className={`glass-card rounded-2xl p-4 border-l-4 space-y-2 ${isCorrect ? "border-l-emerald-500" : "border-l-rose-500"}`}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="text-xs sm:text-sm font-bold">
+                                  {idx + 1}. {item.q}
+                                </div>
+                                <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isCorrect ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-rose-500/15 text-rose-700 dark:text-rose-300"}`}>
+                                  {isCorrect ? "✓ Benar" : "✗ Salah"}
+                                </span>
+                              </div>
+                              <div className="space-y-1">
+                                {item.options.map((opt, oi) => {
+                                  const picked = item.chosen === oi;
+                                  const right = item.answer === oi;
+                                  return (
+                                    <div
+                                      key={oi}
+                                      className={`px-3 py-1.5 rounded-lg text-xs border ${
+                                        right
+                                          ? "bg-emerald-50/90 dark:bg-emerald-950/35 border-emerald-400 text-emerald-900 dark:text-emerald-100 font-bold"
+                                          : picked && !right
+                                            ? "bg-rose-50/90 dark:bg-rose-950/35 border-rose-400 text-rose-900 dark:text-rose-100 font-bold"
+                                            : "border-slate-200/70 dark:border-slate-700/60 text-slate-600 dark:text-slate-300"
+                                      }`}
+                                    >
+                                      {right ? "✓ " : picked && !right ? "✗ " : "• "}{opt}
+                                      {picked && !right && <span className="ml-2 text-[10px] font-semibold">(Pilihan kamu)</span>}
+                                      {right && <span className="ml-2 text-[10px] font-semibold">(Jawaban benar)</span>}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                              <div className="p-2.5 rounded-lg bg-indigo-50/60 dark:bg-indigo-950/30 text-[11px] text-slate-700 dark:text-slate-200 leading-relaxed">
+                                <strong>Kenapa begitu?</strong> {item.explain}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* MASTERY ASSESSMENT (EXACTLY 5 QUESTIONS, NO HINTS) */}
                 {learnMode === "mastery" && (
@@ -3269,6 +3483,8 @@ export default function PlatformAppPage() {
                 {/* LEARN ROADMAP, FILTERS & MODULE READER */}
                 {learnMode === "learn" && (
                   <>
+                    {!learnModuleOpen ? (
+                    <>
                     <div>
                       <h1 className="text-xl sm:text-2xl font-black">Learn Roadmap — 20 Modul Excel Terkurasi</h1>
                       <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-0.5">
@@ -3412,6 +3628,15 @@ export default function PlatformAppPage() {
                       </div>
                     )}
 
+                    </>
+                    ) : (
+                    <div className="space-y-4">
+                      <button
+                        onClick={() => { setLearnModuleOpen(false); playTabSwitch(); }}
+                        className="inline-flex items-center gap-1.5 text-xs font-extrabold text-brand-light hover:underline"
+                      >
+                        ← Kembali ke Roadmap 20 Modul
+                      </button>
                     {/* Active Module Full Reading & Action Panel */}
                     <div className="glass-card rounded-2xl p-5 sm:p-6 space-y-5">
                       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200/70 dark:border-slate-700/60 pb-4">
@@ -3519,6 +3744,34 @@ export default function PlatformAppPage() {
                           <div className="p-2.5 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-[11px] text-emerald-900 dark:text-emerald-100 mt-2">
                             <strong>Contoh Bisnis:</strong> {activeCurrMod.businessExample}
                           </div>
+                          <div className="mt-3 rounded-xl border border-slate-300/80 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-950 text-[10px]">
+                            <div className="bg-emerald-700 text-white px-2.5 py-1 flex items-center justify-between font-bold">
+                              <span>Visual Contoh di Excel ({prog.excelVer})</span>
+                              <span className="font-mono text-emerald-200">fx</span>
+                            </div>
+                            <div className="px-2.5 py-1 bg-slate-100 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 font-mono text-indigo-700 dark:text-indigo-300 truncate">
+                              {activeCurrMod.syntaxList[0]?.code || "=SUM(B2:B4)"}
+                            </div>
+                            <div className="grid grid-cols-4 font-mono">
+                              <div className="bg-slate-100/80 dark:bg-slate-900/70 px-2 py-1 font-bold border-r border-b border-slate-200 dark:border-slate-800 text-slate-500">Item</div>
+                              <div className="bg-slate-100/80 dark:bg-slate-900/70 px-2 py-1 font-bold border-r border-b border-slate-200 dark:border-slate-800 text-slate-500">Input</div>
+                              <div className="bg-slate-100/80 dark:bg-slate-900/70 px-2 py-1 font-bold border-r border-b border-slate-200 dark:border-slate-800 text-slate-500">Status</div>
+                              <div className="bg-slate-100/80 dark:bg-slate-900/70 px-2 py-1 font-bold border-b border-slate-200 dark:border-slate-800 text-emerald-600">Hasil (fx)</div>
+                              <div className="px-2 py-1 border-r border-b border-slate-200 dark:border-slate-800">Baris 2</div>
+                              <div className="px-2 py-1 border-r border-b border-slate-200 dark:border-slate-800">125.000</div>
+                              <div className="px-2 py-1 border-r border-b border-slate-200 dark:border-slate-800 text-emerald-600">Valid</div>
+                              <div className="px-2 py-1 border-b border-slate-200 dark:border-slate-800 bg-emerald-50/70 dark:bg-emerald-950/30 font-bold text-emerald-700 dark:text-emerald-300">✓ Otomatis</div>
+                              <div className="px-2 py-1 border-r border-slate-200 dark:border-slate-800">Baris 3</div>
+                              <div className="px-2 py-1 border-r border-slate-200 dark:border-slate-800">98.500</div>
+                              <div className="px-2 py-1 border-r border-slate-200 dark:border-slate-800 text-amber-600">Cek</div>
+                              <div className="px-2 py-1 bg-indigo-50/60 dark:bg-indigo-950/20 font-bold text-indigo-700 dark:text-indigo-300">↗ Copy</div>
+                            </div>
+                          </div>
+                          {(prog.excelVer === "Excel 2019" || prog.excelVer === "Excel 2016 / Older") && (
+                            <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-300/70 text-[10px] text-amber-800 dark:text-amber-200">
+                              💡 <strong>Kompatibilitas {prog.excelVer}:</strong> Gunakan <code>INDEX/MATCH</code>, <code>SUMIFS</code>, atau <code>IFERROR</code> sebagai pengganti fungsi dinamis 365 (seperti <code>XLOOKUP</code> / <code>FILTER</code>).
+                            </div>
+                          )}
                         </div>
 
                         <div className="p-4 rounded-xl bg-white/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 space-y-2">
@@ -3531,10 +3784,71 @@ export default function PlatformAppPage() {
                               </div>
                             ))}
                           </div>
-                          <div className="pt-1 font-bold text-slate-600 dark:text-slate-300">Quick Practice:</div>
-                          <ul className="list-disc pl-4 space-y-1 text-slate-600 dark:text-slate-300">
-                            {activeCurrMod.practice.map((pr) => <li key={pr}>{pr}</li>)}
-                          </ul>
+                          <div className="pt-1 font-bold text-slate-600 dark:text-slate-300">Quick Practice (Interactive Spreadsheet Simulator):</div>
+                          <div className="text-[11px] text-slate-600 dark:text-slate-300 mb-1.5">
+                            {activeCurrMod.practice[0] || "Coba ketik rumus Excel di bawah ini lalu klik Jalankan & Nilai."}
+                          </div>
+                          <div className="rounded-xl border border-slate-300 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-950 text-[11px]">
+                            <div className="bg-slate-100 dark:bg-slate-900 px-2.5 py-1.5 flex items-center gap-2 border-b border-slate-200 dark:border-slate-800">
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-mono font-bold text-[10px]">D2</span>
+                              <span className="font-mono text-indigo-600 dark:text-indigo-300 font-bold">fx</span>
+                              <input
+                                value={quickSimFormula}
+                                onChange={(e) => setQuickSimFormula(e.target.value)}
+                                placeholder={activeCurrMod.syntaxList[0]?.code || "=SUM(B2:B4)"}
+                                className="flex-1 bg-transparent font-mono focus:outline-none text-[11px]"
+                              />
+                              <button
+                                onClick={() => {
+                                  const raw = quickSimFormula.trim().toUpperCase();
+                                  const primaryFn = (activeCurrMod.functions[0] || "SUM").toUpperCase().replace(/[^A-Z0-9.]/g, "");
+                                  const altMatch = (prog.excelVer === "Excel 2016 / Older" || prog.excelVer === "Excel 2019") && primaryFn === "XLOOKUP" && (raw.includes("INDEX(") || raw.includes("VLOOKUP("));
+                                  if (!raw) {
+                                    setQuickSimFeedback({ ok: false, errCode: "#EMPTY!", detail: "Rumus masih kosong. Awali dengan tanda = lalu nama fungsi Excel.", expected: activeCurrMod.syntaxList[0]?.code || "=SUM(B2:B4)" });
+                                    playError();
+                                  } else if (!raw.startsWith("=")) {
+                                    setQuickSimFeedback({ ok: false, errCode: "TEKS BIASA", detail: `Tanpa tanda = di awal, Excel hanya menganggap "${quickSimFormula}" sebagai teks biasa dan TIDAK menghitung apa pun.`, expected: `=${quickSimFormula.trim()}` });
+                                    playError();
+                                  } else if (raw.includes("XLOOKUP") && (prog.excelVer === "Excel 2016 / Older" || prog.excelVer === "Excel 2019")) {
+                                    setQuickSimFeedback({ ok: false, errCode: "#NAME?", detail: `Lingkungan kamu diset ke ${prog.excelVer} yang belum mendukung XLOOKUP. Di Excel lama hasilnya muncul #NAME?!`, expected: "=INDEX(C2:C4,MATCH(A2,A2:A4,0)) atau =VLOOKUP(...)" });
+                                    playError();
+                                  } else if (raw.includes(primaryFn) || altMatch || activeCurrMod.functions.some((fn) => raw.includes(fn.toUpperCase().replace(/[^A-Z0-9.]/g, "")))) {
+                                    setQuickSimFeedback({ ok: true, errCode: "✓ VALID", detail: `Mantap! Rumus diterima dan sesuai kompetensi modul ${activeCurrMod.id} (${prog.excelVer}).`, expected: activeCurrMod.syntaxList[0]?.code || raw });
+                                    playSuccess();
+                                  } else {
+                                    setQuickSimFeedback({ ok: false, errCode: "#VALUE! / KURANG TEPAT", detail: `Fungsi utama yang disarankan untuk modul ini adalah ${activeCurrMod.functions.slice(0, 2).join(" atau ")}. Jika pakai fungsi yang salah, hasil kalkulasi bisa meleset atau memunculkan #VALUE! / #N/A.`, expected: activeCurrMod.syntaxList[0]?.code || `=${primaryFn}(...)` });
+                                    playError();
+                                  }
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold text-[10px] shrink-0"
+                              >
+                                Jalankan &amp; Nilai
+                              </button>
+                            </div>
+                            <div className="grid grid-cols-4 font-mono text-[10px]">
+                              <div className="px-2 py-1 bg-slate-50 dark:bg-slate-900/60 font-bold border-r border-b border-slate-200 dark:border-slate-800">A (Produk)</div>
+                              <div className="px-2 py-1 bg-slate-50 dark:bg-slate-900/60 font-bold border-r border-b border-slate-200 dark:border-slate-800">B (Nilai)</div>
+                              <div className="px-2 py-1 bg-slate-50 dark:bg-slate-900/60 font-bold border-r border-b border-slate-200 dark:border-slate-800">C (Status)</div>
+                              <div className="px-2 py-1 bg-emerald-50 dark:bg-emerald-950/40 font-bold border-b border-slate-200 dark:border-slate-800 text-emerald-700 dark:text-emerald-300">D (Output)</div>
+                              <div className="px-2 py-1 border-r border-b border-slate-200 dark:border-slate-800">SKU-01</div>
+                              <div className="px-2 py-1 border-r border-b border-slate-200 dark:border-slate-800">120000</div>
+                              <div className="px-2 py-1 border-r border-b border-slate-200 dark:border-slate-800">Paid</div>
+                              <div className={`px-2 py-1 border-b border-slate-200 dark:border-slate-800 font-bold ${quickSimFeedback ? (quickSimFeedback.ok ? "bg-emerald-100/80 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300" : "bg-rose-100/80 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300") : "text-slate-400"}`}>
+                                {quickSimFeedback ? quickSimFeedback.errCode : "Menunggu..."}
+                              </div>
+                            </div>
+                          </div>
+                          {quickSimFeedback && (
+                            <div className={`mt-2 p-2.5 rounded-lg text-[11px] border space-y-1 ${quickSimFeedback.ok ? "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 text-emerald-900 dark:text-emerald-100" : "bg-rose-50 dark:bg-rose-950/30 border-rose-300 text-rose-900 dark:text-rose-100"}`}>
+                              <div className="font-extrabold">{quickSimFeedback.ok ? "✓ Hasil Simulasi Benar!" : `✗ Terjadi Error: ${quickSimFeedback.errCode}`}</div>
+                              <div>{quickSimFeedback.detail}</div>
+                              {!quickSimFeedback.ok && (
+                                <div className="font-mono text-[10px] pt-1">
+                                  <strong>Seharusnya:</strong> <code>{quickSimFeedback.expected}</code>
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -3544,17 +3858,22 @@ export default function PlatformAppPage() {
                           Ingin membuka modul lanjutan? Ambil <strong>Mastery Assessment (5 soal)</strong> atau <strong>Challenge Assessment (10 soal)</strong>.
                         </div>
                         <div className="flex flex-wrap gap-2">
+                          {assessmentHistory[`${activeCurrMod.id}:mastery`] && (
+                            <span className={`px-2.5 py-1.5 rounded-xl text-[10px] font-extrabold self-center ${assessmentHistory[`${activeCurrMod.id}:mastery`].passed ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-amber-500/15 text-amber-700 dark:text-amber-300"}`}>
+                              Terakhir Mastery: {assessmentHistory[`${activeCurrMod.id}:mastery`].score}%
+                            </span>
+                          )}
                           <button
-                            onClick={() => setLearnMode("mastery")}
+                            onClick={() => { setMasteryAnswers({}); setMasteryOutcome(null); setLearnMode("mastery"); playTabSwitch(); }}
                             className="bouncy-btn px-4 py-2 rounded-xl text-xs font-extrabold bg-brand-light text-white"
                           >
-                            🧪 Mastery Assessment (5 Soal)
+                            {assessmentHistory[`${activeCurrMod.id}:mastery`] ? "↻ Retake Mastery (5 Soal)" : "🧪 Mastery Assessment (5 Soal)"}
                           </button>
                           <button
-                            onClick={() => setLearnMode("challenge")}
+                            onClick={() => { setChallengeAnswers({}); setChallengeOutcome(null); setLearnMode("challenge"); playTabSwitch(); }}
                             className="bouncy-btn px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-brand-light to-violetx-light text-white"
                           >
-                            ⚡ Challenge (10 Soal)
+                            {assessmentHistory[`${activeCurrMod.id}:challenge`] ? "↻ Retake Challenge (10 Soal)" : "⚡ Challenge (10 Soal)"}
                           </button>
                         </div>
                       </div>
@@ -3655,6 +3974,8 @@ export default function PlatformAppPage() {
                         )}
                       </div>
                     )}
+                    </div>
+                    )}
                   </>
                 )}
               </div>
@@ -3690,7 +4011,8 @@ export default function PlatformAppPage() {
                 };
 
                 const verifyTaskFormula = (taskId: string) => {
-                  const rule = lab.taskFormulas[taskId];
+                  const dynOverride = pack.taskOverrides?.[taskId];
+                  const rule = dynOverride || lab.taskFormulas[taskId];
                   const val = (formulaInputs[taskId] || "").trim().toUpperCase();
                   if (!rule) return;
                   const ok = rule.prefixes.some((p) => val.includes(p.toUpperCase()));
@@ -3760,6 +4082,11 @@ export default function PlatformAppPage() {
                         <span className="px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                           {pack.industry}
                         </span>
+                        {pack.problemFocusTag && (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-200">
+                            🎯 {pack.problemFocusTag}
+                          </span>
+                        )}
                       </div>
                       <p className="text-xs text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
                         {pack.storyBackground}
@@ -3904,7 +4231,9 @@ export default function PlatformAppPage() {
                     <div className="space-y-3">
                       {activeProjectDef.tasks.map((t) => {
                         const isDone = verifiedList.includes(t.id);
-                        const rule = lab.taskFormulas[t.id];
+                        const dynOverride = pack.taskOverrides?.[t.id];
+                        const rule = dynOverride || lab.taskFormulas[t.id];
+                        const taskTitle = dynOverride?.label || t.label;
                         return (
                           <div
                             key={t.id}
@@ -3916,7 +4245,7 @@ export default function PlatformAppPage() {
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div>
-                                <div className="text-xs sm:text-sm font-extrabold">{t.label}</div>
+                                <div className="text-xs sm:text-sm font-extrabold">{taskTitle}</div>
                                 {rule && <div className="text-[11px] text-slate-500 mt-0.5">{rule.prompt}</div>}
                               </div>
                               <span className="text-xs font-black text-brand-light shrink-0">{isDone ? "✓ " : ""}{t.weight} pts</span>
@@ -4125,6 +4454,30 @@ export default function PlatformAppPage() {
                 </span>
               </div>
 
+              <div className="flex flex-wrap items-center gap-2">
+                {([
+                  ["all", `Semua (${ALL_ACHIEVEMENTS.length})`],
+                  ["earned", `Sudah Diperoleh (${prog.earnedBadgeIds.length})`],
+                  ["locked", `Belum / Terkunci (${ALL_ACHIEVEMENTS.length - prog.earnedBadgeIds.length})`],
+                ] as const).map(([key, label]) => (
+                  <button
+                    key={key}
+                    onClick={() => { setAchStatus(key); playToggle(key !== "all"); }}
+                    className={`bouncy-btn px-3 py-1.5 rounded-full text-xs font-extrabold ${
+                      achStatus === key
+                        ? key === "earned"
+                          ? "bg-emerald-600 text-white"
+                          : key === "locked"
+                            ? "bg-slate-700 text-white"
+                            : "bg-indigo-600 text-white"
+                        : "glass-card"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
               <div className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
                 {["All", ...ACHIEVEMENT_CATEGORIES].map((cat) => (
                   <button
@@ -4278,12 +4631,26 @@ export default function PlatformAppPage() {
                                     return (
                                       <button
                                         key={id}
-                                        onClick={() => setSelectedAch(a)}
-                                        title={`${a.title} (${a.rarity})`}
-                                        className="bouncy-btn inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border border-slate-300 dark:border-slate-600 bg-white/80 dark:bg-slate-800"
+                                        onClick={() => { setSelectedAch(a); playUiClick(); }}
+                                        title={`${a.title} • ${a.rarity} (${a.pts} pts)`}
+                                        className={`bouncy-btn w-9 h-11 rounded-lg p-[1.5px] flex items-center justify-center shadow-sm ${
+                                          a.rarity === "Mythical"
+                                            ? "mythic-holo-border"
+                                            : a.rarity === "Legendary"
+                                              ? "legendary-foil-border"
+                                              : a.rarity === "Epic"
+                                                ? "bg-gradient-to-br from-purple-400 to-fuchsia-600"
+                                                : a.rarity === "Rare"
+                                                  ? "bg-gradient-to-br from-sky-400 to-indigo-600"
+                                                  : a.rarity === "Uncommon"
+                                                    ? "bg-gradient-to-br from-emerald-400 to-teal-500"
+                                                    : "bg-slate-300 dark:bg-slate-600"
+                                        }`}
                                       >
-                                        <span>{a.icon}</span>
-                                        <span className="hidden sm:inline max-w-[90px] truncate text-[10px] font-semibold">{a.title}</span>
+                                        <div className="w-full h-full rounded-[6px] bg-white dark:bg-[#0F172A] flex flex-col items-center justify-center">
+                                          <span className="text-base leading-none">{a.icon}</span>
+                                          <span className="text-[7px] font-black uppercase text-slate-400 mt-0.5 leading-none">{a.rarity.slice(0, 3)}</span>
+                                        </div>
                                       </button>
                                     );
                                   })}
@@ -4421,7 +4788,10 @@ export default function PlatformAppPage() {
                       <option key={v}>{v}</option>
                     ))}
                   </select>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                    <strong>Integrasi aktif:</strong> Pilihan versi Excel memengaruhi catatan kompatibilitas di <strong>Modul Learn</strong>, validasi rumus di <strong>Quick Practice Simulator</strong> (misalnya peringatan <code>#NAME?</code> jika memakai <code>XLOOKUP</code> di Excel 2016/2019), serta contoh rumus alternatif <code>INDEX/MATCH</code>.
+                  </p>
+                  <p className="text-[10px] text-slate-500">
                     Retensi akun tidak aktif: <strong>2 tahun</strong> dengan notifikasi <strong>90 hari sebelumnya</strong>.
                   </p>
                 </div>
@@ -4430,7 +4800,7 @@ export default function PlatformAppPage() {
                   <div>
                     <h2 className="text-sm font-extrabold">Sound Effects (SFX)</h2>
                     <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                      Default nonaktif (opt-in) · Volume lembut 12% · Tidak ada suara hover, scroll, ketikan, atau autoplay.
+                      8 efek suara berbeda (klik, navigasi, toggle, mulai proyek, submit, benar, salah, unlock badge) · Volume 28%.
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -4457,12 +4827,13 @@ export default function PlatformAppPage() {
                     </button>
                   </div>
                 </div>
-                <h2 className="text-base font-extrabold">4 Consent Opsional (Default OFF)</h2>
+                <h2 className="text-base font-extrabold">Preferensi Privasi &amp; Komunikasi</h2>
+                  <p className="text-[11px] text-slate-500">Aktif secara default untuk pengalaman terbaik. Kamu bisa mengubahnya kapan saja.</p>
                   {[
-                    ["learning", "Learning & Assessment Data"],
-                    ["project", "Project Submission & Workbook Data"],
-                    ["ai", "AI Interaction & Feedback Data"],
-                    ["analytics", "Usage & Platform Analytics"],
+                    ["learning", "Penyimpanan Progres & Hasil Asesmen"],
+                    ["project", "Riwayat Simulasi Proyek & Validasi Formula"],
+                    ["ai", "Rekomendasi Modul & Umpan Balik Personal"],
+                    ["analytics", "Statistik Penggunaan & Peningkatan Platform"],
                   ].map(([k, label]) => (
                     <label key={k} className="flex items-center gap-2.5 text-xs cursor-pointer">
                       <input
