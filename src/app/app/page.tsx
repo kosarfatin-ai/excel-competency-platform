@@ -10,10 +10,11 @@ import {
   RARITY_POINTS,
   maskDisplayName,
   type Achievement,
+  type AvatarFrameId,
 } from "@/data/platformData";
 
 type RouteKey = "dashboard" | "competencies" | "learn" | "projects" | "achievements" | "leaderboard" | "profile";
-type AvatarFrame = "default" | "frame-purple-flame" | "frame-glitch-ice";
+type AvatarFrame = "default" | AvatarFrameId;
 type AuthMode = "login" | "signup";
 
 interface StoredUser {
@@ -533,14 +534,49 @@ const CHALLENGE_QUIZ = [
   { id: "c3", q: "Wildcard untuk mencocokkan teks yang mengandung kata EXP di mana saja adalah...", opts: ["?EXP?", "*EXP*", "~EXP~"], ans: 1 },
 ];
 
-/** Distinct 340x520 SVG card frame architecture per rarity tier + unique Mythical animations */
-function buildVerticalBadgeSVG(a: Achievement): string {
+function FuncelLogo({ className = "w-9 h-9" }: { className?: string }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" className={className} role="img" aria-label="FUNCEL logo">
+      <defs>
+        <linearGradient id="funcelBg" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#4F46E5" />
+          <stop offset="55%" stopColor="#6366F1" />
+          <stop offset="100%" stopColor="#A855F7" />
+        </linearGradient>
+        <linearGradient id="funcelSpark" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#FDE68A" />
+          <stop offset="100%" stopColor="#38BDF8" />
+        </linearGradient>
+      </defs>
+      <rect x="6" y="6" width="116" height="116" rx="30" fill="url(#funcelBg)" />
+      <g stroke="#FFFFFF" strokeOpacity="0.16" strokeWidth="2">
+        <line x1="6" y1="44" x2="122" y2="44" />
+        <line x1="6" y1="84" x2="122" y2="84" />
+        <line x1="44" y1="6" x2="44" y2="122" />
+        <line x1="84" y1="6" x2="84" y2="122" />
+      </g>
+      <rect x="86" y="20" width="22" height="18" rx="6" fill="url(#funcelSpark)" opacity="0.92" />
+      <path d="M36 28 H90 C94.4 28 98 31.6 98 36 V40 C98 44.4 94.4 48 90 48 H54 V62 H82 C86.4 62 90 65.6 90 70 V72 C90 76.4 86.4 80 82 80 H54 V96 C54 100.4 50.4 104 46 104 H42 C37.6 104 34 100.4 34 96 V36 C34 31.6 37.6 28 42 28 Z" fill="#FFFFFF" />
+      <circle cx="88" cy="96" r="8" fill="#34D399" />
+    </svg>
+  );
+}
+
+/** Distinct 340x520 SVG card frame architecture per rarity tier + locked overlay + unique animations */
+function buildVerticalBadgeSVG(a: Achievement, isLocked = false): string {
   const pts = RARITY_POINTS[a.rarity];
   const isMythic = a.rarity === "Mythical";
   const isLeg = a.rarity === "Legendary";
   const isIce = a.id === "a27";
   const title = a.title.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const desc = a.desc.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const lockedStamp = isLocked
+    ? `<g>
+        <rect x="108" y="400" width="124" height="24" rx="12" fill="#0F172A" fill-opacity="0.88" stroke="#94A3B8" stroke-opacity="0.7" stroke-width="1"/>
+        <text x="170" y="416" text-anchor="middle" fill="#E2E8F0" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="800" letter-spacing="1.4">🔒 LOCKED</text>
+      </g>`
+    : "";
+  const iconAlpha = isLocked ? ' opacity="0.62"' : "";
 
   if (a.rarity === "Common") {
     return `<svg xmlns="http://www.w3.org/2000/svg" width="340" height="520" viewBox="0 0 340 520">
@@ -549,12 +585,13 @@ function buildVerticalBadgeSVG(a: Achievement): string {
       <rect x="18" y="18" width="304" height="484" rx="14" fill="none" stroke="#94A3B8" stroke-width="1" stroke-dasharray="4 4"/>
       <text x="170" y="56" text-anchor="middle" fill="#64748B" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="800" letter-spacing="2.4">COMMON • ${pts} PTS</text>
       <circle cx="170" cy="162" r="56" fill="#E2E8F0" stroke="#94A3B8" stroke-width="2"/>
-      <text x="170" y="180" text-anchor="middle" font-size="50">${a.icon}</text>
+      <text x="170" y="180" text-anchor="middle" font-size="50"${iconAlpha}>${a.icon}</text>
       <text x="170" y="274" text-anchor="middle" fill="#0F172A" font-family="Inter,Arial,sans-serif" font-size="19" font-weight="900">${title.slice(0, 26)}</text>
       <text x="170" y="300" text-anchor="middle" fill="#64748B" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">${a.cat.toUpperCase()}</text>
       <foreignObject x="32" y="328" width="276" height="100"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#475569;font-family:Inter,Arial,sans-serif;font-size:13px;line-height:1.45;text-align:center;">${desc}</div></foreignObject>
       <line x1="48" y1="454" x2="292" y2="454" stroke="#CBD5E1"/>
-      <text x="170" y="482" text-anchor="middle" fill="#94A3B8" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1.5">EXCEL / GRID • STANDARD</text>
+      ${lockedStamp}
+      <text x="170" y="482" text-anchor="middle" fill="#94A3B8" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1.5">FUNCEL • STANDARD</text>
     </svg>`;
   }
 
@@ -569,12 +606,13 @@ function buildVerticalBadgeSVG(a: Achievement): string {
       <path d="M22 52 V22 H52 M288 22 H318 V52 M22 468 V498 H52 M288 498 H318 V468" fill="none" stroke="#5EEAD4" stroke-width="2.5" stroke-linecap="round"/>
       <text x="170" y="56" text-anchor="middle" fill="#5EEAD4" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="800" letter-spacing="2.4">UNCOMMON • ${pts} PTS</text>
       <rect x="114" y="106" width="112" height="112" rx="26" transform="rotate(45 170 162)" fill="#14B8A6" fill-opacity="0.16" stroke="#5EEAD4" stroke-width="2"/>
-      <text x="170" y="180" text-anchor="middle" font-size="50">${a.icon}</text>
+      <text x="170" y="180" text-anchor="middle" font-size="50"${iconAlpha}>${a.icon}</text>
       <text x="170" y="276" text-anchor="middle" fill="#ECFDF5" font-family="Inter,Arial,sans-serif" font-size="19" font-weight="900">${title.slice(0, 26)}</text>
       <text x="170" y="302" text-anchor="middle" fill="#5EEAD4" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">${a.cat.toUpperCase()}</text>
       <foreignObject x="32" y="328" width="276" height="100"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#CCFBF1;font-family:Inter,Arial,sans-serif;font-size:13px;line-height:1.45;text-align:center;">${desc}</div></foreignObject>
       <line x1="48" y1="454" x2="292" y2="454" stroke="#5EEAD4" stroke-opacity="0.35"/>
-      <text x="170" y="482" text-anchor="middle" fill="#99F6E4" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1.5">EXCEL / GRID • EMERALD FRAME</text>
+      ${lockedStamp}
+      <text x="170" y="482" text-anchor="middle" fill="#99F6E4" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1.5">FUNCEL • EMERALD FRAME</text>
     </svg>`;
   }
 
@@ -593,12 +631,13 @@ function buildVerticalBadgeSVG(a: Achievement): string {
       <polygon points="308,480 314,488 308,496 302,488" fill="#93C5FD"/>
       <text x="170" y="58" text-anchor="middle" fill="#93C5FD" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="800" letter-spacing="2.4">RARE • ${pts} PTS</text>
       <polygon points="170,96 226,128 226,192 170,224 114,192 114,128" fill="#2563EB" fill-opacity="0.22" stroke="#93C5FD" stroke-width="2.5"/>
-      <text x="170" y="180" text-anchor="middle" font-size="50">${a.icon}</text>
+      <text x="170" y="180" text-anchor="middle" font-size="50"${iconAlpha}>${a.icon}</text>
       <text x="170" y="276" text-anchor="middle" fill="#EFF6FF" font-family="Inter,Arial,sans-serif" font-size="19" font-weight="900">${title.slice(0, 26)}</text>
       <text x="170" y="302" text-anchor="middle" fill="#93C5FD" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">${a.cat.toUpperCase()}</text>
       <foreignObject x="32" y="328" width="276" height="100"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#DBEAFE;font-family:Inter,Arial,sans-serif;font-size:13px;line-height:1.45;text-align:center;">${desc}</div></foreignObject>
       <line x1="56" y1="452" x2="284" y2="452" stroke="#60A5FA" stroke-opacity="0.45"/>
-      <text x="170" y="482" text-anchor="middle" fill="#93C5FD" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1.5">EXCEL / GRID • SAPPHIRE BEZEL</text>
+      ${lockedStamp}
+      <text x="170" y="482" text-anchor="middle" fill="#93C5FD" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1.5">FUNCEL • SAPPHIRE BEZEL</text>
     </svg>`;
   }
 
@@ -616,12 +655,13 @@ function buildVerticalBadgeSVG(a: Achievement): string {
       <text x="170" y="72" text-anchor="middle" fill="#E9D5FF" font-family="Inter,Arial,sans-serif" font-size="11.5" font-weight="800" letter-spacing="2.4">EPIC • ${pts} PTS</text>
       <circle cx="170" cy="170" r="62" fill="none" stroke="#D8B4FE" stroke-width="1.2" stroke-dasharray="6 4"/>
       <circle cx="170" cy="170" r="52" fill="#9333EA" fill-opacity="0.26" stroke="#E879F9" stroke-width="2.5"/>
-      <text x="170" y="188" text-anchor="middle" font-size="50">${a.icon}</text>
+      <text x="170" y="188" text-anchor="middle" font-size="50"${iconAlpha}>${a.icon}</text>
       <text x="170" y="278" text-anchor="middle" fill="#FAF5FF" font-family="Inter,Arial,sans-serif" font-size="19" font-weight="900">${title.slice(0, 26)}</text>
       <text x="170" y="304" text-anchor="middle" fill="#D8B4FE" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">${a.cat.toUpperCase()}</text>
       <foreignObject x="36" y="330" width="268" height="96"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#E9D5FF;font-family:Inter,Arial,sans-serif;font-size:13px;line-height:1.45;text-align:center;">${desc}</div></foreignObject>
       <line x1="52" y1="452" x2="288" y2="452" stroke="#E879F9" stroke-opacity="0.4"/>
-      <text x="170" y="478" text-anchor="middle" fill="#D8B4FE" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1.5">EXCEL / GRID • AMETHYST CREST</text>
+      ${lockedStamp}
+      <text x="170" y="478" text-anchor="middle" fill="#D8B4FE" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1.5">FUNCEL • AMETHYST CREST</text>
     </svg>`;
   }
 
@@ -672,13 +712,14 @@ function buildVerticalBadgeSVG(a: Achievement): string {
       <text x="170" y="72" text-anchor="middle" fill="#FDE68A" font-family="Inter,Arial,sans-serif" font-size="11.5" font-weight="900" letter-spacing="2.4">★ LEGENDARY • ${pts} PTS ★</text>
       <circle cx="170" cy="170" r="66" fill="none" stroke="#FDE68A" stroke-width="1" stroke-dasharray="3 5" stroke-opacity="0.75"/>
       <circle cx="170" cy="170" r="54" fill="#D97706" fill-opacity="0.24" stroke="url(#legEdge)" stroke-width="3"/>
-      <text x="170" y="188" text-anchor="middle" font-size="52">${a.icon}</text>
+      <text x="170" y="188" text-anchor="middle" font-size="52"${iconAlpha}>${a.icon}</text>
       <text x="170" y="278" text-anchor="middle" fill="#FEF3C7" font-family="Inter,Arial,sans-serif" font-size="19.5" font-weight="900">${title.slice(0, 25)}</text>
       <rect x="88" y="292" width="164" height="22" rx="11" fill="#F59E0B" fill-opacity="0.22" stroke="#FBBF24" stroke-opacity="0.5"/>
       <text x="170" y="307" text-anchor="middle" fill="#FDE68A" font-family="Inter,Arial,sans-serif" font-size="10.5" font-weight="800">${a.cat.toUpperCase()}</text>
       <foreignObject x="42" y="330" width="256" height="94"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#FEF3C7;font-family:Inter,Arial,sans-serif;font-size:12.5px;line-height:1.45;text-align:center;">${desc}</div></foreignObject>
       <line x1="60" y1="444" x2="280" y2="444" stroke="#FBBF24" stroke-opacity="0.45"/>
-      <text x="170" y="468" text-anchor="middle" fill="#FDE68A" font-family="Inter,Arial,sans-serif" font-size="9.5" font-weight="800" letter-spacing="1.6">IMPERIAL GOLD • CREST</text>
+      ${lockedStamp}
+      <text x="170" y="468" text-anchor="middle" fill="#FDE68A" font-family="Inter,Arial,sans-serif" font-size="9.5" font-weight="800" letter-spacing="1.6">FUNCEL • IMPERIAL GOLD</text>
     </svg>`;
   }
 
@@ -739,19 +780,20 @@ function buildVerticalBadgeSVG(a: Achievement): string {
     <path d="M170 24 L296 72 V400 L170 490 L44 400 V72 Z" fill="none" stroke="url(#holo)" stroke-width="1.3" stroke-opacity="0.65"/>
     <text x="170" y="76" text-anchor="middle" fill="url(#holo)" font-family="Inter,Arial,sans-serif" font-size="11.5" font-weight="900" letter-spacing="2.4">◆ MYTHICAL • ${pts} PTS ◆</text>
     <polygon points="170,104 226,136 226,198 170,230 114,198 114,136" fill="${isIce ? "#0284C7" : "#7E22CE"}" fill-opacity="0.28" stroke="url(#holo)" stroke-width="2.5"/>
-    <text x="170" y="185" text-anchor="middle" font-size="52">${a.icon}</text>
+    <text x="170" y="185" text-anchor="middle" font-size="52"${iconAlpha}>${a.icon}</text>
     <text x="170" y="274" text-anchor="middle" fill="url(#holo)" font-family="Inter,Arial,sans-serif" font-size="19.5" font-weight="900">${title.slice(0, 25)}</text>
     <text x="170" y="300" text-anchor="middle" fill="${isIce ? "#7DD3FC" : "#F0ABFC"}" font-family="Inter,Arial,sans-serif" font-size="10.5" font-weight="800">${a.cat.toUpperCase()}</text>
     <foreignObject x="44" y="324" width="252" height="90"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#E2E8F0;font-family:Inter,Arial,sans-serif;font-size:12.5px;line-height:1.42;text-align:center;">${desc}</div></foreignObject>
     <line x1="76" y1="426" x2="264" y2="426" stroke="url(#holo)" stroke-opacity="0.5"/>
-    <text x="170" y="452" text-anchor="middle" fill="${isIce ? "#7DD3FC" : "#E9D5FF"}" font-family="Inter,Arial,sans-serif" font-size="9.5" font-weight="800" letter-spacing="1.4">${isIce ? "GLITCH ICE • RELIC" : "PURPLE FLAME • RELIC"}</text>
+    ${lockedStamp}
+    <text x="170" y="452" text-anchor="middle" fill="${isIce ? "#7DD3FC" : "#E9D5FF"}" font-family="Inter,Arial,sans-serif" font-size="9.5" font-weight="800" letter-spacing="1.4">${isIce ? "FUNCEL • GLITCH ICE" : "FUNCEL • PURPLE FLAME"}</text>
   </svg>`;
 }
 
-const BadgeCardStage = memo(function BadgeCardStage({ badge }: { badge: Achievement }) {
+const BadgeCardStage = memo(function BadgeCardStage({ badge, isLocked = false }: { badge: Achievement; isLocked?: boolean }) {
   const cardRef = useRef<HTMLDivElement>(null);
   const glareRef = useRef<HTMLDivElement>(null);
-  const svgHtml = useMemo(() => buildVerticalBadgeSVG(badge), [badge]);
+  const svgHtml = useMemo(() => buildVerticalBadgeSVG(badge, isLocked), [badge, isLocked]);
 
   const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const el = cardRef.current;
@@ -813,10 +855,54 @@ function AvatarWithFrame({
       ? "frame-purple-flame"
       : frame === "frame-glitch-ice"
         ? "frame-glitch-ice"
-        : "bg-slate-300 dark:bg-slate-700";
+        : frame === "frame-gold-halo"
+          ? "bg-gradient-to-tr from-amber-500 via-yellow-200 to-amber-600 shadow-sm shadow-amber-400/40"
+          : frame === "frame-amber-prism"
+            ? "bg-gradient-to-br from-orange-500 via-amber-300 to-yellow-600 shadow-sm shadow-orange-400/35"
+            : frame === "frame-solar-gleam"
+              ? "bg-gradient-to-tr from-yellow-500 via-amber-100 to-yellow-600 shadow-sm shadow-yellow-300/40"
+              : "bg-slate-300 dark:bg-slate-700";
 
   return (
     <div className={`relative shrink-0 ${dim}`}>
+      {frame === "frame-gold-halo" && (
+        <svg viewBox="0 0 100 100" className="absolute -inset-1.5 w-[calc(100%+12px)] h-[calc(100%+12px)] pointer-events-none z-10 overflow-visible">
+          <g transform="translate(50,50)">
+            <circle r="48" fill="none" stroke="#FDE68A" strokeWidth="1.5" strokeDasharray="8 6" opacity="0.85">
+              <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="14s" repeatCount="indefinite" />
+            </circle>
+          </g>
+          <circle cx="50" cy="2" r="2.6" fill="#FEF08A">
+            <animate attributeName="opacity" values="0.5;1;0.5" dur="2.6s" repeatCount="indefinite" />
+          </circle>
+        </svg>
+      )}
+      {frame === "frame-amber-prism" && (
+        <svg viewBox="0 0 100 100" className="absolute -inset-1.5 w-[calc(100%+12px)] h-[calc(100%+12px)] pointer-events-none z-10 overflow-visible">
+          <polygon points="50,-1 53.5,5 50,10 46.5,5" fill="#FDE68A">
+            <animate attributeName="opacity" values="0.45;1;0.45" dur="2.4s" repeatCount="indefinite" />
+          </polygon>
+          <polygon points="50,90 53.5,95 50,101 46.5,95" fill="#F59E0B">
+            <animate attributeName="opacity" values="0.45;1;0.45" dur="2.4s" begin="-1.2s" repeatCount="indefinite" />
+          </polygon>
+          <polygon points="1,50 6,46.5 11,50 6,53.5" fill="#FBBF24">
+            <animate attributeName="opacity" values="0.4;0.95;0.4" dur="2.8s" begin="-0.6s" repeatCount="indefinite" />
+          </polygon>
+          <polygon points="89,50 94,46.5 99,50 94,53.5" fill="#FBBF24">
+            <animate attributeName="opacity" values="0.4;0.95;0.4" dur="2.8s" begin="-1.8s" repeatCount="indefinite" />
+          </polygon>
+        </svg>
+      )}
+      {frame === "frame-solar-gleam" && (
+        <svg viewBox="0 0 100 100" className="absolute -inset-1.5 w-[calc(100%+12px)] h-[calc(100%+12px)] pointer-events-none z-10 overflow-visible">
+          <circle cx="50" cy="50" r="47" fill="none" stroke="#FDE047" strokeWidth="1.2">
+            <animate attributeName="opacity" values="0.2;0.75;0.2" dur="3.2s" repeatCount="indefinite" />
+          </circle>
+          <path d="M43 4 L46 -1 L50 3 L54 -1 L57 4 Z" fill="#FDE68A" stroke="#D97706" strokeWidth="0.8">
+            <animate attributeName="opacity" values="0.7;1;0.7" dur="2.2s" repeatCount="indefinite" />
+          </path>
+        </svg>
+      )}
       {frame === "frame-purple-flame" && (
         <svg viewBox="0 0 100 100" className="absolute -inset-2 w-[calc(100%+16px)] h-[calc(100%+16px)] pointer-events-none z-10 overflow-visible">
           <path d="M50 2 C43 18 38 14 40 28 C47 22 54 22 60 28 C62 14 57 18 50 2 Z" fill="#C084FC" opacity="0.95">
@@ -868,6 +954,10 @@ export default function PlatformAppPage() {
   const [lang, setLang] = useState<"ID" | "EN">("ID");
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+
+  useEffect(() => {
+    document.title = "FUNCEL : Learn Excel with Fun";
+  }, []);
   const [notifOpen, setNotifOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [learnMode, setLearnMode] = useState<"learn" | "mastery" | "challenge">("learn");
@@ -1113,7 +1203,10 @@ export default function PlatformAppPage() {
               ? "Intermediate"
               : "Developing";
 
-  // Strictly enforce Mythical avatar frame unlock requirements
+  // Strictly enforce Legendary & Mythical avatar frame unlock requirements
+  const ownsGoldHalo = prog.earnedBadgeIds.includes("a19");
+  const ownsAmberPrism = prog.earnedBadgeIds.includes("a21");
+  const ownsSolarGleam = prog.earnedBadgeIds.includes("a10");
   const ownsPurpleFlame = prog.earnedBadgeIds.includes("a12");
   const ownsGlitchIce = prog.earnedBadgeIds.includes("a27");
   const effectiveFrame: AvatarFrame =
@@ -1121,7 +1214,13 @@ export default function PlatformAppPage() {
       ? "frame-purple-flame"
       : prog.frame === "frame-glitch-ice" && ownsGlitchIce
         ? "frame-glitch-ice"
-        : "default";
+        : prog.frame === "frame-gold-halo" && ownsGoldHalo
+          ? "frame-gold-halo"
+          : prog.frame === "frame-amber-prism" && ownsAmberPrism
+            ? "frame-amber-prism"
+            : prog.frame === "frame-solar-gleam" && ownsSolarGleam
+              ? "frame-solar-gleam"
+              : "default";
 
   // Learn helpers
   const activeMod = MODULES.find((m) => m.id === activeModId) || MODULES[0];
@@ -1298,7 +1397,8 @@ export default function PlatformAppPage() {
   };
 
   const downloadSvg = (a: Achievement) => {
-    const blob = new Blob([buildVerticalBadgeSVG(a)], { type: "image/svg+xml;charset=utf-8" });
+    const isLocked = !prog.earnedBadgeIds.includes(a.id);
+    const blob = new Blob([buildVerticalBadgeSVG(a, isLocked)], { type: "image/svg+xml;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -1309,7 +1409,7 @@ export default function PlatformAppPage() {
   };
 
   const shareTextFor = (a: Achievement) =>
-    `Baru meraih badge ${a.rarity} "${a.title}" (+${RARITY_POINTS[a.rarity]} pts) di Excel Competency Platform!`;
+    `Baru meraih badge ${a.rarity} "${a.title}" (+${RARITY_POINTS[a.rarity]} pts) di FUNCEL : Learn Excel with Fun!`;
 
   const copyShareCaption = async (a: Achievement) => {
     try {
@@ -1372,12 +1472,10 @@ export default function PlatformAppPage() {
       >
         <div className="h-16 px-5 flex items-center justify-between border-b border-slate-200/70 dark:border-slate-700/60">
           <Link href="/" className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-light to-violetx-light text-white font-black flex items-center justify-center text-sm shadow-sm">
-              E
-            </div>
+            <FuncelLogo className="w-8 h-8 rounded-lg shadow-sm" />
             <div>
-              <div className="text-sm font-extrabold leading-none">EXCEL / GRID</div>
-              <div className="text-[10px] text-slate-500">Baseline v1.0</div>
+              <div className="text-sm font-extrabold leading-none">FUNCEL</div>
+              <div className="text-[10px] text-slate-500">Learn Excel with Fun</div>
             </div>
           </Link>
           <button
@@ -2349,7 +2447,7 @@ export default function PlatformAppPage() {
             <div className="space-y-5">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <h1 className="text-xl sm:text-2xl font-black">Koleksi 29 Achievement Witty</h1>
+                  <h1 className="text-xl sm:text-2xl font-black">Koleksi {ACHIEVEMENTS.length} Achievement Witty</h1>
                   <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
                     {earnedList.length} / {ACHIEVEMENTS.length} terbuka · {earnedPoints} pts · Klik kartu untuk preview 3D tilt, Download &amp; Share.
                   </p>
@@ -2554,10 +2652,10 @@ export default function PlatformAppPage() {
                 <div>
                   <h2 className="text-base font-extrabold">Avatar Frame Eksklusif</h2>
                   <p className="text-xs text-slate-500">
-                    Frame animasi hanya terbuka otomatis bila kamu sudah meraih badge Mythical yang sesuai.
+                    Frame animasi terbuka otomatis saat kamu meraih badge Legendary (elegan &amp; halus) atau Mythical (efek elemen penuh).
                   </p>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {[
                     {
                       key: "default" as AvatarFrame,
@@ -2566,16 +2664,34 @@ export default function PlatformAppPage() {
                       req: "Tersedia untuk semua akun",
                     },
                     {
+                      key: "frame-gold-halo" as AvatarFrame,
+                      label: "Golden Halo Ring ✨",
+                      unlocked: ownsGoldHalo,
+                      req: 'Legendary: "Konsultan Tarif Mahal"',
+                    },
+                    {
+                      key: "frame-amber-prism" as AvatarFrame,
+                      label: "Amber Prism Rim 💎",
+                      unlocked: ownsAmberPrism,
+                      req: 'Legendary: "Dewa Dashboard & Pivot"',
+                    },
+                    {
+                      key: "frame-solar-gleam" as AvatarFrame,
+                      label: "Solar Crown Gleam 👑",
+                      unlocked: ownsSolarGleam,
+                      req: 'Legendary: "Anak Emas Spreadsheet"',
+                    },
+                    {
                       key: "frame-purple-flame" as AvatarFrame,
                       label: "Purple Flame 🔥",
                       unlocked: ownsPurpleFlame,
-                      req: 'Raih Mythical "Kembaran Albert Einstein"',
+                      req: 'Mythical: "Kembaran Albert Einstein"',
                     },
                     {
                       key: "frame-glitch-ice" as AvatarFrame,
                       label: "Glitch Ice 🧊",
                       unlocked: ownsGlitchIce,
-                      req: 'Raih Mythical "Penguasa Tahta Excel"',
+                      req: 'Mythical: "Penguasa Tahta Excel"',
                     },
                   ].map((f) => (
                     <button
@@ -2787,30 +2903,118 @@ export default function PlatformAppPage() {
               </button>
             </div>
 
-            <BadgeCardStage badge={selectedAch} />
+            <BadgeCardStage badge={selectedAch} isLocked={!prog.earnedBadgeIds.includes(selectedAch.id)} />
 
-            {(selectedAch.id === "a12" || selectedAch.id === "a27") && (
-              <div className="p-3.5 rounded-2xl bg-gradient-to-r from-purple-50/80 to-indigo-50/80 dark:from-purple-950/40 dark:to-slate-900/60 border border-purple-200/80 dark:border-purple-800/60 flex items-center gap-4">
+            {selectedAch.frameId && (
+              <div
+                className={`p-3.5 rounded-2xl border flex items-center gap-4 ${
+                  selectedAch.rarity === "Mythical"
+                    ? "bg-gradient-to-r from-purple-50/80 to-indigo-50/80 dark:from-purple-950/40 dark:to-slate-900/60 border-purple-200/80 dark:border-purple-800/60"
+                    : "bg-gradient-to-r from-amber-50/80 to-yellow-50/80 dark:from-amber-950/30 dark:to-slate-900/60 border-amber-300/80 dark:border-amber-700/60"
+                }`}
+              >
                 <AvatarWithFrame
                   initials={displayInitials}
-                  frame={selectedAch.id === "a27" ? "frame-glitch-ice" : "frame-purple-flame"}
+                  frame={selectedAch.frameId}
                   size="sm"
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="text-[11px] font-black uppercase tracking-wide text-purple-600 dark:text-purple-300">
-                    Reward Eksklusif: Animated Avatar Frame
+                  <div
+                    className={`text-[11px] font-black uppercase tracking-wide ${
+                      selectedAch.rarity === "Mythical"
+                        ? "text-purple-600 dark:text-purple-300"
+                        : "text-amber-700 dark:text-amber-300"
+                    }`}
+                  >
+                    Reward {selectedAch.rarity}: Animated Avatar Frame
                   </div>
-                  <div className="text-xs font-bold">
-                    {selectedAch.id === "a27" ? "Glitch Ice Frame" : "Purple Flame Frame"}
-                  </div>
+                  <div className="text-xs font-bold">{selectedAch.frameLabel || selectedAch.frameId}</div>
                   <div className="text-[11px] text-slate-500">
                     {prog.earnedBadgeIds.includes(selectedAch.id)
                       ? "Sudah terbuka! Aktifkan di halaman Profile."
-                      : "Terkunci — raih badge Mythical ini untuk membuka frame."}
+                      : `Terkunci — raih badge ${selectedAch.rarity} ini untuk membuka frame.`}
                   </div>
                 </div>
               </div>
             )}
+
+            {/* Dual Unlock Guide: Steps Checklist OR 0-100% Progress Bar */}
+            {(() => {
+              const isUnlocked = prog.earnedBadgeIds.includes(selectedAch.id);
+              if (selectedAch.unlockMode === "steps") {
+                const steps = selectedAch.unlockSteps || ["Selesaikan tantangan terkait di dalam platform."];
+                return (
+                  <div className="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700/70 space-y-2">
+                    <div className="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                      <span>{isUnlocked ? "✓ Cara Perolehan (Selesai)" : "Panduan Membuka Badge"}</span>
+                      <span className={isUnlocked ? "text-emerald-600 dark:text-emerald-400" : "text-brand-light"}>
+                        {isUnlocked ? "Terbuka" : `${steps.length} langkah`}
+                      </span>
+                    </div>
+                    <ol className="space-y-1.5 text-xs text-slate-700 dark:text-slate-200">
+                      {steps.map((st, idx) => (
+                        <li key={idx} className="flex items-start gap-2">
+                          <span
+                            className={`mt-0.5 w-4 h-4 rounded-full shrink-0 flex items-center justify-center text-[10px] font-black ${
+                              isUnlocked
+                                ? "bg-emerald-500 text-white"
+                                : "bg-indigo-100 dark:bg-indigo-900/60 text-brand-light"
+                            }`}
+                          >
+                            {isUnlocked ? "✓" : idx + 1}
+                          </span>
+                          <span className={isUnlocked ? "line-through text-slate-400" : ""}>{st}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                );
+              }
+              const target = Math.max(1, selectedAch.progressTarget || 1);
+              let current = 0;
+              if (selectedAch.progressKey === "modules_solved") {
+                current = prog.solvedModules.length;
+              } else if (selectedAch.progressKey === "projects_passed") {
+                current = prog.completedProjects.length;
+              } else if (selectedAch.progressKey === "streak_days") {
+                current = prog.streakDays;
+              } else if (selectedAch.progressKey === "badges_earned") {
+                current = earnedList.length;
+              } else if (selectedAch.progressKey === "points_total") {
+                current = earnedPoints;
+              } else if (selectedAch.progressKey === "lb_rank") {
+                current = prog.lbOptIn ? 1 : 0;
+              }
+              const pct = isUnlocked ? 100 : Math.min(100, Math.round((current / target) * 100));
+              return (
+                <div className="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700/70 space-y-2">
+                  <div className="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                    <span>Progres Menuju Badge</span>
+                    <span className={isUnlocked ? "text-emerald-600 dark:text-emerald-400" : "text-brand-light"}>
+                      {pct}%
+                    </span>
+                  </div>
+                  <div className="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${
+                        isUnlocked
+                          ? "bg-emerald-500"
+                          : "bg-gradient-to-r from-brand-light to-violetx-light"
+                      }`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                  <div className="text-[11px] text-slate-500 flex items-center justify-between">
+                    <span>
+                      {isUnlocked
+                        ? "Target tercapai!"
+                        : `${Math.min(current, target)} / ${target} ${selectedAch.progressUnit || ""}`.trim()}
+                    </span>
+                    {!isUnlocked && <span className="font-semibold">Tersimpan otomatis</span>}
+                  </div>
+                </div>
+              );
+            })()}
 
             <button
               onClick={() => toggleHighlight(selectedAch.id)}
