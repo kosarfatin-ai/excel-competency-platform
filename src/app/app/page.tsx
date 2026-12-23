@@ -275,136 +275,265 @@ interface VisualExampleSpec {
   explanation: string;
 }
 
-function getModuleVisualExample(mod: { id: string; functions: string[]; title: string }): VisualExampleSpec {
-  const fns = mod.functions.map((f) => f.toUpperCase()).join(" ");
-  if (fns.includes("SUMIFS") || fns.includes("SUMIF")) {
-    return {
-      columns: ["Kota", "Status", "Omzet (Rp)"],
-      rows: [
-        ["Jakarta", "Paid", 4200000],
-        ["Bandung", "Paid", 6800000],
-        ["Jakarta", "Pending", 1500000],
-        ["Jakarta", "Paid", 2600000],
-      ],
-      formula: '=SUMIFS(C2:C5, A2:A5, "Jakarta", B2:B5, "Paid")',
-      resultCell: "D2",
-      resultValue: "6.800.000",
-      explanation: "Menjumlahkan baris 2 & 5 saja (Jakarta + Paid): 4.200.000 + 2.600.000 = 6.800.000.",
-    };
+/** Smart Excel-style cell/range insertion:
+ *  - Replaces trailing cell/range if user immediately drags a new range (prevents B2:B4C2:C4).
+ *  - Appends if user typed an operator/separator like =, (, ,, +, -, *, /, &, ;, :, etc.
+ */
+function insertSmartCellRef(prev: string, newRef: string): string {
+  const trimmed = prev.trimEnd();
+  if (!trimmed) return `=${newRef}`;
+  if (/\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+)?$/i.test(trimmed)) {
+    return trimmed.replace(/\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+)?$/i, newRef);
   }
-  if (fns.includes("COUNTIFS") || fns.includes("COUNTIF")) {
-    return {
-      columns: ["Kota", "Status", "Order"],
-      rows: [
-        ["Jakarta", "Paid", "ORD-01"],
-        ["Jakarta", "Pending", "ORD-02"],
-        ["Bandung", "Paid", "ORD-03"],
-        ["Jakarta", "Paid", "ORD-04"],
-      ],
-      formula: '=COUNTIFS(A2:A5, "Jakarta", B2:B5, "Paid")',
-      resultCell: "D2",
-      resultValue: "2",
-      explanation: "Hanya baris 2 dan baris 5 yang memenuhi kedua syarat (Jakarta & Paid) = 2 order.",
-    };
-  }
-  if (fns.includes("AVERAGEIFS") || fns.includes("AVERAGEIF") || fns.includes("AVERAGE")) {
-    return {
-      columns: ["Tim", "Status", "Skor"],
-      rows: [
-        ["Sales", "Aktif", 80],
-        ["Sales", "Aktif", 90],
-        ["Sales", "Trial", 0],
-        ["HR", "Aktif", 75],
-      ],
-      formula: '=AVERAGEIFS(C2:C5, A2:A5, "Sales", B2:B5, "Aktif")',
-      resultCell: "D2",
-      resultValue: "85",
-      explanation: "Rata-rata khusus Sales Aktif: (80 + 90) ÷ 2 = 85. Baris Trial (0) tidak ikut dihitung.",
-    };
-  }
-  if (fns.includes("XLOOKUP") || fns.includes("VLOOKUP") || fns.includes("INDEX")) {
-    return {
-      columns: ["SKU", "Produk", "Harga (Rp)"],
-      rows: [
-        ["A-01", "Kopi Susu", 18000],
-        ["A-02", "Matcha", 24000],
-        ["A-03", "Granola", 32000],
-        ["A-02", "(Cari?)", "—"],
-      ],
-      formula: '=XLOOKUP("A-02", A2:A4, C2:C4)',
-      resultCell: "D5",
-      resultValue: "24.000",
-      explanation: 'Mencari kode "A-02" di kolom A lalu mengambil harganya di kolom C → 24.000.',
-    };
-  }
-  if (fns.includes("TRIM") || fns.includes("PROPER") || fns.includes("UPPER") || fns.includes("LOWER") || fns.includes("LEFT") || fns.includes("MID") || fns.includes("RIGHT")) {
-    return {
-      columns: ["Nama Mentah", "Kode", "Kota"],
-      rows: [
-        ["  budi  santoso ", "INV-JKT-01", "jakarta"],
-        ["ANI   WIJAYA", "INV-BDG-02", "BANDUNG"],
-        ["  citra", "INV-SBY-03", "sUrAbAyA"],
-      ],
-      formula: "=PROPER(TRIM(A2))",
-      resultCell: "D2",
-      resultValue: "Budi Santoso",
-      explanation: "TRIM menghapus spasi berlebih di awal/akhir/tengah, lalu PROPER merapikan huruf kapital tiap kata.",
-    };
-  }
-  if (fns.includes("IFERROR")) {
-    return {
-      columns: ["Omzet", "Target", "Rasio"],
-      rows: [
-        [150000, 100000, "150%"],
-        [80000, 0, "#DIV/0!"],
-        [90000, 100000, "90%"],
-      ],
-      formula: "=IFERROR(A3/B3, 0)",
-      resultCell: "D3",
-      resultValue: "0",
-      explanation: "Saat pembagi B3 bernilai 0, IFERROR menangkap #DIV/0! dan menampilkan angka aman 0.",
-    };
-  }
-  if (fns.includes("IF(") || fns.includes("IFS") || fns.includes("IF")) {
-    return {
-      columns: ["Nama", "Nilai", "Status?"],
-      rows: [
-        ["Rina", 84, "Lulus"],
-        ["Dimas", 62, "Remedial"],
-        ["Sari", 75, "Lulus"],
-      ],
-      formula: '=IF(B2>=70, "Lulus", "Remedial")',
-      resultCell: "D2",
-      resultValue: "Lulus",
-      explanation: 'Karena nilai B2 (84) ≥ 70 maka hasilnya "Lulus". Untuk baris 3 (62) hasilnya "Remedial".',
-    };
-  }
-  if (fns.includes("SUM")) {
-    return {
-      columns: ["Item", "Qty", "Subtotal (Rp)"],
-      rows: [
-        ["Buku", 2, 50000],
-        ["Pulpen", 5, 25000],
-        ["Map", 3, 45000],
-      ],
-      formula: "=SUM(C2:C4)",
-      resultCell: "D2",
-      resultValue: "120.000",
-      explanation: "Menjumlahkan ketiga baris subtotal: 50.000 + 25.000 + 45.000 = 120.000.",
-    };
-  }
-  return {
+  return `${prev}${newRef}`;
+}
+
+const MODULE_VISUAL_EXAMPLES: Record<string, VisualExampleSpec> = {
+  M01: {
+    columns: ["Produk", "Harga (Rp)", "Pajak ($C$1)"],
+    rows: [
+      ["Kopi", 20000, "11%"],
+      ["Teh", 15000, "11%"],
+      ["Roti", 30000, "11%"],
+    ],
+    formula: "=B2*$C$2",
+    resultCell: "D2",
+    resultValue: "2.200",
+    explanation: "Tanda $ mengunci sel tarif pajak C2 agar saat rumus disalin ke baris 3 & 4, pengalinya tidak ikut bergeser.",
+  },
+  M02: {
+    columns: ["Item", "Qty", "Subtotal (Rp)"],
+    rows: [
+      ["Buku", 2, 50000],
+      ["Pulpen", 5, 25000],
+      ["Map", 3, 45000],
+    ],
+    formula: "=SUM(C2:C4)",
+    resultCell: "D2",
+    resultValue: "120.000",
+    explanation: "Menjumlahkan ketiga baris subtotal: 50.000 + 25.000 + 45.000 = 120.000.",
+  },
+  M03: {
+    columns: ["Kota", "Status", "Omzet (Rp)"],
+    rows: [
+      ["Jakarta", "Paid", 4200000],
+      ["Bandung", "Paid", 6800000],
+      ["Jakarta", "Pending", 1500000],
+      ["Jakarta", "Paid", 2600000],
+    ],
+    formula: '=SUMIFS(C2:C5, A2:A5, "Jakarta", B2:B5, "Paid")',
+    resultCell: "D2",
+    resultValue: "6.800.000",
+    explanation: "Menjumlahkan baris 2 & 5 saja (Jakarta + Paid): 4.200.000 + 2.600.000 = 6.800.000.",
+  },
+  M04: {
+    columns: ["Nama", "Nilai", "Absen"],
+    rows: [
+      ["Rina", 84, 0],
+      ["Dimas", 62, 2],
+      ["Sari", 75, 1],
+    ],
+    formula: '=IF(AND(B2>=70, C2<=2), "Lulus", "Remedial")',
+    resultCell: "D2",
+    resultValue: "Lulus",
+    explanation: 'Nilai Rina (84 ≥ 70) dan absen (0 ≤ 2) memenuhi syarat AND sehingga hasilnya "Lulus".',
+  },
+  M05: {
+    columns: ["SKU", "Produk", "Harga (Rp)"],
+    rows: [
+      ["A-01", "Kopi Susu", 18000],
+      ["A-02", "Matcha", 24000],
+      ["A-03", "Granola", 32000],
+    ],
+    formula: '=XLOOKUP("A-02", A2:A4, C2:C4)',
+    resultCell: "D2",
+    resultValue: "24.000",
+    explanation: 'Mencari kode "A-02" di kolom A lalu mengembalikan harga sebarisnya di kolom C (24.000).',
+  },
+  M06: {
+    columns: ["Nama Mentah", "Kode SKU", "Kota"],
+    rows: [
+      ["  budi  santoso ", "INV-JKT-01", "jakarta"],
+      ["ANI   WIJAYA", "INV-BDG-02", "BANDUNG"],
+      ["  citra", "INV-SBY-03", "sUrAbAyA"],
+    ],
+    formula: "=PROPER(TRIM(A2))",
+    resultCell: "D2",
+    resultValue: "Budi Santoso",
+    explanation: "TRIM membersihkan spasi berlebih, lalu PROPER mengubah huruf awal tiap kata menjadi kapital.",
+  },
+  M07: {
+    columns: ["Nama Depan", "Belakang", "Email Kode"],
+    rows: [
+      ["Budi", "Santoso", "budi@funcel.id"],
+      ["Sari", "Lestari", "sari@funcel.id"],
+      ["Raka", "Pratama", "raka@funcel.id"],
+    ],
+    formula: '=TEXTJOIN(" ", TRUE, A2, B2)',
+    resultCell: "D2",
+    resultValue: "Budi Santoso",
+    explanation: 'TEXTJOIN menggabungkan beberapa sel teks dengan pemisah spasi " " secara otomatis.',
+  },
+  M08: {
+    columns: ["Tgl Kirim", "Tgl Terima", "Libur"],
+    rows: [
+      ["2026-10-02", "2026-10-05", 0],
+      ["2026-10-05", "2026-10-09", 1],
+      ["2026-10-12", "2026-10-16", 0],
+    ],
+    formula: "=NETWORKDAYS(A2, B2)",
+    resultCell: "D2",
+    resultValue: "2 hari",
+    explanation: "Menghitung hari kerja bersih dari Jumat (2 Okt) ke Senin (5 Okt) tanpa menghitung Sabtu & Minggu.",
+  },
+  M09: {
+    columns: ["Omzet", "Target", "Rasio Mentah"],
+    rows: [
+      [150000, 100000, "150%"],
+      [80000, 0, "#DIV/0!"],
+      [90000, 100000, "90%"],
+    ],
+    formula: "=IFERROR(A3/B3, 0)",
+    resultCell: "D2",
+    resultValue: "0",
+    explanation: "Saat pembagi B3 bernilai 0, IFERROR menangkap #DIV/0! dan menggantinya menjadi angka aman 0.",
+  },
+  M10: {
+    columns: ["Kota", "Skor", "Batas Lulus"],
+    rows: [
+      ["Jakarta", 88, 75],
+      ["Bandung", 62, 75],
+      ["Surabaya", 91, 75],
+    ],
+    formula: "=B2>=$C$2",
+    resultCell: "D2",
+    resultValue: "TRUE (Hijau)",
+    explanation: "Custom Conditional Formatting mewarnai baris otomatis menjadi hijau jika skor ≥ batas lulus (75).",
+  },
+  M11: {
+    columns: ["Bulan", "Target (jt)", "Aktual (jt)"],
+    rows: [
+      ["Okt", 100, 112],
+      ["Nov", 110, 105],
+      ["Des", 120, 138],
+    ],
+    formula: "=C2/B2",
+    resultCell: "D2",
+    resultValue: "112%",
+    explanation: "Rasio pencapaian aktual vs target (112 ÷ 100) untuk menjadi nilai utama di KPI Card & Combo Chart.",
+  },
+  M12: {
+    columns: ["Wilayah", "Kategori", "Omzet (Rp)"],
+    rows: [
+      ["Barat", "Snack", 1200000],
+      ["Barat", "Beverage", 800000],
+      ["Timur", "Snack", 1500000],
+    ],
+    formula: "=SUM(C2:C4)",
+    resultCell: "D2",
+    resultValue: "3.500.000",
+    explanation: "Dasar agregasi PivotTable: mengelompokkan total omzet per Wilayah dan Kategori dengan filter Slicer.",
+  },
+  M13: {
+    columns: ["Origin \ Dest", "SBY", "MDN"],
+    rows: [
+      ["JKT", 25000, 42000],
+      ["BDG", 28000, 45000],
+      ["SMG", 19000, 38000],
+    ],
+    formula: '=INDEX(B2:C4, MATCH("BDG", A2:A4, 0), MATCH("MDN", B1:C1, 0))',
+    resultCell: "D2",
+    resultValue: "45.000",
+    explanation: 'MATCH ganda mencari baris "BDG" (2) dan kolom "MDN" (2), lalu INDEX mengambil tarif 45.000.',
+  },
+  M14: {
+    columns: ["Omzet", "Margin %", "Tipe"],
+    rows: [
+      [15000000, "34%", "B2B"],
+      [6000000, "18%", "Retail"],
+      [12000000, "28%", "B2B"],
+    ],
+    formula: '=IF(AND(A2>=10000000, B2>=0.3), "Prioritas", IF(A2>=10000000, "Pantau", "Standar"))',
+    resultCell: "D2",
+    resultValue: "Prioritas",
+    explanation: 'Nested IF mengevaluasi syarat omzet dan margin bertingkat; baris 2 lolos kedua syarat → "Prioritas".',
+  },
+  M15: {
+    columns: ["Produk", "Kota", "Status"],
+    rows: [
+      ["Kopi", "Jakarta", "Paid"],
+      ["Teh", "Bandung", "Pending"],
+      ["Roti", "Jakarta", "Paid"],
+    ],
+    formula: '=FILTER(A2:C4, B2:B4="Jakarta")',
+    resultCell: "D2",
+    resultValue: "Kopi, Roti",
+    explanation: "Dynamic array FILTER otomatis memunculkan semua baris yang memenuhi kriteria kota Jakarta.",
+  },
+  M16: {
     columns: ["Produk", "Qty", "Harga (Rp)"],
     rows: [
       ["Kopi", 4, 18000],
       ["Teh", 3, 15000],
       ["Roti", 2, 22000],
     ],
-    formula: "=SUM(C2:C4)",
+    formula: "=SUMPRODUCT(B2:B4, C2:C4)",
     resultCell: "D2",
-    resultValue: "55.000",
-    explanation: "Contoh hasil kalkulasi langsung dari kolom C (18.000 + 15.000 + 22.000 = 55.000).",
-  };
+    resultValue: "161.000",
+    explanation: "Mengalikan tiap Qty × Harga lalu langsung menjumlahkannya: 72.000 + 45.000 + 44.000 = 161.000.",
+  },
+  M17: {
+    columns: ["Order_ID", "Dept Mentah", "Nominal"],
+    rows: [
+      ["PQ-01", "  sales ", 500000],
+      ["PQ-02", "FINANCE", 750000],
+      ["PQ-03", "sales  ", 300000],
+    ],
+    formula: "=PROPER(TRIM(B2))",
+    resultCell: "D2",
+    resultValue: "Sales",
+    explanation: "Tahap transformasi Power Query (Trim + Capitalize Each Word) agar kategori tidak terpecah saat Refresh.",
+  },
+  M18: {
+    columns: ["KPI", "Q3", "Q4"],
+    rows: [
+      ["Revenue", 420, 510],
+      ["Margin %", "29%", "33%"],
+      ["Retention", "88%", "92%"],
+    ],
+    formula: "=C2-B2",
+    resultCell: "D2",
+    resultValue: "+90",
+    explanation: "Delta perubahan antar kuartal (+90) ditampilkan sebagai indikator tren naik di KPI Card dashboard.",
+  },
+  M19: {
+    columns: ["Harga", "Unit", "Margin %"],
+    rows: [
+      [50000, 1200, "28%"],
+      [55000, 1100, "32%"],
+      [60000, 980, "36%"],
+    ],
+    formula: "=A2*B2",
+    resultCell: "D2",
+    resultValue: "60.000.000",
+    explanation: "Model Revenue dasar untuk diuji dengan Goal Seek (mencari harga jual) atau Data Table multi-skenario.",
+  },
+  M20: {
+    columns: ["Input A", "Input B", "Rumus Uji"],
+    rows: [
+      [100000, 20000, "=A2/B2"],
+      [80000, 0, "=A3/B3"],
+      [50000, "Err", "=A4+B4"],
+    ],
+    formula: "=ISERROR(A3/B3)",
+    resultCell: "D2",
+    resultValue: "TRUE",
+    explanation: "Langkah Formula Auditing: ISERROR mendeteksi baris mana yang memicu error sebelum laporan dikirim.",
+  },
+};
+
+function getModuleVisualExample(mod: { id: string; functions: string[]; title: string }): VisualExampleSpec {
+  return MODULE_VISUAL_EXAMPLES[mod.id] || MODULE_VISUAL_EXAMPLES.M02;
 }
 
 function defaultProgress(): UserProgress {
@@ -3966,7 +4095,7 @@ export default function PlatformAppPage() {
                           {(() => {
                             const ex = getModuleVisualExample(activeCurrMod);
                             const insertRef = (ref: string) => {
-                              setQuickSimFormula((prev) => (prev ? `${prev}${ref}` : `=${ref}`));
+                              setQuickSimFormula((prev) => insertSmartCellRef(prev, ref));
                               playUiClick();
                             };
                             return (
@@ -4186,7 +4315,7 @@ export default function PlatformAppPage() {
                               const ref = r1 === r2 && c1 === c2
                                 ? `${colLtr(c1)}${r1}`
                                 : `${colLtr(c1)}${r1}:${colLtr(c2)}${r2}`;
-                              setFormula((prev) => (prev ? `${prev}${ref}` : `=${ref}`));
+                              setFormula((prev) => insertSmartCellRef(prev, ref));
                               playUiClick();
                             }
                             setIsDraggingCells(false);
@@ -4204,7 +4333,7 @@ export default function PlatformAppPage() {
                                     return (
                                       <th
                                         key={`ltr-${ltr}`}
-                                        onClick={() => { setFormula((prev) => (prev ? `${prev}${rangeRef}` : `=${rangeRef}`)); playUiClick(); }}
+                                        onClick={() => { setFormula((prev) => insertSmartCellRef(prev, rangeRef)); playUiClick(); }}
                                         title={`Klik untuk menyisipkan range ${rangeRef}`}
                                         className="px-2.5 py-1 text-center font-extrabold text-[10px] border-b border-r last:border-r-0 border-slate-300 dark:border-slate-700 cursor-pointer hover:bg-indigo-200/70 dark:hover:bg-indigo-900/60"
                                       >
