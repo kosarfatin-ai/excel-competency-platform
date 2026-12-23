@@ -85,9 +85,36 @@ export default function LandingPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [formError, setFormError] = useState("");
+  const [introPhase, setIntroPhase] = useState<"visible" | "fading" | "done">("visible");
 
   useEffect(() => {
     document.title = "FUNCEL : Learn Excel with Fun";
+    try {
+      const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const seen = sessionStorage.getItem("funcel_intro_seen") === "1";
+      if (reduced || seen) {
+        setIntroPhase("done");
+      } else {
+        const t1 = window.setTimeout(() => setIntroPhase("fading"), 950);
+        const t2 = window.setTimeout(() => {
+          setIntroPhase("done");
+          try {
+            sessionStorage.setItem("funcel_intro_seen", "1");
+          } catch {
+            // ignore
+          }
+        }, 1500);
+        return () => {
+          window.clearTimeout(t1);
+          window.clearTimeout(t2);
+        };
+      }
+    } catch {
+      setIntroPhase("done");
+    }
+  }, []);
+
+  useEffect(() => {
     try {
       const savedTheme = localStorage.getItem("excel_grid_theme");
       if (savedTheme === "dark") {
@@ -212,8 +239,49 @@ export default function LandingPage() {
     router.push("/app");
   };
 
+  const skipIntro = () => {
+    if (introPhase === "done") return;
+    setIntroPhase("fading");
+    window.setTimeout(() => {
+      setIntroPhase("done");
+      try {
+        sessionStorage.setItem("funcel_intro_seen", "1");
+      } catch {
+        // ignore
+      }
+    }, 320);
+  };
+
   return (
     <div className="min-h-screen flex flex-col">
+      {/* Smooth FUNCEL Logo Opening Splash (1x per session, click to skip) */}
+      {introPhase !== "done" && (
+        <div
+          onClick={skipIntro}
+          role="presentation"
+          className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-gradient-to-br from-[#F8FAFF] via-[#EEF2FF] to-[#F5F3FF] dark:from-[#060A16] dark:via-[#0B1220] dark:to-[#130B29] cursor-pointer select-none transition-all duration-500 ease-out ${
+            introPhase === "fading" ? "opacity-0 scale-105 pointer-events-none" : "opacity-100 scale-100"
+          }`}
+        >
+          <div className="relative flex flex-col items-center gap-4">
+            <div className="absolute -inset-10 rounded-full bg-indigo-500/20 dark:bg-indigo-500/30 blur-3xl animate-pulse pointer-events-none" />
+            <div className="relative transition-transform duration-700 ease-out scale-100">
+              <FuncelLogo className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl shadow-2xl shadow-indigo-500/35" />
+            </div>
+            <div className="relative text-center space-y-1">
+              <div className="text-2xl sm:text-3xl font-black tracking-[0.2em] text-slate-900 dark:text-white">
+                FUNCEL
+              </div>
+              <div className="text-xs sm:text-sm font-semibold tracking-wide text-slate-500 dark:text-slate-300">
+                Learn Excel with Fun
+              </div>
+            </div>
+            <div className="relative w-32 h-1 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden mt-1">
+              <div className="h-full w-full rounded-full bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-400 animate-pulse" />
+            </div>
+          </div>
+        </div>
+      )}
       {/* Sticky Responsive Navbar */}
       <header className="sticky top-0 z-30 border-b border-slate-200/70 dark:border-slate-700/60 bg-white/75 dark:bg-[#0B1220]/75 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
