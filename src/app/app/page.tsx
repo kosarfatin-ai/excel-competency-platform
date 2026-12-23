@@ -17,6 +17,7 @@ import {
   evaluateExerciseFormula,
   type FormulaDiagnosis,
 } from "@/data/learnExercises";
+import { generateProjectPack } from "@/data/projectGenerator";
 
 type RouteKey = "dashboard" | "competencies" | "learn" | "projects" | "achievements" | "leaderboard" | "profile";
 type AvatarFrame = "default" | AvatarFrameId;
@@ -1031,6 +1032,7 @@ export default function PlatformAppPage() {
   // Projects state
   const [projFilter, setProjFilter] = useState<"All" | "Intermediate" | "Advanced">("All");
   const [openProjectView, setOpenProjectView] = useState(false);
+  const [genProject, setGenProject] = useState<{ title: string; pct: number; step: string } | null>(null);
 
   // Achievements & 3D Tilt modal state
   const [achCat, setAchCat] = useState<string>("All");
@@ -1351,21 +1353,51 @@ export default function PlatformAppPage() {
       return;
     }
     if (!prog.activeProject) {
-      setProg((prev) => ({
-        ...prev,
-        activeProject: {
-          id: p.id,
-          startedAt: Date.now(),
-          remainingSec: p.durationMin * 60,
-          paused: false,
-          pauseCount: 0,
-          checkedTasks: [],
-          formulaInputs: {},
-          verifiedTasks: [],
-          aiDeclared: false,
-          attemptNumber: 1,
-        },
-      }));
+      const targetRows = p.level === "Advanced" ? "280–350 baris" : "140–180 baris";
+      setGenProject({ title: p.title, pct: 0, step: "Menyiapkan profil perusahaan fiksi unik..." });
+      const duration = 2300;
+      const startTs = performance.now();
+      const easeInOutCubic = (t: number) =>
+        t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+      const tick = (now: number) => {
+        const raw = Math.min(1, (now - startTs) / duration);
+        const pct = Math.round(easeInOutCubic(raw) * 100);
+        const step =
+          pct >= 96
+            ? "Dataset siap diunduh! Membuka workspace..."
+            : pct >= 62
+              ? `Menyusun ${targetRows} transaksi realistis...`
+              : pct >= 30
+                ? "Merancang storytelling & target KPI..."
+                : "Menyiapkan profil perusahaan fiksi unik...";
+        setGenProject({ title: p.title, pct, step });
+        if (raw < 1) {
+          window.requestAnimationFrame(tick);
+        } else {
+          setProg((prev) => ({
+            ...prev,
+            activeProject: {
+              id: p.id,
+              startedAt: Date.now(),
+              remainingSec: p.durationMin * 60,
+              paused: false,
+              pauseCount: 0,
+              checkedTasks: [],
+              formulaInputs: {},
+              verifiedTasks: [],
+              aiDeclared: false,
+              attemptNumber: 1,
+            },
+          }));
+          window.setTimeout(() => {
+            setGenProject(null);
+            setOpenProjectView(true);
+          }, 260);
+        }
+      };
+      window.requestAnimationFrame(tick);
+      return;
     }
     setOpenProjectView(true);
   };
@@ -2316,15 +2348,18 @@ export default function PlatformAppPage() {
                 );
                 const estScore = Math.max(0, earnedTaskPts - pausePenalty);
 
+                const userSeed = user?.email || user?.name || "guest-session";
+                const pack = generateProjectPack(activeProjectDef.id, userSeed);
+
                 const downloadStarterCSV = () => {
-                  const blob = new Blob([lab.csvFile], { type: "text/csv;charset=utf-8" });
+                  const blob = new Blob([pack.csvFile], { type: "text/csv;charset=utf-8" });
                   const url = URL.createObjectURL(blob);
                   const a = document.createElement("a");
                   a.href = url;
-                  a.download = `${activeProjectDef.id}_starter.csv`;
+                  a.download = `${activeProjectDef.id}_${pack.seedCode}.csv`;
                   a.click();
                   URL.revokeObjectURL(url);
-                  showToast(`Starter dataset ${activeProjectDef.code} diunduh (bisa langsung dibuka di Excel).`);
+                  showToast(`Dataset unik ${pack.companyName} (${pack.rowCount} baris) berhasil diunduh!`);
                 };
 
                 const verifyTaskFormula = (taskId: string) => {
@@ -2387,10 +2422,32 @@ export default function PlatformAppPage() {
                       <div className="text-xs font-bold text-brand-light">
                         {activeProjectDef.code} · {activeProjectDef.level} · Pass {activeProjectDef.pass} · Percobaan #{ap.attemptNumber || 1} (1 awal + 2 resubmisi)
                       </div>
-                      <h1 className="text-xl font-black">{activeProjectDef.title}</h1>
-                      <p className="text-xs text-slate-600 dark:text-slate-300 max-w-2xl">{activeProjectDef.brief}</p>
+                      <h1 className="text-xl font-black">{pack.storyTitle}</h1>
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-indigo-500/15 text-brand-light">
+                          Seed Unik: {pack.seedCode}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                          {pack.rowCount} baris data (.csv siap Excel)
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                          {pack.industry}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
+                        {pack.storyBackground}
+                      </p>
+                      <div className="p-3 rounded-xl bg-amber-50/80 dark:bg-amber-950/25 border border-amber-200/80 dark:border-amber-800/60 text-xs space-y-1.5 max-w-2xl">
+                        <div className="font-extrabold text-amber-800 dark:text-amber-200">Masalah Utama Perusahaan</div>
+                        <p className="text-slate-700 dark:text-slate-200 leading-relaxed">{pack.businessProblem}</p>
+                        <ul className="list-disc pl-4 text-[11px] text-slate-600 dark:text-slate-300 space-y-0.5">
+                          {pack.kpiTargets.map((k) => (
+                            <li key={k}>{k}</li>
+                          ))}
+                        </ul>
+                      </div>
                       <div className="text-[11px] font-semibold text-slate-500">
-                        Stakeholder: <strong className="text-slate-700 dark:text-slate-200">{lab.stakeholder}</strong>
+                        Stakeholder: <strong className="text-slate-700 dark:text-slate-200">{pack.stakeholderName}</strong> ({pack.stakeholderRole})
                       </div>
                     </div>
 
@@ -2405,9 +2462,50 @@ export default function PlatformAppPage() {
                     </div>
                   </div>
 
+                  {/* Live Preview Dataset Unik (15 dari ratusan baris) */}
+                  <div className="glass-card rounded-2xl p-4 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-sm font-extrabold">Pratinjau Dataset Unik — {pack.companyName}</h3>
+                        <p className="text-[11px] text-slate-500">
+                          Menampilkan 15 dari <strong>{pack.rowCount} baris</strong> data mentah unik khusus akunmu (Seed: <code>{pack.seedCode}</code>).
+                        </p>
+                      </div>
+                    </div>
+                    <div className="max-h-56 overflow-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-950">
+                      <table className="w-full text-[11px] font-mono border-collapse min-w-[680px]">
+                        <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10">
+                          <tr>
+                            <th className="px-2 py-1.5 text-center border-b border-r border-slate-200 dark:border-slate-700 text-slate-400">#</th>
+                            {pack.columns.map((col) => (
+                              <th
+                                key={col}
+                                className="px-2.5 py-1.5 text-left border-b border-r last:border-r-0 border-slate-200 dark:border-slate-700 font-sans font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap"
+                              >
+                                {col}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {pack.previewRows.map((row, rIdx) => (
+                            <tr key={rIdx} className={rIdx % 2 === 1 ? "bg-slate-50/60 dark:bg-slate-900/40" : ""}>
+                              <td className="px-2 py-1 text-center text-slate-400 border-b border-r border-slate-200/70 dark:border-slate-800">{rIdx + 1}</td>
+                              {row.map((cell, cIdx) => (
+                                <td key={cIdx} className="px-2.5 py-1 border-b border-r last:border-r-0 border-slate-200/70 dark:border-slate-800 whitespace-nowrap">
+                                  {typeof cell === "number" ? cell.toLocaleString("id-ID") : cell}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
                   <div className="flex flex-wrap gap-2">
                     <button onClick={downloadStarterCSV} className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm">
-                      ⬇ Download Starter Data (.CSV / Excel)
+                      ⬇ Download {pack.rowCount} Baris (.CSV / Excel)
                     </button>
                     <button onClick={toggleProjectPause} className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold glass-card">
                       {ap.paused ? "▶ Lanjutkan Sesi" : "⏸ Pause Sesi"}
@@ -3107,6 +3205,36 @@ export default function PlatformAppPage() {
                 {authMode === "signup" ? "Daftar & Mulai dari 0% →" : "Masuk →"}
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Dynamic Project Case Generation Overlay (2-3s cubic ease-in-out UX) */}
+      {genProject && (
+        <div className="fixed inset-0 z-[90] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="glass-card rounded-3xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-500 text-white flex items-center justify-center text-2xl shadow-lg animate-pulse">
+              ⚙️
+            </div>
+            <div className="space-y-1">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-brand-light">
+                Generating Unique Case
+              </div>
+              <h3 className="text-base font-black">{genProject.title}</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-300">{genProject.step}</p>
+            </div>
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-[11px] font-mono font-bold">
+                <span className="text-slate-500">Seed per akun</span>
+                <span className="text-brand-light tabular-nums">{genProject.pct}%</span>
+              </div>
+              <div className="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-purple-500 to-emerald-400"
+                  style={{ width: `${genProject.pct}%` }}
+                />
+              </div>
+            </div>
           </div>
         </div>
       )}
