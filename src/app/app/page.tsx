@@ -21,6 +21,7 @@ import { generateProjectPack } from "@/data/projectGenerator";
 import {
   consumeOAuthSession,
   fetchCloudLeaderboard,
+  fetchCloudUserSnapshot,
   isSupabaseConfigured,
   syncCloudUserSnapshot,
   type CloudSession,
@@ -1545,7 +1546,7 @@ export default function PlatformAppPage() {
   useEffect(() => {
     document.title = "FUNCEL : Learn Excel with Fun";
     try {
-      const savedSess = sessionStorage.getItem("funcel_cloud_session");
+      const savedSess = localStorage.getItem("funcel_cloud_session");
       if (savedSess) setCloudSession(JSON.parse(savedSess) as CloudSession);
     } catch {
       // ignore
@@ -1554,7 +1555,7 @@ export default function PlatformAppPage() {
       if (!cloud) return;
       setCloudSession(cloud);
       try {
-        sessionStorage.setItem("funcel_cloud_session", JSON.stringify(cloud));
+        localStorage.setItem("funcel_cloud_session", JSON.stringify(cloud));
       } catch {
         // ignore
       }
@@ -1787,8 +1788,10 @@ export default function PlatformAppPage() {
     setEditName("");
     setProg(defaultProgress());
     setOpenProjectView(false);
+    setCloudSession(null);
     try {
       localStorage.removeItem(USER_KEY);
+      localStorage.removeItem("funcel_cloud_session");
     } catch {
       // ignore
     }
@@ -2136,7 +2139,153 @@ export default function PlatformAppPage() {
     showToast("Caption disalin — siap ditempel di Instagram / TikTok!");
   };
 
-  // Sync current registered user snapshot to Supabase for global Leaderboard
+  // Restore user profile & progress from Supabase on login / new device (union merge — zero progress loss!)
+  const cloudHydratedRef = useRef<string>("");
+  useEffect(() => {
+    if (!cloudSession || !isRegistered) return;
+    if (cloudHydratedRef.current === cloudSession.userId) return;
+    cloudHydratedRef.current = cloudSession.userId;
+    fetchCloudUserSnapshot(cloudSession).then((snap) => {
+      if (!snap) return;
+      if (snap.profile) {
+        const p = snap.profile;
+        if (p.display_name && p.display_name.trim().length >= 2) {
+          setUser((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  name: p.display_name || prev.name,
+                  initials: p.initials || getInitials(p.display_name || prev.name),
+                }
+              : prev
+          );
+          setEditName(p.display_name);
+        }
+      }
+      if (snap.progress || snap.profile) {
+        const g = snap.progress || {};
+        const p = snap.profile || {};
+        setProg((prev) => {
+          const mergeArr = (a: string[] = [], b: string[] = []) => Array.from(new Set([...a, ...b]));
+          const mergedParts: Record<string, number[]> = { ...prev.completedModuleParts };
+          if (g.completed_module_parts) {
+            for (const [k, v] of Object.entries(g.completed_module_parts)) {
+              if (Array.isArray(v)) {
+                mergedParts[k] = Array.from(new Set([...(mergedParts[k] || []), ...v]));
+              }
+            }
+          }
+          const projMap = new Map<string, { id: string; score: number; completedAt: string }>();
+          for (const pr of [...(g.completed_projects || []), ...prev.completedProjects]) {
+            const existing = projMap.get(pr.id);
+            if (!existing || pr.score >= existing.score) projMap.set(pr.id, pr);
+          }
+          return {
+            ...prev,
+            completedModuleParts: mergedParts,
+            solvedModules: mergeArr(prev.solvedModules, g.solved_modules || []),
+            completedLearnIds: mergeArr(prev.completedLearnIds, g.completed_learn_ids || []),
+            masteredModuleIds: mergeArr(prev.masteredModuleIds, g.mastered_module_ids || []),
+            frameEquipHistory: Array.from(
+              new Map(
+                [
+                  ...(prev.frameEquipHistory || []),
+                  ...(Array.isArray(g.frame_equip_history)
+                    ? g.frame_equip_history.map((item) =>
+                        typeof item === "string"
+                          ? { frameId: item, date: new Date().toISOString().slice(0, 10) }
+                          : item
+                      )
+                    : []),
+                ].map((x) => [x.frameId, x])
+              ).values()
+            ),
+            completedProjects: Array.from(projMap.values()),
+            earnedBadgeIds: mergeArr(prev.earnedBadgeIds, g.earned_badge_ids || []),
+            streakDays: Math.max(prev.streakDays, g.streak_days || 0),
+            highlighted: prev.highlighted.length > 0 ? prev.highlighted : (p.highlighted_badges || []).slice(0, 3),
+            lbOptIn: typeof p.lb_opt_in === "boolean" ? p.lb_opt_in : prev.lbOptIn,
+            excelVer: p.excel_ver || prev.excelVer,
+            frame:
+              prev.frame !== "default"
+                ? prev.frame
+                : ((p.avatar_frame as AvatarFrame) || "default"),
+          };
+        });
+      }
+    });
+  }, [cloudSession, isRegistered]);
+
+  // Centralized Auto-Unlock Evaluator for all real-data-backed badges (zero fake unlocks for BLOCKED telemetry badges!)
+  useEffect(() => {
+    if (!isRegistered) return;
+    const toUnlock: string[] = [];
+    const earnedSet = new Set(prog.earnedBadgeIds);
+    const masteredSet = new Set(prog.masteredModuleIds || []);
+    const equipHist = new Set((prog.frameEquipHistory || []).map((x) => x.frameId));
+
+    // 1. Existing a1-a39 badges with real progressKey metrics
+    for (const a of ACHIEVEMENTS) {
+      if (earnedSet.has(a.id)) continue;
+      if (a.progressKey && a.progressTarget && a.progressTarget > 0) {
+        let cur = 0;
+        if (a.progressKey === "modules_solved") cur = Math.max(prog.solvedModules.length, masteredSet.size);
+        else if (a.progressKey === "projects_passed") cur = prog.completedProjects.length;
+        else if (a.progressKey === "streak_days") cur = prog.streakDays;
+        else if (a.progressKey === "points_total") cur = earnedPoints;
+        else if (a.progressKey === "badges_earned") cur = prog.earnedBadgeIds.length;
+        if (cur >= a.progressTarget) toUnlock.push(a.id);
+      }
+    }
+
+    // 2. Ready Expansion badges (a40, a50, a52, a56)
+    if (!earnedSet.has("a40") && CORE_SIX_MODULE_IDS.every((mid) => masteredSet.has(mid))) {
+      toUnlock.push("a40");
+    }
+    if (!earnedSet.has("a52") && masteredSet.size >= FULL_CURRICULUM_MODULE_COUNT) {
+      toUnlock.push("a52");
+    }
+    if (!earnedSet.has("a50") && equipHist.size >= 3) {
+      toUnlock.push("a50");
+    }
+    const legIds = ["a40", "a41", "a42", "a43", "a44", "a45", "a46", "a47", "a48", "a49", "a50", "a51"];
+    if (!earnedSet.has("a56") && legIds.every((id) => earnedSet.has(id))) {
+      toUnlock.push("a56");
+    }
+
+    if (toUnlock.length > 0) {
+      setProg((prev) => {
+        const nextSet = new Set(prev.earnedBadgeIds);
+        let changed = false;
+        for (const id of toUnlock) {
+          if (!nextSet.has(id)) {
+            nextSet.add(id);
+            changed = true;
+          }
+        }
+        return changed ? { ...prev, earnedBadgeIds: Array.from(nextSet) } : prev;
+      });
+      const firstBadge = ALL_ACHIEVEMENTS.find((x) => x.id === toUnlock[0]);
+      if (firstBadge) {
+        showToast(
+          toUnlock.length === 1
+            ? `🏆 Badge baru terbuka otomatis: ${firstBadge.title}!`
+            : `🏆 ${toUnlock.length} badge baru terbuka otomatis! Cek menu Achievements.`
+        );
+      }
+    }
+  }, [
+    isRegistered,
+    prog.solvedModules.length,
+    prog.masteredModuleIds,
+    prog.completedProjects.length,
+    prog.streakDays,
+    prog.earnedBadgeIds,
+    prog.frameEquipHistory,
+    earnedPoints,
+  ]);
+
+  // Sync current registered user snapshot to Supabase for global Leaderboard & cross-device persistence
   useEffect(() => {
     if (!cloudSession || !isRegistered) return;
     const timer = setTimeout(() => {
@@ -2150,6 +2299,9 @@ export default function PlatformAppPage() {
         highlighted_badges: prog.highlighted,
         completed_module_parts: prog.completedModuleParts,
         solved_modules: prog.solvedModules,
+        completed_learn_ids: prog.completedLearnIds,
+        mastered_module_ids: prog.masteredModuleIds,
+        frame_equip_history: (prog.frameEquipHistory || []).map((x) => x.frameId),
         completed_projects: prog.completedProjects,
         earned_badge_ids: prog.earnedBadgeIds,
         streak_days: prog.streakDays,
@@ -4092,7 +4244,14 @@ export default function PlatformAppPage() {
                         key={f.key}
                         disabled={!unlocked}
                         onClick={() => {
-                          setProg((prev) => ({ ...prev, frame: f.key }));
+                          setProg((prev) => ({
+                            ...prev,
+                            frame: f.key,
+                            frameEquipHistory:
+                              f.key !== "default" && !(prev.frameEquipHistory || []).some((x) => x.frameId === f.key)
+                                ? [...(prev.frameEquipHistory || []), { frameId: f.key, date: new Date().toISOString().slice(0, 10) }]
+                                : prev.frameEquipHistory || [],
+                          }));
                           showToast(`Avatar frame diubah ke ${f.label}.`);
                         }}
                         className={`p-3.5 rounded-2xl border text-left transition flex items-center gap-3 ${
