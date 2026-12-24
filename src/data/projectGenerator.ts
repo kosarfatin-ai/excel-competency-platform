@@ -46,7 +46,7 @@ function createRng(seed: number): () => number {
   };
 }
 
-function pick<T>(rng: () => number, arr: readonly T[]): T {
+function pick&lt;T&gt;(rng: () => number, arr: readonly T[]): T {
   return arr[Math.floor(rng() * arr.length)];
 }
 
@@ -62,6 +62,40 @@ function csvEscape(v: string | number): string {
   const s = String(v);
   if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   return s;
+}
+
+
+function shuffleAndEnrichTable(
+  rng: () => number,
+  columns: string[],
+  rows: (string | number)[][],
+  extras: { header: string; gen: (r: () => number) => string | number }[]
+): { columns: string[]; rows: (string | number)[][] } {
+  const idxOrder = columns.map((_, i) => i).slice(1);
+  for (let i = idxOrder.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [idxOrder[i], idxOrder[j]] = [idxOrder[j], idxOrder[i]];
+  }
+  const extraCount = 1 + Math.floor(rng() * Math.min(2, extras.length));
+  const extraPool = [...extras];
+  for (let i = extraPool.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [extraPool[i], extraPool[j]] = [extraPool[j], extraPool[i]];
+  }
+  const chosenExtras = extraPool.slice(0, extraCount);
+  const finalCols = [columns[0], ...idxOrder.map((i) => columns[i])];
+  const insertPos = 1 + Math.floor(rng() * Math.max(1, finalCols.length - 1));
+  const outCols = [
+    ...finalCols.slice(0, insertPos),
+    ...chosenExtras.map((e) => e.header),
+    ...finalCols.slice(insertPos),
+  ];
+  const outRows = rows.map((r) => {
+    const reordered = [r[0], ...idxOrder.map((i) => r[i])];
+    const exVals = chosenExtras.map((e) => e.gen(rng));
+    return [...reordered.slice(0, insertPos), ...exVals, ...reordered.slice(insertPos)];
+  });
+  return { columns: outCols, rows: outRows };
 }
 
 function buildCsv(columns: string[], rows: (string | number)[][]): string {
@@ -640,9 +674,14 @@ export function generateProjectPack(projectId: string, userSeedKey: string): Gen
       kpiTargets: arch.kpis(threshold),
       taskOverrides: arch.tasks(threshold),
       rowCount,
-      columns,
-      previewRows: rows.slice(0, 15),
-      csvFile: buildCsv(columns, rows),
+      ...(() => {
+        const t = shuffleAndEnrichTable(rng, columns, rows, [
+          { header: "Sales_Channel", gen: (r) => pick(r, ["Toko Fisik", "Shopee", "Tokopedia", "Web Resmi"]) },
+          { header: "Promo_Code", gen: (r) => pick(r, ["NONE", "HEMAT10", "FLASH15", "MEMBER5"]) },
+          { header: "Payment_Method", gen: (r) => pick(r, ["QRIS", "Transfer", "Kartu Kredit", "COD"]) },
+        ]);
+        return { columns: t.columns, previewRows: t.rows.slice(0, 15), csvFile: buildCsv(t.columns, t.rows) };
+      })(),
     };
   }
 
@@ -686,9 +725,14 @@ export function generateProjectPack(projectId: string, userSeedKey: string): Gen
       kpiTargets: arch.kpis(threshold),
       taskOverrides: arch.tasks(threshold),
       rowCount,
-      columns,
-      previewRows: rows.slice(0, 15),
-      csvFile: buildCsv(columns, rows),
+      ...(() => {
+        const t = shuffleAndEnrichTable(rng, columns, rows, [
+          { header: "Work_Site", gen: (r) => pick(r, ["HQ Jakarta", "Plant Bekasi", "Cabang Bandung", "Site Surabaya"]) },
+          { header: "Contract_Type", gen: (r) => pick(r, ["PKWT", "Tetap", "Probation", "Kontrak"]) },
+          { header: "Supervisor", gen: (r) => pick(r, ["Raka", "Nadia", "Bima", "Sinta", "Dimas"]) },
+        ]);
+        return { columns: t.columns, previewRows: t.rows.slice(0, 15), csvFile: buildCsv(t.columns, t.rows) };
+      })(),
     };
   }
 
@@ -731,9 +775,14 @@ export function generateProjectPack(projectId: string, userSeedKey: string): Gen
       kpiTargets: arch.kpis(threshold),
       taskOverrides: arch.tasks(threshold),
       rowCount,
-      columns,
-      previewRows: rows.slice(0, 15),
-      csvFile: buildCsv(columns, rows),
+      ...(() => {
+        const t = shuffleAndEnrichTable(rng, columns, rows, [
+          { header: "Supplier_Tier", gen: (r) => pick(r, ["Tier-1", "Tier-2", "Lokal", "Import"]) },
+          { header: "Lead_Time_Days", gen: (r) => randInt(r, 2, 21) },
+          { header: "Bin_Zone", gen: (r) => pick(r, ["A-01", "B-04", "C-02", "D-07"]) },
+        ]);
+        return { columns: t.columns, previewRows: t.rows.slice(0, 15), csvFile: buildCsv(t.columns, t.rows) };
+      })(),
     };
   }
 
@@ -779,9 +828,14 @@ export function generateProjectPack(projectId: string, userSeedKey: string): Gen
       kpiTargets: arch.kpis(threshold),
       taskOverrides: arch.tasks(threshold),
       rowCount,
-      columns,
-      previewRows: rows.slice(0, 15),
-      csvFile: buildCsv(columns, rows),
+      ...(() => {
+        const t = shuffleAndEnrichTable(rng, columns, rows, [
+          { header: "Fleet_Type", gen: (r) => pick(r, ["Blind Van", "CDE", "CDD", "Wingbox"]) },
+          { header: "Weight_Kg", gen: (r) => randInt(r, 5, 120) },
+          { header: "Route_Zone", gen: (r) => pick(r, ["Jabodetabek", "Jawa Barat", "Jawa Timur", "Sumatera"]) },
+        ]);
+        return { columns: t.columns, previewRows: t.rows.slice(0, 15), csvFile: buildCsv(t.columns, t.rows) };
+      })(),
     };
   }
 
@@ -833,9 +887,14 @@ export function generateProjectPack(projectId: string, userSeedKey: string): Gen
       kpiTargets: arch.kpis(threshold),
       taskOverrides: arch.tasks(threshold),
       rowCount,
-      columns,
-      previewRows: rows.slice(0, 15),
-      csvFile: buildCsv(columns, rows),
+      ...(() => {
+        const t = shuffleAndEnrichTable(rng, columns, rows, [
+          { header: "Region", gen: (r) => pick(r, ["ID-West", "ID-Central", "ID-East", "APAC"]) },
+          { header: "CSM_Owner", gen: (r) => pick(r, ["Laras", "Fajar", "Tari", "Reza", "Putri"]) },
+          { header: "Billing_Cycle", gen: (r) => pick(r, ["Monthly", "Quarterly", "Annual"]) },
+        ]);
+        return { columns: t.columns, previewRows: t.rows.slice(0, 15), csvFile: buildCsv(t.columns, t.rows) };
+      })(),
     };
   }
 
@@ -876,8 +935,13 @@ export function generateProjectPack(projectId: string, userSeedKey: string): Gen
     kpiTargets: arch.kpis(threshold),
     taskOverrides: arch.tasks(threshold),
     rowCount,
-    columns,
-    previewRows: rows.slice(0, 15),
-    csvFile: buildCsv(columns, rows),
+    ...(() => {
+      const t = shuffleAndEnrichTable(rng, columns, rows, [
+        { header: "Entity_Branch", gen: (r) => pick(r, ["PT Pusat", "Cab. Bandung", "Cab. Surabaya", "Cab. Medan"]) },
+        { header: "Approval_Level", gen: (r) => pick(r, ["Manager", "Director", "CFO", "Auto"]) },
+        { header: "Cost_Note", gen: (r) => pick(r, ["Recurring", "One-Off", "Capex", "Opex"]) },
+      ]);
+      return { columns: t.columns, previewRows: t.rows.slice(0, 15), csvFile: buildCsv(t.columns, t.rows) };
+    })(),
   };
 }
