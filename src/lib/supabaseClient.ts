@@ -8,6 +8,8 @@ const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 
 export interface CloudSession {
   accessToken: string;
+  refreshToken?: string;
+  expiresAt?: number;
   userId: string;
   email: string;
   fullName: string;
@@ -25,7 +27,38 @@ export function startGoogleSignIn(redirectPath = "/app"): boolean {
   return true;
 }
 
-/** Reads OAuth #access_token returned from Google Sign-In redirect */
+/** Refreshes an expired Supabase access token using the saved refresh token */
+export async function refreshCloudSession(session: CloudSession): Promise<CloudSession | null> {
+  if (!isSupabaseConfigured() || !session.refreshToken) return null;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ refresh_token: session.refreshToken }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data.access_token) return null;
+    const u = data.user || {};
+    const meta = u.user_metadata || {};
+    const expiresIn = Number(data.expires_in || 3600);
+    return {
+      accessToken: String(data.access_token),
+      refreshToken: String(data.refresh_token || session.refreshToken),
+      expiresAt: Date.now() + Math.max(60, expiresIn - 60) * 1000,
+      userId: String(u.id || session.userId),
+      email: String(u.email || session.email),
+      fullName: String(meta.full_name || meta.name || session.fullName),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Reads OAuth #access_token & #refresh_token returned from Google Sign-In redirect */
 export async function consumeOAuthSession(): Promise<CloudSession | null> {
   if (!isSupabaseConfigured() || typeof window === "undefined") return null;
   const hash = window.location.hash;
@@ -33,6 +66,8 @@ export async function consumeOAuthSession(): Promise<CloudSession | null> {
 
   const params = new URLSearchParams(hash.replace(/^#/, ""));
   const accessToken = params.get("access_token");
+  const refreshToken = params.get("refresh_token") || undefined;
+  const expiresIn = Number(params.get("expires_in") || 3600);
   if (!accessToken) return null;
 
   try {
@@ -50,6 +85,8 @@ export async function consumeOAuthSession(): Promise<CloudSession | null> {
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
     return {
       accessToken,
+      refreshToken,
+      expiresAt: Date.now() + Math.max(60, expiresIn - 60) * 1000,
       userId: String(data.id),
       email,
       fullName,
@@ -97,10 +134,13 @@ export async function signInWithSupabase(email: string, password: string): Promi
     if (!res.ok) return { ok: false, error: data.error_description || data.msg || "Email atau password salah." };
     const u = data.user || {};
     const meta = u.user_metadata || {};
+    const expiresIn = Number(data.expires_in || 3600);
     return {
       ok: true,
       session: {
         accessToken: String(data.access_token),
+        refreshToken: data.refresh_token ? String(data.refresh_token) : undefined,
+        expiresAt: Date.now() + Math.max(60, expiresIn - 60) * 1000,
         userId: String(u.id),
         email: String(u.email || email),
         fullName: String(meta.full_name || meta.name || email.split("@")[0]),
@@ -128,6 +168,7 @@ export interface CloudSyncPayload {
   email: string;
   initials: string;
   avatar_frame: string;
+  avatar_icon?: string;
   excel_ver: string;
   lb_opt_in: boolean;
   highlighted_badges: string[];
@@ -148,6 +189,7 @@ export interface CloudUserSnapshot {
     display_name?: string;
     initials?: string;
     avatar_frame?: string;
+    avatar_icon?: string;
     excel_ver?: string;
     lb_opt_in?: boolean;
     highlighted_badges?: string[];
@@ -162,31 +204,55 @@ export interface CloudUserSnapshot {
     earned_badge_ids?: string[];
     streak_days?: number;
   } | null;
+  unauthorized?: boolean;
+  refreshedSession?: CloudSession;
 }
 
 /** Fetches the signed-in user's own profile & progress from Supabase so cross-device logins restore seamlessly */
 export async function fetchCloudUserSnapshot(session: CloudSession): Promise<CloudUserSnapshot | null> {
   if (!isSupabaseConfigured() || !session.accessToken || !session.userId) return null;
-  const headers = {
-    apikey: SUPABASE_ANON_KEY,
-    Authorization: `Bearer ${session.accessToken}`,
-  };
-  try {
-    const [pRes, gRes] = await Promise.all([
-      fetch(`${SUPABASE_URL}/rest/v1/funcel_profiles?user_id=eq.${encodeURIComponent(session.userId)}&select=*&limit=1`, {
+
+  let activeSess = session;
+  if (activeSess.expiresAt && Date.now() >= activeSess.expiresAt && activeSess.refreshToken) {
+    const refreshed = await refreshCloudSession(activeSess);
+    if (refreshed) activeSess = refreshed;
+  }
+
+  const doFetch = async (token: string) => {
+    const headers = {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${token}`,
+    };
+    return Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/funcel_profiles?user_id=eq.${encodeURIComponent(activeSess.userId)}&select=*&limit=1`, {
         headers,
         cache: "no-store",
       }),
-      fetch(`${SUPABASE_URL}/rest/v1/funcel_progress?user_id=eq.${encodeURIComponent(session.userId)}&select=*&limit=1`, {
+      fetch(`${SUPABASE_URL}/rest/v1/funcel_progress?user_id=eq.${encodeURIComponent(activeSess.userId)}&select=*&limit=1`, {
         headers,
         cache: "no-store",
       }),
     ]);
+  };
+
+  try {
+    let [pRes, gRes] = await doFetch(activeSess.accessToken);
+    if ((pRes.status === 401 || gRes.status === 401) && activeSess.refreshToken) {
+      const refreshed = await refreshCloudSession(activeSess);
+      if (refreshed) {
+        activeSess = refreshed;
+        [pRes, gRes] = await doFetch(activeSess.accessToken);
+      }
+    }
+    if (pRes.status === 401 || gRes.status === 401) {
+      return { profile: null, progress: null, unauthorized: true };
+    }
     const pArr = pRes.ok ? await pRes.json() : [];
     const gArr = gRes.ok ? await gRes.json() : [];
     return {
       profile: Array.isArray(pArr) && pArr.length > 0 ? pArr[0] : null,
       progress: Array.isArray(gArr) && gArr.length > 0 ? gArr[0] : null,
+      refreshedSession: activeSess !== session ? activeSess : undefined,
     };
   } catch {
     return null;
@@ -197,34 +263,49 @@ export async function fetchCloudUserSnapshot(session: CloudSession): Promise<Clo
 export async function syncCloudUserSnapshot(
   session: CloudSession,
   payload: CloudSyncPayload
-): Promise<boolean> {
+): Promise&lt;boolean&gt; {
   if (!isSupabaseConfigured() || !session.accessToken || !session.userId) return false;
-  const headers = {
-    apikey: SUPABASE_ANON_KEY,
-    Authorization: `Bearer ${session.accessToken}`,
-    "Content-Type": "application/json",
-    Prefer: "resolution=merge-duplicates,return=minimal",
-  };
-  try {
+
+  let activeSess = session;
+  if (activeSess.expiresAt && Date.now() >= activeSess.expiresAt && activeSess.refreshToken) {
+    const refreshed = await refreshCloudSession(activeSess);
+    if (refreshed) activeSess = refreshed;
+  }
+
+  const doSync = async (token: string) => {
+    const headers = {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      Prefer: "resolution=merge-duplicates,return=minimal",
+    };
     const now = new Date().toISOString();
-    const profileRes = await fetch(`${SUPABASE_URL}/rest/v1/funcel_profiles?on_conflict=user_id`, {
+    const baseProfile = {
+      user_id: activeSess.userId,
+      display_name: payload.display_name,
+      email: payload.email,
+      initials: payload.initials,
+      avatar_frame: payload.avatar_frame,
+      excel_ver: payload.excel_ver,
+      lb_opt_in: payload.lb_opt_in,
+      highlighted_badges: payload.highlighted_badges.slice(0, 3),
+      updated_at: now,
+    };
+    let profileRes = await fetch(`${SUPABASE_URL}/rest/v1/funcel_profiles?on_conflict=user_id`, {
       method: "POST",
       headers,
-      body: JSON.stringify({
-        user_id: session.userId,
-        display_name: payload.display_name,
-        email: payload.email,
-        initials: payload.initials,
-        avatar_frame: payload.avatar_frame,
-        excel_ver: payload.excel_ver,
-        lb_opt_in: payload.lb_opt_in,
-        highlighted_badges: payload.highlighted_badges.slice(0, 3),
-        updated_at: now,
-      }),
+      body: JSON.stringify({ ...baseProfile, avatar_icon: payload.avatar_icon || "" }),
     });
+    if (!profileRes.ok && profileRes.status === 400) {
+      profileRes = await fetch(`${SUPABASE_URL}/rest/v1/funcel_profiles?on_conflict=user_id`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(baseProfile),
+      });
+    }
 
     const baseProgress = {
-      user_id: session.userId,
+      user_id: activeSess.userId,
       completed_module_parts: payload.completed_module_parts,
       solved_modules: payload.solved_modules,
       completed_projects: payload.completed_projects,
@@ -248,7 +329,6 @@ export async function syncCloudUserSnapshot(
       body: JSON.stringify(fullProgress),
     });
 
-    // Backward-compatible fallback if the 3 optional columns haven't been added in SQL Editor yet
     if (!progressRes.ok && progressRes.status === 400) {
       progressRes = await fetch(`${SUPABASE_URL}/rest/v1/funcel_progress?on_conflict=user_id`, {
         method: "POST",
@@ -257,6 +337,25 @@ export async function syncCloudUserSnapshot(
       });
     }
 
+    return { profileRes, progressRes };
+  };
+
+  try {
+    let { profileRes, progressRes } = await doSync(activeSess.accessToken);
+    if ((profileRes.status === 401 || progressRes.status === 401) && activeSess.refreshToken) {
+      const refreshed = await refreshCloudSession(activeSess);
+      if (refreshed) {
+        activeSess = refreshed;
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.setItem("funcel_cloud_session", JSON.stringify(activeSess));
+          } catch {
+            // ignore
+          }
+        }
+        ({ profileRes, progressRes } = await doSync(activeSess.accessToken));
+      }
+    }
     return profileRes.ok && progressRes.ok;
   } catch {
     return false;
