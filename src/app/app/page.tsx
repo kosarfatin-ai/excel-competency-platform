@@ -235,6 +235,7 @@ interface ActiveProjectSession {
   id: string;
   sessionSeed?: string;
   customFormulas?: string[];
+    allowNesting?: boolean;
   startedAt: number;
   remainingSec: number;
   paused: boolean;
@@ -1578,7 +1579,7 @@ function scopeSvgMarkup(svg: string, scopeId: string, isSmall: boolean): string 
   return out;
 }
 
-function AvatarWithFrame({
+const AvatarWithFrame = memo(function AvatarWithFrame({
   initials,
   frame,
   size = "sm",
@@ -1605,12 +1606,12 @@ function AvatarWithFrame({
   const isAdminFrame = frame.startsWith("frame-admin-");
 
   const expAsset = EXPANSION_FRAME_ASSETS[frame];
-  const scopedBackSvg = useMemo(
-    () => (expAsset?.backSvg ? scopeSvgMarkup(expAsset.backSvg, `${svgScopeId}_b`, isSmall) : ""),
+  const backHtmlObj = useMemo(
+    () => (expAsset?.backSvg ? { __html: scopeSvgMarkup(expAsset.backSvg, `${svgScopeId}_b`, isSmall) } : undefined),
     [expAsset?.backSvg, svgScopeId, isSmall]
   );
-  const scopedFrontSvg = useMemo(
-    () => (expAsset?.frontSvg ? scopeSvgMarkup(expAsset.frontSvg, `${svgScopeId}_f`, isSmall) : ""),
+  const frontHtmlObj = useMemo(
+    () => (expAsset?.frontSvg ? { __html: scopeSvgMarkup(expAsset.frontSvg, `${svgScopeId}_f`, isSmall) } : undefined),
     [expAsset?.frontSvg, svgScopeId, isSmall]
   );
   if (expAsset) {
@@ -1620,11 +1621,11 @@ function AvatarWithFrame({
         className={`fe-av-wrap shrink-0 ${dim}`}
         style={{ ["--glow" as string]: expAsset.glow }}
       >
-        {scopedBackSvg && (
+        {backHtmlObj && (
           <div
             className={isAdminFrame ? "absolute inset-0 pointer-events-none" : "contents"}
             style={isAdminFrame ? { zIndex: 0 } : undefined}
-            dangerouslySetInnerHTML={{ __html: scopedBackSvg }}
+            dangerouslySetInnerHTML={backHtmlObj}
           />
         )}
         <div
@@ -1640,11 +1641,11 @@ function AvatarWithFrame({
             {innerContent}
           </div>
         </div>
-        {scopedFrontSvg && (
+        {frontHtmlObj && (
           <div
             className={isAdminFrame ? "absolute inset-0 pointer-events-none" : "contents"}
             style={isAdminFrame ? { zIndex: 4 } : undefined}
-            dangerouslySetInnerHTML={{ __html: scopedFrontSvg }}
+            dangerouslySetInnerHTML={frontHtmlObj}
           />
         )}
       </div>
@@ -1886,48 +1887,81 @@ function AvatarWithFrame({
       </div>
     </div>
   );
-}
+});
 
-const CURRICULUM_FORMULAS_POOL: { name: string; group: string; hint: string; colLabel: string; targetType: "row" | "kpi" }[] = [
-  { name: "SUM", group: "Basic", hint: "Hitung total seluruh nilai pada kolom Revenue (I2:I13) menggunakan rumus SUM.", colLabel: "Total_SUM", targetType: "kpi" },
-  { name: "AVERAGE", group: "Basic", hint: "Hitung nilai rata-rata dari kolom Revenue (I2:I13) untuk melihat performa penjualan per karyawan.", colLabel: "RataRata_AVG", targetType: "kpi" },
-  { name: "COUNT", group: "Basic", hint: "Hitung berapa banyak baris yang berisi angka valid pada kolom Late_Min (J2:J13).", colLabel: "Jml_Angka", targetType: "kpi" },
-  { name: "COUNTA", group: "Basic", hint: "Hitung jumlah seluruh karyawan yang terdaftar pada kolom Emp_ID (A2:A13).", colLabel: "Jml_Baris", targetType: "kpi" },
-  { name: "MEDIAN", group: "Basic", hint: "Tentukan nilai tengah (median) dari kolom Revenue (I2:I13) agar tidak terpengaruh angka ekstrem.", colLabel: "Median_Nilai", targetType: "kpi" },
-  { name: "ROUND", group: "Basic", hint: "Bulatkan nilai kolom Revenue (mulai I2) setelah dibagi 3 (pajak estimasi/cicilan) menjadi bilangan bulat (0 desimal).", colLabel: "Revenue_Round", targetType: "row" },
-  { name: "SUMPRODUCT", group: "Basic", hint: "Hitung total nilai penjualan dengan mengalikan range Qty (G2:G13) dan Unit_Price (H2:H13) secara langsung dalam 1 rumus.", colLabel: "Grand_SUMPROD", targetType: "kpi" },
-  { name: "SUMIFS", group: "Aggregation", hint: "Jumlahkan Revenue (I2:I13) khusus untuk City = \"Jakarta\" (D2:D13) dengan Status = \"Late\" (K2:K13).", colLabel: "KPI_SUMIFS", targetType: "kpi" },
-  { name: "COUNTIF", group: "Aggregation", hint: "Hitung berapa banyak karyawan pada kolom Status (K2:K13) yang tercatat \"Late\".", colLabel: "KPI_COUNTIF", targetType: "kpi" },
-  { name: "COUNTIFS", group: "Aggregation", hint: "Hitung jumlah karyawan dengan Status = \"Late\" (K2:K13) dan memiliki Late_Min > 15 menit (J2:J13).", colLabel: "KPI_COUNTIFS", targetType: "kpi" },
-  { name: "AVERAGEIFS", group: "Aggregation", hint: "Hitung rata-rata Revenue (I2:I13) khusus untuk City = \"Bandung\" (D2:D13) dan Status = \"Late\" (K2:K13).", colLabel: "KPI_AVGIFS", targetType: "kpi" },
-  { name: "IF", group: "Logic", hint: "Periksa kolom Late_Min (mulai J2): jika >= 15 tampilkan \"Evaluasi\", jika kurang dari 15 tampilkan \"Aman\".", colLabel: "Status_IF", targetType: "row" },
-  { name: "IFS", group: "Logic", hint: "Klasifikasikan Revenue (mulai I2): >= 1400000 jadi \"High\", >= 1000000 jadi \"Medium\", sisanya \"Low\".", colLabel: "Tier_IFS", targetType: "row" },
-  { name: "AND", group: "Logic", hint: "Kembalikan TRUE hanya jika Status (mulai K2) = \"Late\" DAN Late_Min (mulai J2) > 20 menit.", colLabel: "Cek_AND", targetType: "row" },
-  { name: "OR", group: "Logic", hint: "Kembalikan TRUE jika Status (mulai K2) = \"Sick\" ATAU Status = \"Permit\".", colLabel: "Cek_OR", targetType: "row" },
-  { name: "IFERROR", group: "Logic", hint: "Hitung rasio Revenue (mulai I2) dibagi Late_Min (mulai J2), lalu tangkap error pembagian nol agar tampil \"0 / Tepat Waktu\".", colLabel: "Aman_IFERROR", targetType: "row" },
-  { name: "IFNA", group: "Logic", hint: "Cari City (mulai D2) pada Tabel_Referensi!A3:D6 (kolom Kode_Area). Gunakan IFNA agar jika tidak ketemu tampil \"Belum Terdaftar\".", colLabel: "Aman_IFNA", targetType: "row" },
-  { name: "VLOOKUP", group: "Lookup", hint: "Ambil Kode_Area (kolom ke-2) dari tab Tabel_Referensi range $A$3:$D$6 dengan mencocokkan nilai City (kolom D, mulai D2) secara exact match.", colLabel: "Lookup_VLOOK", targetType: "row" },
-  { name: "HLOOKUP", group: "Lookup", hint: "Ambil Tunjangan_Hadir (baris ke-2) dari tabel horizontal Tabel_Referensi range $B$9:$E$10 dengan mencocokkan Status (kolom K, mulai K2) secara exact match.", colLabel: "Lookup_HLOOK", targetType: "row" },
-  { name: "XLOOKUP", group: "Lookup", hint: "Ambil nama Regional_Manager dari tab Tabel_Referensi ($C$3:$C$6) dengan mencocokkan City (kolom D, mulai D2) ke daftar kota di Tabel_Referensi!$A$3:$A$6. Jika tidak ditemukan, tampilkan \"Tidak Ditemukan\".", colLabel: "Lookup_XLOOK", targetType: "row" },
-  { name: "INDEX", group: "Lookup", hint: "Tarik angka Target_Revenue dari tab Tabel_Referensi ($D$3:$D$6) berdasarkan kecocokan City (kolom D, mulai D2) terhadap Tabel_Referensi!$A$3:$A$6 menggunakan kombinasi INDEX dan MATCH.", colLabel: "Lookup_INDEX", targetType: "row" },
-  { name: "MATCH", group: "Lookup", hint: "Cari nomor urut posisi nilai City (kolom D, mulai D2) di dalam daftar Kota_Prioritas pada tab Tabel_Referensi ($A$14:$A$17) menggunakan exact match (0).", colLabel: "Posisi_MATCH", targetType: "row" },
-  { name: "TRIM", group: "Text", hint: "Hapus seluruh spasi berlebih di awal/akhir teks pada kolom Name_Raw (kolom B, mulai B2).", colLabel: "Nama_TRIM", targetType: "row" },
-  { name: "CLEAN", group: "Text", hint: "Bersihkan kemungkinan karakter non-cetak tersembunyi dari kolom Dept_Raw (kolom C, mulai C2).", colLabel: "Dept_CLEAN", targetType: "row" },
-  { name: "PROPER", group: "Text", hint: "Rapikan kapitalisasi tiap kata pada kolom Name_Raw (kolom B, mulai B2) menjadi format Huruf Besar Di Awal Kata (bisa digabung TRIM).", colLabel: "Nama_PROPER", targetType: "row" },
-  { name: "LEFT", group: "Text", hint: "Ambil 3 karakter pertama (kode kota) dari kolom Ref_Code (kolom L, mulai L2).", colLabel: "Prefix_LEFT", targetType: "row" },
-  { name: "LEN", group: "Text", hint: "Hitung jumlah karakter asli (termasuk spasi) pada kolom Name_Raw (kolom B, mulai B2) untuk audit kebersihan data.", colLabel: "Panjang_LEN", targetType: "row" },
-  { name: "FIND", group: "Text", hint: "Temukan angka posisi karakter pemisah \"-\" di dalam teks kolom Ref_Code (kolom L, mulai L2).", colLabel: "Posisi_FIND", targetType: "row" },
-  { name: "SUBSTITUTE", group: "Text", hint: "Ganti tanda \"-\" menjadi \"/\" pada teks kolom Ref_Code (kolom L, mulai L2).", colLabel: "Kode_SUB", targetType: "row" },
-  { name: "TEXTJOIN", group: "Text", hint: "Gabungkan nilai Emp_ID (A2), City (D2), dan Status (K2) menjadi satu teks dipisahkan oleh \" | \".", colLabel: "Label_JOIN", targetType: "row" },
-  { name: "DATE", group: "Date", hint: "Bangun tanggal valid 15 Desember 2026 dari angka tahun, bulan, dan hari menggunakan fungsi DATE (dipakai sebagai acuan cut-off).", colLabel: "Tgl_DATE", targetType: "row" },
-  { name: "TODAY", group: "Date", hint: "Hitung selisih hari dari Start_Date (kolom E, mulai E2) sampai tanggal hari ini secara dinamis menggunakan fungsi TODAY.", colLabel: "Umur_TODAY", targetType: "row" },
-  { name: "EOMONTH", group: "Date", hint: "Tentukan tanggal akhir bulan (last day of month) dari kolom Start_Date (kolom E, mulai E2).", colLabel: "AkhirBln_EOM", targetType: "row" },
-  { name: "NETWORKDAYS", group: "Date", hint: "Hitung jumlah hari kerja bersih (Senin–Jumat) di antara Start_Date (E2) dan End_Date (F2).", colLabel: "HariKerja_NET", targetType: "row" },
-  { name: "WORKDAY", group: "Date", hint: "Tentukan tanggal jatuh tempo tepat +5 hari kerja setelah Start_Date (kolom E, mulai E2).", colLabel: "Target_WORK", targetType: "row" },
-  { name: "UNIQUE", group: "Dynamic", hint: "Tampilkan daftar nama kota unik (tanpa duplikat) dari kolom City (D2:D13).", colLabel: "List_UNIQUE", targetType: "kpi" },
-  { name: "FILTER", group: "Dynamic", hint: "Saring baris nama karyawan (B2:B13) yang memiliki Status = \"Late\" (K2:K13).", colLabel: "Data_FILTER", targetType: "kpi" },
-  { name: "SORT", group: "Dynamic", hint: "Urutkan seluruh daftar angka pada kolom Revenue (I2:I13) dari terbesar ke terkecil (descending).", colLabel: "Urut_SORT", targetType: "kpi" },
+const LOOKUP_REF_FORMULAS = new Set(["VLOOKUP", "HLOOKUP", "XLOOKUP", "INDEX", "MATCH", "IFNA"]);
+
+const CURRICULUM_FORMULAS_POOL: { name: string; group: string; taskLabel: string; hint: string; colLabel: string; targetType: "row" | "kpi" }[] = [
+  { name: "SUM", group: "Basic", taskLabel: "Total Nilai Pendapatan", hint: "Tim Keuangan (Bapak Dimas) membutuhkan total keseluruhan nilai dari kolom Revenue. Isilah dengan rumus yang kamu pahami pada sel target yang ditandai.", colLabel: "Total_Pendapatan", targetType: "kpi" },
+  { name: "AVERAGE", group: "Basic", taskLabel: "Rata-Rata Pendapatan", hint: "Manajemen meminta nilai rata-rata kolom Revenue per karyawan untuk evaluasi kinerja bulan ini. Isilah hasilnya pada sel target yang ditandai.", colLabel: "Rata_Pendapatan", targetType: "kpi" },
+  { name: "COUNT", group: "Basic", taskLabel: "Jumlah Data Keterlambatan", hint: "Tim HR ingin mengetahui berapa banyak baris pada kolom Late_Min yang berisi angka valid. Isilah pada sel target yang ditandai.", colLabel: "Jumlah_Data_Late", targetType: "kpi" },
+  { name: "COUNTA", group: "Basic", taskLabel: "Total Karyawan Terdaftar", hint: "Admin HR memerlukan jumlah seluruh data karyawan yang terisi pada kolom Emp_ID. Isilah pada sel target yang ditandai.", colLabel: "Total_Karyawan", targetType: "kpi" },
+  { name: "MEDIAN", group: "Basic", taskLabel: "Nilai Tengah Pendapatan", hint: "Analis Keuangan membutuhkan angka tengah dari kolom Revenue agar tidak bias oleh nilai tertinggi atau terendah.", colLabel: "Median_Pendapatan", targetType: "kpi" },
+  { name: "ROUND", group: "Basic", taskLabel: "Estimasi Cicilan Dibulatkan", hint: "Hitung kolom Revenue dibagi 3 untuk simulasi cicilan, lalu bulatkan hasilnya menjadi bilangan bulat tanpa desimal.", colLabel: "Cicilan_Bulat", targetType: "row" },
+  { name: "SUMPRODUCT", group: "Basic", taskLabel: "Grand Total Penjualan", hint: "Hitung total nilai penjualan keseluruhan langsung dari perkalian kolom Qty dan Unit_Price dalam satu sel tanpa kolom bantu.", colLabel: "Grand_Total_Sales", targetType: "kpi" },
+  { name: "SUMIFS", group: "Aggregation", taskLabel: "Total Revenue Jakarta (Late)", hint: "PT Nusantara membutuhkan total Revenue khusus untuk karyawan di kota Jakarta yang berstatus Late.", colLabel: "Revenue_JKT_Late", targetType: "kpi" },
+  { name: "COUNTIF", group: "Aggregation", taskLabel: "Jumlah Karyawan Late", hint: "Manajer Operasional ingin mengetahui berapa orang karyawan yang tercatat memiliki status Late.", colLabel: "Jumlah_Late", targetType: "kpi" },
+  { name: "COUNTIFS", group: "Aggregation", taskLabel: "Karyawan Late > 15 Menit", hint: "Tim HR ingin menghitung jumlah karyawan berstatus Late yang memiliki keterlambatan lebih dari 15 menit.", colLabel: "Late_Di_Atas_15m", targetType: "kpi" },
+  { name: "AVERAGEIFS", group: "Aggregation", taskLabel: "Rata-Rata Revenue Bandung (Late)", hint: "Tim Keuangan meminta rata-rata Revenue khusus untuk cabang Bandung dengan status Late.", colLabel: "Avg_BDG_Late", targetType: "kpi" },
+  { name: "IF", group: "Logic", taskLabel: "Status Evaluasi Kehadiran", hint: "Tentukan status otomatis tiap baris: jika keterlambatan (Late_Min) >= 15 tampilkan \"Evaluasi\", selain itu tampilkan \"Aman\".", colLabel: "Status_Evaluasi", targetType: "row" },
+  { name: "IFS", group: "Logic", taskLabel: "Kategori Tier Revenue", hint: "Klasifikasikan setiap transaksi Revenue menjadi: \"High\" (>= Rp1.400.000), \"Medium\" (>= Rp1.000.000), dan \"Low\" untuk sisanya.", colLabel: "Tier_Revenue", targetType: "row" },
+  { name: "AND", group: "Logic", taskLabel: "Penanda Prioritas Teguran", hint: "Tandai TRUE hanya jika karyawan berstatus Late dan keterlambatannya lebih dari 20 menit; selain itu FALSE.", colLabel: "Perlu_Teguran", targetType: "row" },
+  { name: "OR", group: "Logic", taskLabel: "Penanda Izin / Sakit", hint: "Tandai TRUE apabila status karyawan tercatat Sick atau Permit; selain itu FALSE.", colLabel: "Flag_Izin_Sakit", targetType: "row" },
+  { name: "IFERROR", group: "Logic", taskLabel: "Rasio Revenue per Menit", hint: "Hitung Revenue dibagi Late_Min tiap baris; jika terjadi error pembagian nol, tampilkan teks \"0 / Tepat Waktu\".", colLabel: "Rasio_Aman", targetType: "row" },
+  { name: "IFNA", group: "Logic", taskLabel: "Kode Area Aman", hint: "Ambil Kode_Area untuk tiap City dari tab Tabel_Referensi. Bila tidak ditemukan, tampilkan \"Belum Terdaftar\".", colLabel: "Kode_Area_Aman", targetType: "row" },
+  { name: "VLOOKUP", group: "Lookup", taskLabel: "Kode Area Cabang", hint: "Tarik kolom Kode_Area untuk masing-masing kota (City) berdasarkan daftar referensi pada tab Tabel_Referensi.", colLabel: "Kode_Area", targetType: "row" },
+  { name: "HLOOKUP", group: "Lookup", taskLabel: "Tarif Tunjangan Hadir", hint: "Ambil nominal Tunjangan_Hadir sesuai Status karyawan dari tabel horizontal pada tab Tabel_Referensi.", colLabel: "Tunjangan_Hadir", targetType: "row" },
+  { name: "XLOOKUP", group: "Lookup", taskLabel: "Nama Regional Manager", hint: "Cari nama Regional Manager untuk tiap kota (City) berdasarkan tab Tabel_Referensi. Jika tidak ketemu, tampilkan \"Tidak Ditemukan\".", colLabel: "Regional_Manager", targetType: "row" },
+  { name: "INDEX", group: "Lookup", taskLabel: "Target Revenue Cabang", hint: "Ambil nilai Target_Revenue untuk masing-masing kota (City) dengan mencocokkannya pada tab Tabel_Referensi.", colLabel: "Target_Revenue", targetType: "row" },
+  { name: "MATCH", group: "Lookup", taskLabel: "Urutan Prioritas Kota", hint: "Temukan nomor urut posisi masing-masing kota (City) di dalam daftar Kota_Prioritas pada tab Tabel_Referensi.", colLabel: "Urutan_Prioritas", targetType: "row" },
+  { name: "TRIM", group: "Text", taskLabel: "Nama Karyawan Bersih", hint: "Rapikan data Name_Raw dengan menghapus spasi berlebih di awal atau akhir teks.", colLabel: "Nama_Bersih", targetType: "row" },
+  { name: "CLEAN", group: "Text", taskLabel: "Departemen Bersih", hint: "Bersihkan kemungkinan karakter tersembunyi non-cetak dari kolom Dept_Raw agar siap diolah.", colLabel: "Dept_Bersih", targetType: "row" },
+  { name: "PROPER", group: "Text", taskLabel: "Format Nama Kapital", hint: "Ubah penulisan nama pada kolom Name_Raw menjadi rapi (huruf kapital di awal tiap kata).", colLabel: "Nama_Kapital", targetType: "row" },
+  { name: "LEFT", group: "Text", taskLabel: "Kode Prefix Kota", hint: "Ambil 3 karakter pertama dari kolom Ref_Code sebagai penanda singkatan kota.", colLabel: "Prefix_Kota", targetType: "row" },
+  { name: "LEN", group: "Text", taskLabel: "Audit Panjang Karakter", hint: "Hitung jumlah karakter asli pada kolom Name_Raw untuk memeriksa keberadaan spasi berlebih.", colLabel: "Panjang_Teks", targetType: "row" },
+  { name: "FIND", group: "Text", taskLabel: "Posisi Pemisah Kode", hint: "Cari posisi angka dari tanda pemisah \"-\" di dalam teks kolom Ref_Code.", colLabel: "Posisi_Strip", targetType: "row" },
+  { name: "SUBSTITUTE", group: "Text", taskLabel: "Normalisasi Kode Referensi", hint: "Ubah seluruh tanda \"-\" pada kolom Ref_Code menjadi tanda garis miring \"/\".", colLabel: "Ref_Code_Baru", targetType: "row" },
+  { name: "TEXTJOIN", group: "Text", taskLabel: "Label Identitas Ringkas", hint: "Gabungkan Emp_ID, City, dan Status menjadi satu teks ringkas dengan pemisah \" | \".", colLabel: "Label_Ringkas", targetType: "row" },
+  { name: "DATE", group: "Date", taskLabel: "Tanggal Cut-Off Resmi", hint: "Bangun format tanggal valid untuk 15 Desember 2026 sebagai acuan cut-off laporan.", colLabel: "Tgl_CutOff", targetType: "row" },
+  { name: "TODAY", group: "Date", taskLabel: "Umur Data Berjalan", hint: "Hitung selisih hari dari Start_Date hingga tanggal hari ini secara otomatis.", colLabel: "Umur_Hari", targetType: "row" },
+  { name: "EOMONTH", group: "Date", taskLabel: "Tanggal Akhir Bulan", hint: "Tentukan tanggal terakhir pada bulan dari masing-masing Start_Date.", colLabel: "Akhir_Bulan", targetType: "row" },
+  { name: "NETWORKDAYS", group: "Date", taskLabel: "Durasi Hari Kerja", hint: "Hitung jumlah hari kerja bersih (Senin–Jumat) di antara Start_Date dan End_Date.", colLabel: "Durasi_Hari_Kerja", targetType: "row" },
+  { name: "WORKDAY", group: "Date", taskLabel: "Target Jatuh Tempo", hint: "Tentukan tanggal batas penyelesaian tepat 5 hari kerja setelah Start_Date.", colLabel: "Jatuh_Tempo", targetType: "row" },
+  { name: "UNIQUE", group: "Dynamic", taskLabel: "Daftar Kota Unik", hint: "Tampilkan daftar nama kota tanpa duplikat dari kolom City.", colLabel: "Kota_Unik", targetType: "kpi" },
+  { name: "FILTER", group: "Dynamic", taskLabel: "Daftar Karyawan Late", hint: "Saring dan tampilkan daftar nama karyawan yang memiliki Status = \"Late\".", colLabel: "Karyawan_Late", targetType: "kpi" },
+  { name: "SORT", group: "Dynamic", taskLabel: "Urutan Revenue Tertinggi", hint: "Urutkan seluruh nilai Revenue dari yang terbesar hingga terkecil secara otomatis.", colLabel: "Revenue_Urut", targetType: "kpi" },
 ];
+
+function buildNestingTask(fms: string[]): { fnA: string; fnB: string; label: string; hint: string; colLabel: string; targetType: "row" | "kpi" } | null {
+  if (fms.length !== 3) return null;
+  const s = new Set(fms);
+  const pairs: [string, string, string, string, string, "row" | "kpi"][] = [
+    ["INDEX", "MATCH", "Target Revenue Dinamis (Gabungan)", "Ambil nominal Target_Revenue berdasarkan kota (City) pada tab Tabel_Referensi dengan menggabungkan dua fungsi pencarian secara dinamis.", "Target_Dinamis", "row"],
+    ["IFERROR", "VLOOKUP", "Kode Area Bebas Error (Gabungan)", "Tarik Kode_Area dari tab Tabel_Referensi berdasarkan City; tangkap error jika data tidak ditemukan agar tampil \"Tidak Ada\".", "Kode_Area_Clean", "row"],
+    ["IFERROR", "XLOOKUP", "Manager Bebas Error (Gabungan)", "Tarik Regional_Manager dari tab Tabel_Referensi berdasarkan City dengan penanganan error rapi apabila data hilang.", "Manager_Clean", "row"],
+    ["IFNA", "VLOOKUP", "Kode Area Aman N/A (Gabungan)", "Cari Kode_Area dari tab Tabel_Referensi berdasarkan City dan tangani nilai tidak ditemukan dengan teks \"Belum Ada\".", "Kode_Area_NA", "row"],
+    ["PROPER", "TRIM", "Nama Standar Perusahaan (Gabungan)", "Bersihkan spasi berlebih sekaligus rapikan kapitalisasi tiap kata pada kolom Name_Raw dalam satu rumus gabungan.", "Nama_Standar", "row"],
+    ["TRIM", "CLEAN", "Departemen Bersih Total (Gabungan)", "Hapus spasi berlebih dan karakter non-cetak tersembunyi pada kolom Dept_Raw dalam satu rumus gabungan.", "Dept_Clean_Total", "row"],
+    ["ROUND", "AVERAGE", "Rata-Rata Revenue Bulat (Gabungan)", "Hitung rata-rata kolom Revenue lalu bulatkan langsung menjadi bilangan bulat tanpa desimal dalam satu sel.", "Avg_Rev_Bulat", "kpi"],
+    ["ROUND", "SUM", "Total Revenue Skala Ribuan (Gabungan)", "Hitung total seluruh Revenue lalu bulatkan ke angka bulat terdekat dalam satu rumus gabungan.", "Sum_Rev_Bulat", "kpi"],
+    ["ROUND", "SUMIFS", "Total Jakarta Late Bulat (Gabungan)", "Hitung total Revenue untuk City Jakarta berstatus Late, lalu bulatkan dalam satu rumus gabungan.", "Sumifs_Bulat", "kpi"],
+    ["IF", "AND", "Evaluasi Risiko Tinggi (Gabungan)", "Tampilkan \"SP-1\" hanya jika karyawan berstatus Late DAN Late_Min > 20 menit; selain itu tampilkan \"Normal\".", "Evaluasi_SP", "row"],
+    ["IF", "OR", "Klasifikasi Absensi Khusus (Gabungan)", "Tampilkan \"Absen Terkendali\" jika status Sick ATAU Permit; selain itu tampilkan \"Aktif\".", "Status_Absensi", "row"],
+    ["LEFT", "FIND", "Ekstrak Kode Depan Dinamis (Gabungan)", "Ambil seluruh karakter sebelum tanda \"-\" pada kolom Ref_Code secara otomatis (tidak hardcode angka panjang).", "Kode_Depan", "row"],
+  ];
+  for (const [a, b, label, hint, colLabel, targetType] of pairs) {
+    if (s.has(a) && s.has(b)) return { fnA: a, fnB: b, label, hint, colLabel, targetType };
+  }
+  const [a, b] = [fms[0], fms[1]];
+  return {
+    fnA: a,
+    fnB: b,
+    label: `Analisis Gabungan (${a} + ${b})`,
+    hint: `Manajemen meminta satu output terpadu yang mengombinasikan logika ${CURRICULUM_FORMULAS_POOL.find((x) => x.name === a)?.taskLabel || "tugas pertama"} dan ${CURRICULUM_FORMULAS_POOL.find((x) => x.name === b)?.taskLabel || "tugas kedua"} dalam satu rumus bersarang (nesting).`,
+    colLabel: "Hasil_Gabungan",
+    targetType: "row",
+  };
+}
 
 const AI_USAGE_PENALTY = 15;
 
@@ -1996,10 +2030,17 @@ function buildStyledExcelWorkbook(opts: {
     const cells: string[] = [];
     const dataRow = rows[ri];
     if (dataRow) {
-      dataRow.forEach((val) => {
+      dataRow.forEach((val, colIdx) => {
+        const hUpper = String(headers[colIdx] || "").toUpperCase();
+        const isCurrencyCol = /REVENUE|PRICE|COST|MARGIN|SALARY|SALES|AMOUNT|TOTAL|PROFIT|BUDGET|RATE_IDR|NILAI|TARIF|TUNJANGAN/.test(hUpper);
+        const isIntCol = /QTY|LATE_MIN|UNITS|COUNT|JUMLAH|HARI|MIN/.test(hUpper);
+        const isDateCol = /DATE|TGL|TANGGAL/.test(hUpper);
         const num = typeof val === "number" ? val : (String(val).trim() !== "" && !isNaN(Number(String(val))) && !/^0\d+/.test(String(val).trim()) ? Number(String(val)) : null);
         if (num !== null) {
-          cells.push(`<Cell ss:StyleID="sDataNum"><Data ss:Type="Number">${num}</Data></Cell>`);
+          const styleId = isCurrencyCol ? "sDataCurrency" : isIntCol ? "sDataInt" : "sDataNum";
+          cells.push(`<Cell ss:StyleID="${styleId}"><Data ss:Type="Number">${num}</Data></Cell>`);
+        } else if (isDateCol && /^\d{4}-\d{2}-\d{2}$/.test(String(val).trim())) {
+          cells.push(`<Cell ss:StyleID="sDataDate"><Data ss:Type="DateTime">${String(val).trim()}T00:00:00.000</Data></Cell>`);
         } else {
           cells.push(`<Cell ss:StyleID="sDataText"><Data ss:Type="String">${xmlEscExcel(val)}</Data></Cell>`);
         }
@@ -2032,7 +2073,7 @@ function buildStyledExcelWorkbook(opts: {
   }
 
   const guideRows: string[] = [
-    `<Row ss:Height="26"><Cell ss:StyleID="sRawHeader"><Data ss:Type="String">Panduan Pengerjaan — ${xmlEscExcel(projectTitle)}</Data></Cell><Cell ss:StyleID="sRawHeader"/><Cell ss:StyleID="sRawHeader"/><Cell ss:StyleID="sRawHeader"/></Row>`,
+    `<Row ss:Height="26"><Cell ss:StyleID="sRawHeader"><Data ss:Type="String">Panduan Pengerjaan — Brief Tugas Simulasi Bisnis</Data></Cell><Cell ss:StyleID="sRawHeader"/><Cell ss:StyleID="sRawHeader"/><Cell ss:StyleID="sRawHeader"/></Row>`,
     `<Row ss:Height="22"><Cell ss:StyleID="sTargetHeadIndigo"><Data ss:Type="String">Task</Data></Cell><Cell ss:StyleID="sTargetHeadIndigo"><Data ss:Type="String">Lokasi Sel / Kolom</Data></Cell><Cell ss:StyleID="sTargetHeadIndigo"><Data ss:Type="String">Bobot</Data></Cell><Cell ss:StyleID="sTargetHeadIndigo"><Data ss:Type="String">Instruksi</Data></Cell></Row>`,
   ];
   let rowColCursor = totalDataCols;
@@ -2071,7 +2112,10 @@ function buildStyledExcelWorkbook(opts: {
   <Style ss:ID="sKpiHead"><Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#0F766E" ss:Pattern="Solid"/><Alignment ss:Vertical="Center"/></Style>
   <Style ss:ID="sKpiHeadFlag"><Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#1E293B"/><Interior ss:Color="#FDE047" ss:Pattern="Solid"/><Alignment ss:Horizontal="Center" ss:Vertical="Center"/></Style>
   <Style ss:ID="sDataText"><Font ss:FontName="Calibri" ss:Size="11" ss:Color="#0F172A"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/></Borders></Style>
-  <Style ss:ID="sDataNum"><Font ss:FontName="Calibri" ss:Size="11" ss:Color="#0F172A"/><Alignment ss:Horizontal="Right"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/></Borders></Style>
+  <Style ss:ID="sDataNum"><Font ss:FontName="Calibri" ss:Size="11" ss:Color="#0F172A"/><Alignment ss:Horizontal="Right"/><NumberFormat ss:Format="#,##0.##"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/></Borders></Style>
+  <Style ss:ID="sDataInt"><Font ss:FontName="Calibri" ss:Size="11" ss:Color="#0F172A"/><Alignment ss:Horizontal="Right"/><NumberFormat ss:Format="#,##0"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/></Borders></Style>
+  <Style ss:ID="sDataCurrency"><Font ss:FontName="Calibri" ss:Size="11" ss:Color="#0F172A"/><Alignment ss:Horizontal="Right"/><NumberFormat ss:Format="&quot;Rp&quot;#,##0"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/></Borders></Style>
+  <Style ss:ID="sDataDate"><Font ss:FontName="Calibri" ss:Size="11" ss:Color="#0F172A"/><Alignment ss:Horizontal="Center"/><NumberFormat ss:Format="dd mmm yyyy"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/></Borders></Style>
   <Style ss:ID="sTargetEmpty"><Interior ss:Color="#F1F5F9" ss:Pattern="Solid"/><Font ss:FontName="Calibri" ss:Size="10" ss:Color="#64748B"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/></Borders></Style>
   <Style ss:ID="sFlagYellow"><Interior ss:Color="#FEF9C3" ss:Pattern="Solid"/><Font ss:FontName="Calibri" ss:Size="10" ss:Bold="1" ss:Color="#854D0E"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#FACC15"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#FACC15"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#FACC15"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#FACC15"/></Borders></Style>
   <Style ss:ID="sFlagGreen"><Interior ss:Color="#DCFCE7" ss:Pattern="Solid"/><Font ss:FontName="Calibri" ss:Size="10" ss:Bold="1" ss:Color="#166534"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#4ADE80"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#4ADE80"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#4ADE80"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#4ADE80"/></Borders></Style>
@@ -2105,14 +2149,14 @@ function buildStyledExcelWorkbook(opts: {
    <Column ss:Width="110"/>
    <Row ss:Height="26"><Cell ss:StyleID="sRawHeader"><Data ss:Type="String">Tabel A — Referensi Kota &amp; Target (untuk VLOOKUP, XLOOKUP, INDEX+MATCH, IFNA)</Data></Cell><Cell ss:StyleID="sRawHeader"/><Cell ss:StyleID="sRawHeader"/><Cell ss:StyleID="sRawHeader"/></Row>
    <Row ss:Height="22"><Cell ss:StyleID="sTargetHeadIndigo"><Data ss:Type="String">City</Data></Cell><Cell ss:StyleID="sTargetHeadIndigo"><Data ss:Type="String">Kode_Area</Data></Cell><Cell ss:StyleID="sTargetHeadIndigo"><Data ss:Type="String">Regional_Manager</Data></Cell><Cell ss:StyleID="sTargetHeadIndigo"><Data ss:Type="String">Target_Revenue</Data></Cell></Row>
-   <Row ss:Height="20"><Cell ss:StyleID="sDataText"><Data ss:Type="String">Jakarta</Data></Cell><Cell ss:StyleID="sDataText"><Data ss:Type="String">JKT</Data></Cell><Cell ss:StyleID="sDataText"><Data ss:Type="String">Raka Pratama</Data></Cell><Cell ss:StyleID="sDataNum"><Data ss:Type="Number">1500000</Data></Cell></Row>
-   <Row ss:Height="20"><Cell ss:StyleID="sDataText"><Data ss:Type="String">Bandung</Data></Cell><Cell ss:StyleID="sDataText"><Data ss:Type="String">BDG</Data></Cell><Cell ss:StyleID="sDataText"><Data ss:Type="String">Nadia Kusuma</Data></Cell><Cell ss:StyleID="sDataNum"><Data ss:Type="Number">1200000</Data></Cell></Row>
-   <Row ss:Height="20"><Cell ss:StyleID="sDataText"><Data ss:Type="String">Medan</Data></Cell><Cell ss:StyleID="sDataText"><Data ss:Type="String">MDN</Data></Cell><Cell ss:StyleID="sDataText"><Data ss:Type="String">Bima Siregar</Data></Cell><Cell ss:StyleID="sDataNum"><Data ss:Type="Number">1350000</Data></Cell></Row>
-   <Row ss:Height="20"><Cell ss:StyleID="sDataText"><Data ss:Type="String">Surabaya</Data></Cell><Cell ss:StyleID="sDataText"><Data ss:Type="String">SBY</Data></Cell><Cell ss:StyleID="sDataText"><Data ss:Type="String">Sinta Wijaya</Data></Cell><Cell ss:StyleID="sDataNum"><Data ss:Type="Number">1400000</Data></Cell></Row>
+   <Row ss:Height="20"><Cell ss:StyleID="sDataText"><Data ss:Type="String">Jakarta</Data></Cell><Cell ss:StyleID="sDataText"><Data ss:Type="String">JKT</Data></Cell><Cell ss:StyleID="sDataText"><Data ss:Type="String">Raka Pratama</Data></Cell><Cell ss:StyleID="sDataCurrency"><Data ss:Type="Number">1500000</Data></Cell></Row>
+   <Row ss:Height="20"><Cell ss:StyleID="sDataText"><Data ss:Type="String">Bandung</Data></Cell><Cell ss:StyleID="sDataText"><Data ss:Type="String">BDG</Data></Cell><Cell ss:StyleID="sDataText"><Data ss:Type="String">Nadia Kusuma</Data></Cell><Cell ss:StyleID="sDataCurrency"><Data ss:Type="Number">1200000</Data></Cell></Row>
+   <Row ss:Height="20"><Cell ss:StyleID="sDataText"><Data ss:Type="String">Medan</Data></Cell><Cell ss:StyleID="sDataText"><Data ss:Type="String">MDN</Data></Cell><Cell ss:StyleID="sDataText"><Data ss:Type="String">Bima Siregar</Data></Cell><Cell ss:StyleID="sDataCurrency"><Data ss:Type="Number">1350000</Data></Cell></Row>
+   <Row ss:Height="20"><Cell ss:StyleID="sDataText"><Data ss:Type="String">Surabaya</Data></Cell><Cell ss:StyleID="sDataText"><Data ss:Type="String">SBY</Data></Cell><Cell ss:StyleID="sDataText"><Data ss:Type="String">Sinta Wijaya</Data></Cell><Cell ss:StyleID="sDataCurrency"><Data ss:Type="Number">1400000</Data></Cell></Row>
    <Row ss:Height="14"/>
    <Row ss:Height="24"><Cell ss:StyleID="sRawHeader"><Data ss:Type="String">Tabel B — Tarif Tunjangan Status (Horizontal, untuk HLOOKUP)</Data></Cell><Cell ss:StyleID="sRawHeader"/><Cell ss:StyleID="sRawHeader"/><Cell ss:StyleID="sRawHeader"/><Cell ss:StyleID="sRawHeader"/></Row>
    <Row ss:Height="22"><Cell ss:StyleID="sTargetHeadEmerald"><Data ss:Type="String">Status</Data></Cell><Cell ss:StyleID="sTargetHeadEmerald"><Data ss:Type="String">Present</Data></Cell><Cell ss:StyleID="sTargetHeadEmerald"><Data ss:Type="String">Late</Data></Cell><Cell ss:StyleID="sTargetHeadEmerald"><Data ss:Type="String">Sick</Data></Cell><Cell ss:StyleID="sTargetHeadEmerald"><Data ss:Type="String">Permit</Data></Cell></Row>
-   <Row ss:Height="20"><Cell ss:StyleID="sKpiLabel"><Data ss:Type="String">Tunjangan_Hadir</Data></Cell><Cell ss:StyleID="sDataNum"><Data ss:Type="Number">150000</Data></Cell><Cell ss:StyleID="sDataNum"><Data ss:Type="Number">50000</Data></Cell><Cell ss:StyleID="sDataNum"><Data ss:Type="Number">75000</Data></Cell><Cell ss:StyleID="sDataNum"><Data ss:Type="Number">100000</Data></Cell></Row>
+   <Row ss:Height="20"><Cell ss:StyleID="sKpiLabel"><Data ss:Type="String">Tunjangan_Hadir</Data></Cell><Cell ss:StyleID="sDataCurrency"><Data ss:Type="Number">150000</Data></Cell><Cell ss:StyleID="sDataCurrency"><Data ss:Type="Number">50000</Data></Cell><Cell ss:StyleID="sDataCurrency"><Data ss:Type="Number">75000</Data></Cell><Cell ss:StyleID="sDataCurrency"><Data ss:Type="Number">100000</Data></Cell></Row>
    <Row ss:Height="14"/>
    <Row ss:Height="24"><Cell ss:StyleID="sRawHeader"><Data ss:Type="String">Tabel C — Daftar Urutan Prioritas Kota (untuk MATCH)</Data></Cell></Row>
    <Row ss:Height="22"><Cell ss:StyleID="sTargetHeadAmber"><Data ss:Type="String">Kota_Prioritas</Data></Cell></Row>
@@ -2295,6 +2339,7 @@ export default function PlatformAppPage() {
   const [cloudLbLoading, setCloudLbLoading] = useState<boolean>(false);
   const [projMode, setProjMode] = useState<"role" | "formula">("role");
   const [selectedFormulaPicks, setSelectedFormulaPicks] = useState<string[]>(["XLOOKUP", "TRIM", "PROPER"]);
+  const [allowNestingPick, setAllowNestingPick] = useState(false);
   const [timedOutProjNotice, setTimedOutProjNotice] = useState<string>("");
 
   // Load user & theme on mount
@@ -2615,16 +2660,28 @@ export default function PlatformAppPage() {
       const fms = (prog.activeProject.customFormulas && prog.activeProject.customFormulas.length > 0)
         ? prog.activeProject.customFormulas
         : ["SUMIFS"];
-      const baseW = Math.floor(100 / fms.length);
-      const tasks = fms.map((fn, idx) => {
-        const meta = CURRICULUM_FORMULAS_POOL.find((x) => x.name === fn);
-        return {
-          id: `t${idx + 1}`,
-          label: `Terapkan ${fn}`,
-          weight: idx === fms.length - 1 ? 100 - baseW * (fms.length - 1) : baseW,
-          hint: meta?.hint || `Gunakan rumus ${fn} sesuai dataset latihan.`,
-        };
-      });
+      const nestTask = prog.activeProject.allowNesting ? buildNestingTask(fms) : null;
+      const tasks = nestTask
+        ? (() => {
+            const remFn = fms.find((fn) => fn !== nestTask.fnA && fn !== nestTask.fnB) || fms[2];
+            const remMeta = CURRICULUM_FORMULAS_POOL.find((x) => x.name === remFn);
+            return [
+              { id: "t1", label: nestTask.label, weight: 60, hint: nestTask.hint },
+              { id: "t2", label: remMeta?.taskLabel || "Analisis Data", weight: 40, hint: remMeta?.hint || "Kerjakan sesuai kebutuhan data pada workbook." },
+            ];
+          })()
+        : (() => {
+            const baseW = Math.floor(100 / fms.length);
+            return fms.map((fn, idx) => {
+              const meta = CURRICULUM_FORMULAS_POOL.find((x) => x.name === fn);
+              return {
+                id: `t${idx + 1}`,
+                label: meta?.taskLabel || `Analisis Kolom ${idx + 1}`,
+                weight: idx === fms.length - 1 ? 100 - baseW * (fms.length - 1) : baseW,
+                hint: meta?.hint || "Selesaikan permintaan data sesuai brief bisnis.",
+              };
+            });
+          })();
       return {
         id: "PRJ-FORMULA-CUSTOM",
         code: "PRJ-CUSTOM",
@@ -2639,7 +2696,7 @@ export default function PlatformAppPage() {
       };
     }
     return PROJECTS.find((p) => p.id === prog.activeProject?.id) || null;
-  }, [prog.activeProject?.id, prog.activeProject?.customFormulas]);
+  }, [prog.activeProject?.id, prog.activeProject?.customFormulas, prog.activeProject?.allowNesting]);
 
   const startCustomFormulaProject = () => {
     if (selectedFormulaPicks.length === 0) {
@@ -2658,6 +2715,7 @@ export default function PlatformAppPage() {
         id: "PRJ-FORMULA-CUSTOM",
         sessionSeed: uniqueSeed,
         customFormulas: [...selectedFormulaPicks],
+        allowNesting: selectedFormulaPicks.length === 3 ? allowNestingPick : false,
         startedAt: Date.now(),
         remainingSec: 35 * 60,
         paused: false,
@@ -3808,24 +3866,33 @@ export default function PlatformAppPage() {
         </div>
 
         <nav className="p-3 space-y-1 flex-1 overflow-y-auto">
-          {NAV_ITEMS.map((item) => (
-            <button
-              key={item.key}
-              onClick={() => {
-                setRoute(item.key);
-                setOpenProjectView(false);
-                setMobileNav(false);
-              }}
-              className={`bouncy-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-left ${
-                route === item.key
-                  ? "bg-brand-light text-white shadow-md"
-                  : "hover:bg-indigo-50/70 dark:hover:bg-slate-800/70"
-              }`}
-            >
-              <span className="w-5 text-center">{item.icon}</span>
-              <span className="truncate">{item.label}</span>
-            </button>
-          ))}
+          {NAV_ITEMS.map((item) => {
+            const lockedByProj = Boolean(prog.activeProject) && item.key !== "projects";
+            return (
+              <button
+                key={item.key}
+                onClick={() => {
+                  if (lockedByProj) {
+                    showToast("Selesaikan atau batalkan projek aktif terlebih dahulu sebelum pindah menu.");
+                    return;
+                  }
+                  setRoute(item.key);
+                  if (item.key !== "projects") setOpenProjectView(false);
+                  setMobileNav(false);
+                }}
+                className={`bouncy-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-left ${
+                  route === item.key
+                    ? "bg-brand-light text-white shadow-md"
+                    : lockedByProj
+                      ? "opacity-45 cursor-not-allowed"
+                      : "hover:bg-indigo-50/70 dark:hover:bg-slate-800/70"
+                }`}
+              >
+                <span className="w-5 text-center">{lockedByProj ? "🔒" : item.icon}</span>
+                <span className="truncate flex-1">{item.label}</span>
+              </button>
+            );
+          })}
         </nav>
 
         <div className="p-4 border-t border-slate-200/70 dark:border-slate-700/60 space-y-3">
@@ -4000,7 +4067,7 @@ export default function PlatformAppPage() {
             </button>
             {isRegistered ? (
               <button
-                onClick={() => setRoute("profile")}
+                onClick={() => { if (prog.activeProject) { showToast("Selesaikan atau batalkan projek aktif terlebih dahulu sebelum membuka profil."); return; } setRoute("profile"); }}
                 className="bouncy-btn inline-flex items-center gap-2 px-2.5 py-1 rounded-full glass-card text-xs font-bold"
               >
                 <span className="w-6 h-6 rounded-full bg-brand-light text-white flex items-center justify-center text-[10px] font-black">
@@ -5467,17 +5534,38 @@ export default function PlatformAppPage() {
                   ? prog.activeProject.customFormulas
                   : ["SUMIFS"];
                 const customTaskFormulas: Record<string, { prompt: string; prefixes: string[]; example: string; colLabel: string; targetType: "row" | "kpi" }> = {};
+                const customNeedsRef = isCustomFormulaProj && customFms.some((fn) => LOOKUP_REF_FORMULAS.has(fn));
                 if (isCustomFormulaProj) {
-                  customFms.forEach((fn, idx) => {
-                    const meta = CURRICULUM_FORMULAS_POOL.find((x) => x.name === fn);
-                    customTaskFormulas[`t${idx + 1}`] = {
-                      prompt: meta?.hint || `Gunakan rumus ${fn} pada kolom target.`,
-                      prefixes: [fn],
-                      example: `=${fn}(...)`,
-                      colLabel: meta?.colLabel || `Hasil_${fn}`,
-                      targetType: meta?.targetType || "row",
+                  const nestTask = prog.activeProject.allowNesting ? buildNestingTask(customFms) : null;
+                  if (nestTask) {
+                    const remFn = customFms.find((fn) => fn !== nestTask.fnA && fn !== nestTask.fnB) || customFms[2];
+                    const remMeta = CURRICULUM_FORMULAS_POOL.find((x) => x.name === remFn);
+                    customTaskFormulas.t1 = {
+                      prompt: nestTask.hint,
+                      prefixes: [nestTask.fnA, nestTask.fnB],
+                      example: `=${nestTask.fnA}(${nestTask.fnB}(...))`,
+                      colLabel: nestTask.colLabel,
+                      targetType: nestTask.targetType,
                     };
-                  });
+                    customTaskFormulas.t2 = {
+                      prompt: remMeta?.hint || "Selesaikan permintaan data sesuai brief bisnis.",
+                      prefixes: [remFn],
+                      example: `=${remFn}(...)`,
+                      colLabel: remMeta?.colLabel || "Hasil_Analisis",
+                      targetType: remMeta?.targetType || "row",
+                    };
+                  } else {
+                    customFms.forEach((fn, idx) => {
+                      const meta = CURRICULUM_FORMULAS_POOL.find((x) => x.name === fn);
+                      customTaskFormulas[`t${idx + 1}`] = {
+                        prompt: meta?.hint || "Selesaikan permintaan data sesuai brief bisnis.",
+                        prefixes: [fn],
+                        example: `=${fn}(...)`,
+                        colLabel: meta?.colLabel || `Hasil_${idx + 1}`,
+                        targetType: meta?.targetType || "row",
+                      };
+                    });
+                  }
                 }
                 const customRows: (string | number)[][] = [
                   ["EMP-101", "  andi pratama ", "hrd", "Jakarta", "2026-11-01", "2026-11-06", 4, 250000, 1000000, 0, "Present", "JKT-01"],
@@ -5495,7 +5583,7 @@ export default function PlatformAppPage() {
                 ];
                 const lab = isCustomFormulaProj
                   ? {
-                      sheets: ["Data_Latihan", "Panduan_Task", "Tabel_Referensi"],
+                      sheets: customNeedsRef ? ["Data_Latihan", "Panduan_Task", "Tabel_Referensi"] : ["Data_Latihan", "Panduan_Task"],
                       headers: ["Emp_ID", "Name_Raw", "Dept_Raw", "City", "Start_Date", "End_Date", "Qty", "Unit_Price", "Revenue", "Late_Min", "Status", "Ref_Code"],
                       rows: customRows,
                       taskFormulas: customTaskFormulas,
@@ -5581,7 +5669,7 @@ export default function PlatformAppPage() {
                     rows: wbRows,
                     tasks: excelTasks,
                     projectTitle: activeProjectDef.title,
-                    includeRefSheet: isCustomFormulaProj,
+                    includeRefSheet: customNeedsRef,
                   });
                   const blob = new Blob([xmlStr], { type: "application/vnd.ms-excel;charset=utf-8" });
                   const url = URL.createObjectURL(blob);
@@ -6026,7 +6114,11 @@ export default function PlatformAppPage() {
                               type="button"
                               onClick={() => {
                                 if (picked) {
-                                  setSelectedFormulaPicks((prev) => prev.filter((x) => x !== f.name));
+                                  setSelectedFormulaPicks((prev) => {
+                                    const next = prev.filter((x) => x !== f.name);
+                                    if (next.length < 3) setAllowNestingPick(false);
+                                    return next;
+                                  });
                                 } else {
                                   if (selectedFormulaPicks.length >= 3) {
                                     showToast("Maksimal 3 formula dalam 1 proyek latihan.");
@@ -6046,6 +6138,30 @@ export default function PlatformAppPage() {
                           );
                         })}
                       </div>
+
+                      <label
+                        className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs transition ${
+                          selectedFormulaPicks.length === 3
+                            ? "border-indigo-300/70 bg-indigo-50/60 dark:bg-indigo-950/30 cursor-pointer"
+                            : "border-slate-200/70 dark:border-slate-700/60 opacity-55 cursor-not-allowed"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="mt-0.5 accent-indigo-600"
+                          disabled={selectedFormulaPicks.length !== 3}
+                          checked={selectedFormulaPicks.length === 3 && allowNestingPick}
+                          onChange={(e) => setAllowNestingPick(e.target.checked)}
+                        />
+                        <span>
+                          <strong className="block">Izinkan task nesting function (gabungan rumus)</strong>
+                          <span className="text-[11px] text-slate-500">
+                            {selectedFormulaPicks.length === 3
+                              ? "Salah dua dari 3 formula pilihanmu akan digabung menjadi 1 task gabungan yang lebih menantang."
+                              : "Khusus saat kamu memilih tepat 3 formula (tidak berlaku untuk 1 atau 2 formula)."}
+                          </span>
+                        </span>
+                      </label>
 
                       <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200/70 dark:border-slate-700/60">
                         <div className="text-xs text-slate-600 dark:text-slate-300">
