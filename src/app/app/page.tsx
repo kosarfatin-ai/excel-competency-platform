@@ -234,6 +234,7 @@ interface ProjectDef {
 interface ActiveProjectSession {
   id: string;
   sessionSeed?: string;
+  customFormulas?: string[];
   startedAt: number;
   remainingSec: number;
   paused: boolean;
@@ -1848,6 +1849,218 @@ function AvatarWithFrame({
   );
 }
 
+const CURRICULUM_FORMULAS_POOL: { name: string; group: string; hint: string; colLabel: string; targetType: "row" | "kpi" }[] = [
+  { name: "SUM", group: "Basic", hint: "Jumlahkan seluruh nilai angka pada range data yang diminta.", colLabel: "Total_SUM", targetType: "kpi" },
+  { name: "AVERAGE", group: "Basic", hint: "Hitung nilai rata-rata dari kolom numerik utama.", colLabel: "RataRata_AVG", targetType: "kpi" },
+  { name: "COUNT", group: "Basic", hint: "Hitung jumlah sel yang berisi angka valid.", colLabel: "Jml_Angka", targetType: "kpi" },
+  { name: "COUNTA", group: "Basic", hint: "Hitung jumlah baris data yang tidak kosong.", colLabel: "Jml_Baris", targetType: "kpi" },
+  { name: "MEDIAN", group: "Basic", hint: "Tentukan nilai tengah (median) dari transaksi.", colLabel: "Median_Nilai", targetType: "kpi" },
+  { name: "ROUND", group: "Basic", hint: "Bulatkan hasil kalkulasi angka ke desimal rapi.", colLabel: "Revenue_Round", targetType: "row" },
+  { name: "SUMPRODUCT", group: "Basic", hint: "Kalikan Qty × Unit_Price lalu jumlahkan otomatis.", colLabel: "Grand_SUMPROD", targetType: "kpi" },
+  { name: "SUMIFS", group: "Aggregation", hint: "Gunakan SUMIFS untuk menjumlahkan nilai dengan multi-kriteria (mis. Kota + Status).", colLabel: "KPI_SUMIFS", targetType: "kpi" },
+  { name: "COUNTIF", group: "Aggregation", hint: "Gunakan COUNTIF untuk menghitung baris yang memenuhi 1 syarat status.", colLabel: "KPI_COUNTIF", targetType: "kpi" },
+  { name: "COUNTIFS", group: "Aggregation", hint: "Gunakan COUNTIFS untuk menghitung kejadian dengan 2 syarat sekaligus.", colLabel: "KPI_COUNTIFS", targetType: "kpi" },
+  { name: "AVERAGEIFS", group: "Aggregation", hint: "Gunakan AVERAGEIFS untuk menghitung rata-rata berdasarkan divisi & kriteria tertentu.", colLabel: "KPI_AVGIFS", targetType: "kpi" },
+  { name: "IF", group: "Logic", hint: "Buat label status otomatis (mis. 'Terlambat' / 'Tepat Waktu') berdasarkan kondisi.", colLabel: "Status_IF", targetType: "row" },
+  { name: "IFS", group: "Logic", hint: "Klasifikasikan level performa menjadi 3 kategori tanpa IF bertingkat.", colLabel: "Tier_IFS", targetType: "row" },
+  { name: "AND", group: "Logic", hint: "Cek apakah dua syarat terpenuhi bersamaan (hasil TRUE/FALSE).", colLabel: "Cek_AND", targetType: "row" },
+  { name: "OR", group: "Logic", hint: "Cek apakah salah satu dari dua syarat risiko terpenuhi.", colLabel: "Cek_OR", targetType: "row" },
+  { name: "IFERROR", group: "Logic", hint: "Lindungi rumus pembagian/lookup dari error #DIV/0! atau #N/A.", colLabel: "Aman_IFERROR", targetType: "row" },
+  { name: "IFNA", group: "Logic", hint: "Tangani hasil pencarian yang tidak ditemukan agar rapi.", colLabel: "Aman_IFNA", targetType: "row" },
+  { name: "VLOOKUP", group: "Lookup", hint: "Gunakan VLOOKUP untuk mengambil label/tarif dari tabel referensi.", colLabel: "Lookup_VLOOK", targetType: "row" },
+  { name: "HLOOKUP", group: "Lookup", hint: "Gunakan HLOOKUP untuk mencari nilai pada tabel referensi horizontal.", colLabel: "Lookup_HLOOK", targetType: "row" },
+  { name: "XLOOKUP", group: "Lookup", hint: "Gunakan XLOOKUP untuk mencocokkan kode karyawan/divisi secara fleksibel.", colLabel: "Lookup_XLOOK", targetType: "row" },
+  { name: "INDEX", group: "Lookup", hint: "Kombinasikan INDEX (dan MATCH) untuk pencarian dinamis dua arah.", colLabel: "Lookup_INDEX", targetType: "row" },
+  { name: "MATCH", group: "Lookup", hint: "Gunakan MATCH untuk mencari nomor posisi kode dalam daftar referensi.", colLabel: "Posisi_MATCH", targetType: "row" },
+  { name: "TRIM", group: "Text", hint: "Hapus spasi berlebih di awal/akhir/tengah kolom teks mentah.", colLabel: "Dept_TRIM", targetType: "row" },
+  { name: "CLEAN", group: "Text", hint: "Bersihkan karakter non-cetak tersembunyi dari data ekspor sistem.", colLabel: "Teks_CLEAN", targetType: "row" },
+  { name: "PROPER", group: "Text", hint: "Ubah penulisan nama/departemen menjadi huruf kapital di awal kata.", colLabel: "Dept_PROPER", targetType: "row" },
+  { name: "LEFT", group: "Text", hint: "Ekstrak kode awalan dari kolom Emp_ID atau kode referensi.", colLabel: "Prefix_LEFT", targetType: "row" },
+  { name: "LEN", group: "Text", hint: "Hitung panjang karakter teks untuk audit kualitas input.", colLabel: "Panjang_LEN", targetType: "row" },
+  { name: "FIND", group: "Text", hint: "Temukan posisi pemisah '-' di dalam kode transaksi.", colLabel: "Posisi_FIND", targetType: "row" },
+  { name: "SUBSTITUTE", group: "Text", hint: "Ganti karakter pemisah atau teks tertentu pada kode mentah.", colLabel: "Kode_SUB", targetType: "row" },
+  { name: "TEXTJOIN", group: "Text", hint: "Gabungkan kode, kota, dan status menjadi label ringkas dengan pemisah.", colLabel: "Label_JOIN", targetType: "row" },
+  { name: "DATE", group: "Date", hint: "Bangun tanggal standar valid dari komponen tahun, bulan, dan hari.", colLabel: "Tgl_DATE", targetType: "row" },
+  { name: "TODAY", group: "Date", hint: "Ambil tanggal hari ini secara dinamis untuk menghitung umur data.", colLabel: "Umur_TODAY", targetType: "row" },
+  { name: "EOMONTH", group: "Date", hint: "Tentukan tanggal akhir bulan periode pelaporan secara otomatis.", colLabel: "AkhirBln_EOM", targetType: "row" },
+  { name: "NETWORKDAYS", group: "Date", hint: "Hitung jumlah hari kerja bersih di antara dua tanggal (abaikan akhir pekan).", colLabel: "HariKerja_NET", targetType: "row" },
+  { name: "WORKDAY", group: "Date", hint: "Tentukan tanggal target jatuh tempo +5 hari kerja ke depan.", colLabel: "Target_WORK", targetType: "row" },
+  { name: "UNIQUE", group: "Dynamic", hint: "Tampilkan daftar nilai unik departemen/kota tanpa duplikat.", colLabel: "List_UNIQUE", targetType: "kpi" },
+  { name: "FILTER", group: "Dynamic", hint: "Saring baris yang memenuhi syarat keterlambatan/status tertentu.", colLabel: "Data_FILTER", targetType: "kpi" },
+  { name: "SORT", group: "Dynamic", hint: "Urutkan daftar nilai secara rapi naik/turun otomatis.", colLabel: "Urut_SORT", targetType: "kpi" },
+];
+
+const AI_USAGE_PENALTY = 15;
+
+function xmlEscExcel(val: string | number): string {
+  return String(val ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function buildStyledExcelWorkbook(opts: {
+  sheetName: string;
+  headers: string[];
+  rows: (string | number)[][];
+  tasks: { id: string; label: string; prompt: string; colLabel: string; targetType: "row" | "kpi"; weight: number }[];
+  projectTitle: string;
+}): string {
+  const { sheetName, headers, rows, tasks, projectTitle } = opts;
+  const safeSheet = sheetName.replace(/[^A-Za-z0-9_]/g, "_").slice(0, 28) || "Data_Latihan";
+  const rowTasks = tasks.filter((t) => t.targetType === "row");
+  const kpiTasks = tasks.filter((t) => t.targetType === "kpi");
+  const totalDataCols = headers.length;
+  const totalRowTaskCols = rowTasks.length;
+
+  const colLetter = (idx0: number): string => {
+    let n = idx0 + 1;
+    let s = "";
+    while (n > 0) {
+      const r = (n - 1) % 26;
+      s = String.fromCharCode(65 + r) + s;
+      n = Math.floor((n - 1) / 26);
+    }
+    return s;
+  };
+
+  const colsXml: string[] = [];
+  headers.forEach((h) => colsXml.push(`<Column ss:Width="${Math.max(92, Math.min(180, h.length * 10 + 36))}"/>`));
+  rowTasks.forEach((t) => colsXml.push(`<Column ss:Width="${Math.max(125, Math.min(200, t.colLabel.length * 9 + 42))}"/>`));
+  if (kpiTasks.length > 0) {
+    colsXml.push(`<Column ss:Width="28"/>`);
+    colsXml.push(`<Column ss:Width="220"/>`);
+    colsXml.push(`<Column ss:Width="150"/>`);
+  }
+
+  const headerCells: string[] = [];
+  headers.forEach((h) => {
+    headerCells.push(`<Cell ss:StyleID="sRawHeader"><Data ss:Type="String">${xmlEscExcel(h)}</Data></Cell>`);
+  });
+  rowTasks.forEach((t, idx) => {
+    const style = idx % 3 === 0 ? "sTargetHeadIndigo" : idx % 3 === 1 ? "sTargetHeadEmerald" : "sTargetHeadAmber";
+    headerCells.push(`<Cell ss:StyleID="${style}"><Data ss:Type="String">[${t.id.toUpperCase()}] ${xmlEscExcel(t.colLabel)}</Data></Cell>`);
+  });
+  if (kpiTasks.length > 0) {
+    headerCells.push(`<Cell ss:StyleID="sSpacer"/>`);
+    headerCells.push(`<Cell ss:StyleID="sKpiHead"><Data ss:Type="String">KPI / RINGKASAN (Isi Rumus di Kanan →)</Data></Cell>`);
+    headerCells.push(`<Cell ss:StyleID="sKpiHeadFlag"><Data ss:Type="String">SEL JAWABAN (FLAG)</Data></Cell>`);
+  }
+
+  const rowsXml: string[] = [`<Row ss:Height="26">${headerCells.join("")}</Row>`];
+
+  const maxRows = Math.max(rows.length, kpiTasks.length + 2);
+  for (let ri = 0; ri < maxRows; ri++) {
+    const cells: string[] = [];
+    const dataRow = rows[ri];
+    if (dataRow) {
+      dataRow.forEach((val) => {
+        const num = typeof val === "number" ? val : (String(val).trim() !== "" && !isNaN(Number(String(val))) && !/^0\d+/.test(String(val).trim()) ? Number(String(val)) : null);
+        if (num !== null) {
+          cells.push(`<Cell ss:StyleID="sDataNum"><Data ss:Type="Number">${num}</Data></Cell>`);
+        } else {
+          cells.push(`<Cell ss:StyleID="sDataText"><Data ss:Type="String">${xmlEscExcel(val)}</Data></Cell>`);
+        }
+      });
+      rowTasks.forEach(() => {
+        cells.push(`<Cell ss:StyleID="sTargetEmpty"><Data ss:Type="String"></Data></Cell>`);
+      });
+    } else {
+      for (let c = 0; c < totalDataCols + totalRowTaskCols; c++) {
+        cells.push(`<Cell/>`);
+      }
+    }
+
+    if (kpiTasks.length > 0) {
+      cells.push(`<Cell ss:StyleID="sSpacer"/>`);
+      if (ri < kpiTasks.length) {
+        const kt = kpiTasks[ri];
+        const flagStyle = ri % 3 === 0 ? "sFlagYellow" : ri % 3 === 1 ? "sFlagGreen" : "sFlagBlue";
+        cells.push(`<Cell ss:StyleID="sKpiLabel"><Data ss:Type="String">[${kt.id.toUpperCase()}] ${xmlEscExcel(kt.label)}</Data></Cell>`);
+        cells.push(`<Cell ss:StyleID="${flagStyle}"><Data ss:Type="String"></Data></Cell>`);
+      } else if (ri === kpiTasks.length) {
+        cells.push(`<Cell ss:StyleID="sLegendNote"><Data ss:Type="String">Petunjuk warna:</Data></Cell>`);
+        cells.push(`<Cell ss:StyleID="sTargetEmpty"><Data ss:Type="String">Abu-abu = Range Formula Baris</Data></Cell>`);
+      } else if (ri === kpiTasks.length + 1) {
+        cells.push(`<Cell ss:StyleID="sLegendNote"><Data ss:Type="String">Lihat tab Panduan_Task →</Data></Cell>`);
+        cells.push(`<Cell ss:StyleID="sFlagYellow"><Data ss:Type="String">Berwarna = Sel Jawaban KPI</Data></Cell>`);
+      }
+    }
+    rowsXml.push(`<Row ss:Height="20">${cells.join("")}</Row>`);
+  }
+
+  const guideRows: string[] = [
+    `<Row ss:Height="26"><Cell ss:StyleID="sRawHeader"><Data ss:Type="String">Panduan Pengerjaan — ${xmlEscExcel(projectTitle)}</Data></Cell><Cell ss:StyleID="sRawHeader"/><Cell ss:StyleID="sRawHeader"/><Cell ss:StyleID="sRawHeader"/></Row>`,
+    `<Row ss:Height="22"><Cell ss:StyleID="sTargetHeadIndigo"><Data ss:Type="String">Task</Data></Cell><Cell ss:StyleID="sTargetHeadIndigo"><Data ss:Type="String">Lokasi Sel / Kolom</Data></Cell><Cell ss:StyleID="sTargetHeadIndigo"><Data ss:Type="String">Bobot</Data></Cell><Cell ss:StyleID="sTargetHeadIndigo"><Data ss:Type="String">Instruksi</Data></Cell></Row>`,
+  ];
+  let rowColCursor = totalDataCols;
+  let kpiRowCursor = 2;
+  tasks.forEach((t) => {
+    let locText = "";
+    if (t.targetType === "row") {
+      const cLet = colLetter(rowColCursor++);
+      locText = `Kolom ${cLet} (${cLet}2:${cLet}${rows.length + 1}) — sel abu-abu terang`;
+    } else {
+      const cLet = colLetter(totalDataCols + totalRowTaskCols + 2);
+      locText = `Sel ${cLet}${kpiRowCursor++} — sel berwarna (FLAG)`;
+    }
+    guideRows.push(
+      `<Row ss:Height="24">` +
+        `<Cell ss:StyleID="sDataText"><Data ss:Type="String">[${t.id.toUpperCase()}] ${xmlEscExcel(t.label)}</Data></Cell>` +
+        `<Cell ss:StyleID="sFlagYellow"><Data ss:Type="String">${xmlEscExcel(locText)}</Data></Cell>` +
+        `<Cell ss:StyleID="sDataNum"><Data ss:Type="Number">${t.weight}</Data></Cell>` +
+        `<Cell ss:StyleID="sDataText"><Data ss:Type="String">${xmlEscExcel(t.prompt)}</Data></Cell>` +
+      `</Row>`
+    );
+  });
+
+  return `<?xml version="1.0"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:o="urn:schemas-microsoft-com:office:office"
+ xmlns:x="urn:schemas-microsoft-com:office:excel"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+ <Styles>
+  <Style ss:ID="Default" ss:Name="Normal"><Font ss:FontName="Calibri" ss:Size="11"/></Style>
+  <Style ss:ID="sRawHeader"><Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#1E293B" ss:Pattern="Solid"/><Alignment ss:Vertical="Center"/></Style>
+  <Style ss:ID="sTargetHeadIndigo"><Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#4338CA" ss:Pattern="Solid"/><Alignment ss:Vertical="Center"/></Style>
+  <Style ss:ID="sTargetHeadEmerald"><Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#047857" ss:Pattern="Solid"/><Alignment ss:Vertical="Center"/></Style>
+  <Style ss:ID="sTargetHeadAmber"><Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#B45309" ss:Pattern="Solid"/><Alignment ss:Vertical="Center"/></Style>
+  <Style ss:ID="sKpiHead"><Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#0F766E" ss:Pattern="Solid"/><Alignment ss:Vertical="Center"/></Style>
+  <Style ss:ID="sKpiHeadFlag"><Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#1E293B"/><Interior ss:Color="#FDE047" ss:Pattern="Solid"/><Alignment ss:Horizontal="Center" ss:Vertical="Center"/></Style>
+  <Style ss:ID="sDataText"><Font ss:FontName="Calibri" ss:Size="11" ss:Color="#0F172A"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/></Borders></Style>
+  <Style ss:ID="sDataNum"><Font ss:FontName="Calibri" ss:Size="11" ss:Color="#0F172A"/><Alignment ss:Horizontal="Right"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/></Borders></Style>
+  <Style ss:ID="sTargetEmpty"><Interior ss:Color="#F1F5F9" ss:Pattern="Solid"/><Font ss:FontName="Calibri" ss:Size="10" ss:Color="#64748B"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/></Borders></Style>
+  <Style ss:ID="sFlagYellow"><Interior ss:Color="#FEF9C3" ss:Pattern="Solid"/><Font ss:FontName="Calibri" ss:Size="10" ss:Bold="1" ss:Color="#854D0E"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#FACC15"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#FACC15"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#FACC15"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#FACC15"/></Borders></Style>
+  <Style ss:ID="sFlagGreen"><Interior ss:Color="#DCFCE7" ss:Pattern="Solid"/><Font ss:FontName="Calibri" ss:Size="10" ss:Bold="1" ss:Color="#166534"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#4ADE80"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#4ADE80"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#4ADE80"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#4ADE80"/></Borders></Style>
+  <Style ss:ID="sFlagBlue"><Interior ss:Color="#DBEAFE" ss:Pattern="Solid"/><Font ss:FontName="Calibri" ss:Size="10" ss:Bold="1" ss:Color="#1E40AF"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#60A5FA"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#60A5FA"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#60A5FA"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#60A5FA"/></Borders></Style>
+  <Style ss:ID="sKpiLabel"><Interior ss:Color="#F8FAFC" ss:Pattern="Solid"/><Font ss:FontName="Calibri" ss:Size="10" ss:Bold="1" ss:Color="#1E293B"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/></Borders></Style>
+  <Style ss:ID="sLegendNote"><Font ss:FontName="Calibri" ss:Size="10" ss:Italic="1" ss:Color="#475569"/></Style>
+  <Style ss:ID="sSpacer"/>
+ </Styles>
+ <Worksheet ss:Name="${safeSheet}">
+  <Table>
+   ${colsXml.join("
+   ")}
+   ${rowsXml.join("
+   ")}
+  </Table>
+ </Worksheet>
+ <Worksheet ss:Name="Panduan_Task">
+  <Table>
+   <Column ss:Width="210"/>
+   <Column ss:Width="230"/>
+   <Column ss:Width="65"/>
+   <Column ss:Width="420"/>
+   ${guideRows.join("
+   ")}
+  </Table>
+ </Worksheet>
+</Workbook>`;
+}
+
 export default function PlatformAppPage() {
   const [route, setRoute] = useState<RouteKey>("dashboard");
   const [dark, setDark] = useState(false);
@@ -2012,8 +2225,13 @@ export default function PlatformAppPage() {
   const [lbCat, setLbCat] = useState<string>("Project Performance");
   const [lbPeriod, setLbPeriod] = useState<string>("Monthly");
   const [cloudSession, setCloudSession] = useState<CloudSession | null>(null);
+  const [cloudReady, setCloudReady] = useState<boolean>(false);
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<"idle" | "syncing" | "synced" | "expired" | "error">("idle");
   const [cloudLbRows, setCloudLbRows] = useState<LeaderboardRow[]>([]);
   const [cloudLbLoading, setCloudLbLoading] = useState<boolean>(false);
+  const [projMode, setProjMode] = useState<"role" | "formula">("role");
+  const [selectedFormulaPicks, setSelectedFormulaPicks] = useState<string[]>(["XLOOKUP", "TRIM", "PROPER"]);
+  const [timedOutProjNotice, setTimedOutProjNotice] = useState<string>("");
 
   // Load user & theme on mount
   useEffect(() => {
@@ -2051,17 +2269,29 @@ export default function PlatformAppPage() {
     }
   }, [prog, user]);
 
-  // Live countdown ticker for active project when NOT paused
+  // Live countdown ticker for active project when NOT paused (auto-fail cleanly on timeout, zero saved record!)
   useEffect(() => {
     if (!prog.activeProject || prog.activeProject.paused) return;
     const id = setInterval(() => {
       setProg((prev) => {
         if (!prev.activeProject || prev.activeProject.paused) return prev;
+        const nextSec = prev.activeProject.remainingSec - 1;
+        if (nextSec <= 0) {
+          const failedTitle = prev.activeProject.id === "PRJ-FORMULA-CUSTOM"
+            ? `Latihan Formula (${(prev.activeProject.customFormulas || []).join(", ")})`
+            : PROJECTS.find((p) => p.id === prev.activeProject?.id)?.title || prev.activeProject.id;
+          setTimeout(() => {
+            setOpenProjectView(false);
+            setTimedOutProjNotice(`Waktu habis untuk "${failedTitle}". Proyek dinyatakan gagal dan tidak disimpan ke rekor progresmu — kamu bisa mulai ulang kapan saja.`);
+            showToast("Waktu habis! Proyek tidak dicatat ke rekor progres.");
+          }, 0);
+          return { ...prev, activeProject: null };
+        }
         return {
           ...prev,
           activeProject: {
             ...prev.activeProject,
-            remainingSec: Math.max(0, prev.activeProject.remainingSec - 1),
+            remainingSec: nextSec,
           },
         };
       });
@@ -2315,9 +2545,70 @@ export default function PlatformAppPage() {
     () => PROJECTS.filter((p) => projFilter === "All" || p.level === projFilter),
     [projFilter]
   );
-  const activeProjectDef = prog.activeProject
-    ? PROJECTS.find((p) => p.id === prog.activeProject?.id) || null
-    : null;
+  const activeProjectDef = useMemo(() => {
+    if (!prog.activeProject) return null;
+    if (prog.activeProject.id === "PRJ-FORMULA-CUSTOM") {
+      const fms = (prog.activeProject.customFormulas && prog.activeProject.customFormulas.length > 0)
+        ? prog.activeProject.customFormulas
+        : ["SUMIFS"];
+      const baseW = Math.floor(100 / fms.length);
+      const tasks = fms.map((fn, idx) => {
+        const meta = CURRICULUM_FORMULAS_POOL.find((x) => x.name === fn);
+        return {
+          id: `t${idx + 1}`,
+          label: `Terapkan ${fn}`,
+          weight: idx === fms.length - 1 ? 100 - baseW * (fms.length - 1) : baseW,
+          hint: meta?.hint || `Gunakan rumus ${fn} sesuai dataset latihan.`,
+        };
+      });
+      return {
+        id: "PRJ-FORMULA-CUSTOM",
+        code: "PRJ-CUSTOM",
+        title: `Latihan Formula: ${fms.join(" + ")}`,
+        level: "Custom" as const,
+        durationMin: 35,
+        pass: 70,
+        skills: fms.join(", "),
+        brief: `Simulasi terarah khusus untuk melatih ${fms.length} formula pilihanmu (${fms.join(", ")}). Unduh file Excel (.xls) yang sudah dilengkapi kolom target abu-abu terang & sel flag berwarna.`,
+        rewardBadgeId: "a10",
+        tasks,
+      };
+    }
+    return PROJECTS.find((p) => p.id === prog.activeProject?.id) || null;
+  }, [prog.activeProject?.id, prog.activeProject?.customFormulas]);
+
+  const startCustomFormulaProject = () => {
+    if (selectedFormulaPicks.length === 0) {
+      showToast("Pilih minimal 1 formula (maksimal 3) terlebih dahulu!");
+      return;
+    }
+    if (prog.activeProject && prog.activeProject.id !== "PRJ-FORMULA-CUSTOM") {
+      showToast("Selesaikan atau batalkan proyek aktifmu dulu sebelum memulai latihan baru.");
+      return;
+    }
+    setTimedOutProjNotice("");
+    const uniqueSeed = `${user?.email || "guest"}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    setProg((prev) => ({
+      ...prev,
+      activeProject: {
+        id: "PRJ-FORMULA-CUSTOM",
+        sessionSeed: uniqueSeed,
+        customFormulas: [...selectedFormulaPicks],
+        startedAt: Date.now(),
+        remainingSec: 35 * 60,
+        paused: false,
+        pauseCount: 0,
+        checkedTasks: [],
+        formulaInputs: {},
+        verifiedTasks: [],
+        aiDeclared: false,
+        validationStatus: "none",
+        attemptNumber: 1,
+      },
+    }));
+    setOpenProjectView(true);
+    showToast(`Proyek khusus formula (${selectedFormulaPicks.join(", ")}) dimulai!`);
+  };
   const MAX_PROJECT_PAUSES = 3;
   const pausePenalty = prog.activeProject
     ? prog.activeProject.pauseCount <= 2
@@ -2455,7 +2746,8 @@ export default function PlatformAppPage() {
       (s, t) => (prog.activeProject!.checkedTasks.includes(t.id) ? s + t.weight : s),
       0
     );
-    const finalScore = Math.max(0, rawScore - pausePenalty);
+    const aiPenalty = prog.activeProject.aiDeclared ? AI_USAGE_PENALTY : 0;
+    const finalScore = Math.max(0, rawScore - pausePenalty - aiPenalty);
     const passed = finalScore >= activeProjectDef.pass;
     setProg((prev) => ({
       ...prev,
@@ -3038,80 +3330,123 @@ export default function PlatformAppPage() {
   };
 
   // Restore user profile & progress from Supabase on login / new device (union merge — zero progress loss!)
+  const hydrateFromCloud = async (sess: CloudSession, showFeedback = false) => {
+    setCloudSyncStatus("syncing");
+    const snap = await fetchCloudUserSnapshot(sess);
+    if (!snap) {
+      setCloudSyncStatus("error");
+      setCloudReady(true);
+      if (showFeedback) showToast("Gagal terhubung ke cloud. Periksa koneksi internetmu.");
+      return;
+    }
+    if (snap.unauthorized) {
+      setCloudSyncStatus("expired");
+      setCloudReady(false);
+      if (showFeedback) showToast("Sesi Google berakhir. Silakan Keluar lalu Masuk ulang agar sinkronisasi aktif kembali.");
+      return;
+    }
+    if (snap.refreshedSession) {
+      setCloudSession(snap.refreshedSession);
+      try {
+        localStorage.setItem("funcel_cloud_session", JSON.stringify(snap.refreshedSession));
+      } catch {
+        // ignore
+      }
+    }
+    if (snap.profile) {
+      const p = snap.profile;
+      if (p.display_name && p.display_name.trim().length >= 2) {
+        setUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                name: p.display_name || prev.name,
+                initials: p.initials || getInitials(p.display_name || prev.name),
+              }
+            : prev
+        );
+        setEditName(p.display_name);
+      }
+    }
+    if (snap.progress || snap.profile) {
+      const g = snap.progress || {};
+      const p = snap.profile || {};
+      setProg((prev) => {
+        const mergeArr = (a: string[] = [], b: string[] = []) => Array.from(new Set([...a, ...b]));
+        const mergedParts: Record<string, number[]> = { ...prev.completedModuleParts };
+        if (g.completed_module_parts) {
+          for (const [k, v] of Object.entries(g.completed_module_parts)) {
+            if (Array.isArray(v)) {
+              mergedParts[k] = Array.from(new Set([...(mergedParts[k] || []), ...v]));
+            }
+          }
+        }
+        const projMap = new Map<string, { id: string; score: number; completedAt: string }>();
+        for (const pr of [...(g.completed_projects || []), ...prev.completedProjects]) {
+          const existing = projMap.get(pr.id);
+          if (!existing || pr.score >= existing.score) projMap.set(pr.id, pr);
+        }
+        return {
+          ...prev,
+          completedModuleParts: mergedParts,
+          solvedModules: mergeArr(prev.solvedModules, g.solved_modules || []),
+          completedLearnIds: mergeArr(prev.completedLearnIds, g.completed_learn_ids || []),
+          masteredModuleIds: mergeArr(prev.masteredModuleIds, g.mastered_module_ids || []),
+          frameEquipHistory: Array.from(
+            new Map(
+              [
+                ...(prev.frameEquipHistory || []),
+                ...(Array.isArray(g.frame_equip_history)
+                  ? g.frame_equip_history.map((item) =>
+                      typeof item === "string"
+                        ? { frameId: item, date: new Date().toISOString().slice(0, 10) }
+                        : item
+                    )
+                  : []),
+              ].map((x) => [x.frameId, x])
+            ).values()
+          ),
+          completedProjects: Array.from(projMap.values()),
+          earnedBadgeIds: mergeArr(prev.earnedBadgeIds, g.earned_badge_ids || []),
+          streakDays: Math.max(prev.streakDays, g.streak_days || 0),
+          highlighted: prev.highlighted.length > 0 ? prev.highlighted : (p.highlighted_badges || []).slice(0, 3),
+          lbOptIn: typeof p.lb_opt_in === "boolean" ? p.lb_opt_in : prev.lbOptIn,
+          excelVer: p.excel_ver || prev.excelVer,
+          avatarIcon: prev.avatarIcon || p.avatar_icon || "",
+          frame:
+            prev.frame !== "default"
+              ? prev.frame
+              : ((p.avatar_frame as AvatarFrame) || "default"),
+        };
+      });
+    }
+    setCloudReady(true);
+    setCloudSyncStatus("synced");
+    if (showFeedback) showToast("Progres berhasil disinkronkan dari cloud!");
+  };
+
   const cloudHydratedRef = useRef<string>("");
   useEffect(() => {
     if (!cloudSession || !isRegistered) return;
     if (cloudHydratedRef.current === cloudSession.userId) return;
     cloudHydratedRef.current = cloudSession.userId;
-    fetchCloudUserSnapshot(cloudSession).then((snap) => {
-      if (!snap) return;
-      if (snap.profile) {
-        const p = snap.profile;
-        if (p.display_name && p.display_name.trim().length >= 2) {
-          setUser((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  name: p.display_name || prev.name,
-                  initials: p.initials || getInitials(p.display_name || prev.name),
-                }
-              : prev
-          );
-          setEditName(p.display_name);
-        }
+    hydrateFromCloud(cloudSession, false);
+  }, [cloudSession, isRegistered]);
+
+  // Re-pull cloud snapshot automatically whenever user switches back to this tab / device
+  useEffect(() => {
+    if (!cloudSession || !isRegistered) return;
+    const onFocus = () => {
+      if (document.visibilityState === "visible") {
+        hydrateFromCloud(cloudSession, false);
       }
-      if (snap.progress || snap.profile) {
-        const g = snap.progress || {};
-        const p = snap.profile || {};
-        setProg((prev) => {
-          const mergeArr = (a: string[] = [], b: string[] = []) => Array.from(new Set([...a, ...b]));
-          const mergedParts: Record<string, number[]> = { ...prev.completedModuleParts };
-          if (g.completed_module_parts) {
-            for (const [k, v] of Object.entries(g.completed_module_parts)) {
-              if (Array.isArray(v)) {
-                mergedParts[k] = Array.from(new Set([...(mergedParts[k] || []), ...v]));
-              }
-            }
-          }
-          const projMap = new Map<string, { id: string; score: number; completedAt: string }>();
-          for (const pr of [...(g.completed_projects || []), ...prev.completedProjects]) {
-            const existing = projMap.get(pr.id);
-            if (!existing || pr.score >= existing.score) projMap.set(pr.id, pr);
-          }
-          return {
-            ...prev,
-            completedModuleParts: mergedParts,
-            solvedModules: mergeArr(prev.solvedModules, g.solved_modules || []),
-            completedLearnIds: mergeArr(prev.completedLearnIds, g.completed_learn_ids || []),
-            masteredModuleIds: mergeArr(prev.masteredModuleIds, g.mastered_module_ids || []),
-            frameEquipHistory: Array.from(
-              new Map(
-                [
-                  ...(prev.frameEquipHistory || []),
-                  ...(Array.isArray(g.frame_equip_history)
-                    ? g.frame_equip_history.map((item) =>
-                        typeof item === "string"
-                          ? { frameId: item, date: new Date().toISOString().slice(0, 10) }
-                          : item
-                      )
-                    : []),
-                ].map((x) => [x.frameId, x])
-              ).values()
-            ),
-            completedProjects: Array.from(projMap.values()),
-            earnedBadgeIds: mergeArr(prev.earnedBadgeIds, g.earned_badge_ids || []),
-            streakDays: Math.max(prev.streakDays, g.streak_days || 0),
-            highlighted: prev.highlighted.length > 0 ? prev.highlighted : (p.highlighted_badges || []).slice(0, 3),
-            lbOptIn: typeof p.lb_opt_in === "boolean" ? p.lb_opt_in : prev.lbOptIn,
-            excelVer: p.excel_ver || prev.excelVer,
-            frame:
-              prev.frame !== "default"
-                ? prev.frame
-                : ((p.avatar_frame as AvatarFrame) || "default"),
-          };
-        });
-      }
-    });
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
   }, [cloudSession, isRegistered]);
 
   // Centralized Auto-Unlock Evaluator for all real-data-backed badges (zero fake unlocks for BLOCKED telemetry badges!)
@@ -3200,13 +3535,15 @@ export default function PlatformAppPage() {
 
   // Sync current registered user snapshot to Supabase for global Leaderboard & cross-device persistence
   useEffect(() => {
-    if (!cloudSession || !isRegistered) return;
+    if (!cloudSession || !isRegistered || !cloudReady) return;
     const timer = setTimeout(() => {
+      setCloudSyncStatus("syncing");
       syncCloudUserSnapshot(cloudSession, {
         display_name: displayName,
         email: user?.email || cloudSession.email,
         initials: displayInitials,
         avatar_frame: effectiveFrame,
+        avatar_icon: prog.avatarIcon || "",
         excel_ver: prog.excelVer,
         lb_opt_in: prog.lbOptIn,
         highlighted_badges: prog.highlighted,
@@ -3221,23 +3558,29 @@ export default function PlatformAppPage() {
         total_points: earnedPoints,
         avg_project_score: avgProjectScore,
       }).then((ok) => {
+        setCloudSyncStatus(ok ? "synced" : "error");
         if (ok && route === "leaderboard") {
           fetchCloudLeaderboard().then(setCloudLbRows);
         }
       });
-    }, 800);
+    }, 700);
     return () => clearTimeout(timer);
   }, [
     cloudSession,
     isRegistered,
+    cloudReady,
     displayName,
     displayInitials,
     effectiveFrame,
+    prog.avatarIcon,
     prog.excelVer,
     prog.lbOptIn,
     prog.highlighted,
     prog.completedModuleParts,
     prog.solvedModules,
+    prog.completedLearnIds,
+    prog.masteredModuleIds,
+    prog.frameEquipHistory,
     prog.completedProjects,
     prog.earnedBadgeIds,
     prog.streakDays,
@@ -5055,7 +5398,45 @@ export default function PlatformAppPage() {
           {route === "projects" && (
             <div className="space-y-6">
               {openProjectView && activeProjectDef && prog.activeProject ? (() => {
-                const lab = PROJECT_LAB[activeProjectDef.id];
+                const isCustomFormulaProj = activeProjectDef.id === "PRJ-FORMULA-CUSTOM";
+                const customFms = (prog.activeProject.customFormulas && prog.activeProject.customFormulas.length > 0)
+                  ? prog.activeProject.customFormulas
+                  : ["SUMIFS"];
+                const customTaskFormulas: Record<string, { prompt: string; prefixes: string[]; example: string; colLabel: string; targetType: "row" | "kpi" }> = {};
+                if (isCustomFormulaProj) {
+                  customFms.forEach((fn, idx) => {
+                    const meta = CURRICULUM_FORMULAS_POOL.find((x) => x.name === fn);
+                    customTaskFormulas[`t${idx + 1}`] = {
+                      prompt: meta?.hint || `Gunakan rumus ${fn} pada kolom target.`,
+                      prefixes: [fn],
+                      example: `=${fn}(...)`,
+                      colLabel: meta?.colLabel || `Hasil_${fn}`,
+                      targetType: meta?.targetType || "row",
+                    };
+                  });
+                }
+                const customRows: (string | number)[][] = [
+                  ["EMP-101", "  andi pratama ", "hrd", "Jakarta", "2026-11-01", "2026-11-06", 4, 250000, 1000000, 0, "Present", "JKT-01"],
+                  ["EMP-102", "budi santoso", "  IT support", "Bandung", "2026-11-02", "2026-11-08", 2, 420000, 840000, 28, "Late", "BDG-02"],
+                  ["EMP-103", "CITRA DEWI  ", "Sales", "Medan", "2026-11-03", "2026-11-07", 5, 310000, 1550000, 12, "Late", "MDN-03"],
+                  ["EMP-104", "dina lestari", "operations ", "Surabaya", "2026-11-04", "2026-11-11", 3, 500000, 1500000, 45, "Late", "SBY-04"],
+                  ["EMP-105", "  eko wijaya", "finance", "Jakarta", "2026-11-05", "2026-11-10", 6, 180000, 1080000, 0, "Present", "JKT-05"],
+                  ["EMP-106", "fani rahma ", "logistics", "Bandung", "2026-11-06", "2026-11-12", 1, 750000, 750000, 0, "Sick", "BDG-06"],
+                  ["EMP-107", "gilang saputra", "  hrd ", "Jakarta", "2026-11-07", "2026-11-13", 7, 220000, 1540000, 19, "Late", "JKT-07"],
+                  ["EMP-108", "hana puspita", "IT support", "Medan", "2026-11-08", "2026-11-15", 4, 390000, 1560000, 0, "Present", "MDN-08"],
+                  ["EMP-109", "indra gunawan ", "Sales", "Surabaya", "2026-11-09", "2026-11-14", 8, 165000, 1320000, 34, "Late", "SBY-09"],
+                  ["EMP-110", "  joko susilo", "operations", "Jakarta", "2026-11-10", "2026-11-16", 2, 600000, 1200000, 0, "Permit", "JKT-10"],
+                  ["EMP-111", "kartika sari", "finance ", "Bandung", "2026-11-11", "2026-11-17", 5, 290000, 1450000, 16, "Late", "BDG-11"],
+                  ["EMP-112", "lukman hakim ", "logistics", "Medan", "2026-11-12", "2026-11-18", 3, 410000, 1230000, 0, "Present", "MDN-12"],
+                ];
+                const lab = isCustomFormulaProj
+                  ? {
+                      sheets: ["Data_Latihan", "Panduan_Task"],
+                      headers: ["Emp_ID", "Name_Raw", "Dept_Raw", "City", "Start_Date", "End_Date", "Qty", "Unit_Price", "Revenue", "Late_Min", "Status", "Ref_Code"],
+                      rows: customRows,
+                      taskFormulas: customTaskFormulas,
+                    }
+                  : PROJECT_LAB[activeProjectDef.id];
                 const ap = prog.activeProject;
                 const verifiedList = ap.verifiedTasks || [];
                 const formulaInputs = ap.formulaInputs || {};
@@ -5063,20 +5444,86 @@ export default function PlatformAppPage() {
                   (s, t) => (verifiedList.includes(t.id) || ap.checkedTasks.includes(t.id) ? s + t.weight : s),
                   0
                 );
-                const estScore = Math.max(0, earnedTaskPts - pausePenalty);
+                const aiPenalty = ap.aiDeclared ? AI_USAGE_PENALTY : 0;
+                const estScore = Math.max(0, earnedTaskPts - pausePenalty - aiPenalty);
 
                 const userSeed = ap.sessionSeed || `${user?.email || user?.name || "guest-session"}:${ap.startedAt}`;
-                const pack = generateProjectPack(activeProjectDef.id, userSeed);
+                const pack = isCustomFormulaProj
+                  ? {
+                      seedCode: userSeed.slice(0, 6).toUpperCase(),
+                      companyName: "FUNCEL Custom Lab",
+                      rowCount: customRows.length,
+                      problemFocusTag: `Fokus Formula: ${customFms.join(" + ")}`,
+                      csvFile: "",
+                      previewHeaders: lab.headers,
+                      previewRows: customRows.map((r) => r.map((x) => String(x))),
+                      taskOverrides: undefined as Record<string, { label: string; prompt: string; prefixes: string[]; example: string }> | undefined,
+                      kpiTargets: [] as { label: string; value: string }[],
+                      businessContext: `Latihan terarah menggunakan ${customFms.length} formula pilihanmu (${customFms.join(", ")}).`,
+                      rawHeaders: lab.headers,
+                      rawRows: customRows,
+                    }
+                  : generateProjectPack(activeProjectDef.id, userSeed);
 
                 const downloadStarterCSV = () => {
-                  const blob = new Blob([pack.csvFile], { type: "text/csv;charset=utf-8" });
+                  let wbHeaders: string[] = lab.headers;
+                  let wbRows: (string | number)[][] = lab.rows;
+                  if (!isCustomFormulaProj && pack.csvFile) {
+                    const lines = pack.csvFile.split(/
+?
+/).filter((ln) => ln.trim().length > 0);
+                    const parseCsvLine = (ln: string) => {
+                      const out: string[] = [];
+                      let cur = "";
+                      let inQ = false;
+                      for (let i = 0; i < ln.length; i++) {
+                        const ch = ln[i];
+                        if (ch === '"') { inQ = !inQ; continue; }
+                        if (ch === "," && !inQ) { out.push(cur); cur = ""; continue; }
+                        cur += ch;
+                      }
+                      out.push(cur);
+                      return out;
+                    };
+                    if (lines.length > 1) {
+                      wbHeaders = parseCsvLine(lines[0]);
+                      wbRows = lines.slice(1).map((ln) => parseCsvLine(ln));
+                    }
+                  }
+                  const excelTasks = activeProjectDef.tasks.map((t) => {
+                    const dyn = pack.taskOverrides?.[t.id];
+                    const rule = dyn || lab.taskFormulas[t.id];
+                    const txt = `${dyn?.label || t.label} ${rule?.prompt || ""}`.toUpperCase();
+                    const isKpi = isCustomFormulaProj
+                      ? (customTaskFormulas[t.id]?.targetType === "kpi")
+                      : /SUMIFS|COUNTIFS|AVERAGEIFS|SUMPRODUCT|COUNTIF|SUMIF|UNIQUE|FILTER|SORT|MEDIAN|TOTAL|RATA-RATA|HITUNG/.test(txt);
+                    const colLabel = isCustomFormulaProj
+                      ? (customTaskFormulas[t.id]?.colLabel || t.id.toUpperCase())
+                      : (dyn?.label || t.label).slice(0, 22);
+                    return {
+                      id: t.id,
+                      label: dyn?.label || t.label,
+                      prompt: rule?.prompt || "Selesaikan task ini sesuai instruksi pada platform.",
+                      colLabel,
+                      targetType: (isKpi ? "kpi" : "row") as "row" | "kpi",
+                      weight: t.weight,
+                    };
+                  });
+                  const xmlStr = buildStyledExcelWorkbook({
+                    sheetName: `${activeProjectDef.id}_${pack.seedCode}`,
+                    headers: wbHeaders,
+                    rows: wbRows,
+                    tasks: excelTasks,
+                    projectTitle: activeProjectDef.title,
+                  });
+                  const blob = new Blob([xmlStr], { type: "application/vnd.ms-excel;charset=utf-8" });
                   const url = URL.createObjectURL(blob);
                   const a = document.createElement("a");
                   a.href = url;
-                  a.download = `${activeProjectDef.id}_${pack.seedCode}.csv`;
+                  a.download = `${activeProjectDef.id}_${pack.seedCode}_Starter.xls`;
                   a.click();
                   URL.revokeObjectURL(url);
-                  showToast(`Dataset unik ${pack.companyName} (${pack.rowCount} baris) berhasil diunduh!`);
+                  showToast(`File Excel ber-flag (${wbRows.length} baris + kolom target & panduan) berhasil diunduh!`);
                 };
 
                 const verifyTaskFormula = (taskId: string) => {
@@ -5096,7 +5543,7 @@ export default function PlatformAppPage() {
                   } else {
                     setProjFormulaFeedback((p) => ({
                       ...p,
-                      [taskId]: `Belum sesuai. Coba gunakan fungsi: ${rule.prefixes.join(" / ")} (contoh: ${rule.example})`,
+                      [taskId]: `Belum sesuai. Pastikan memakai fungsi yang sesuai (${rule.prefixes.join(" / ")}) dan diawali tanda =.`,
                     }));
                   }
                 };
@@ -5124,7 +5571,7 @@ export default function PlatformAppPage() {
                   );
                 };
 
-                const canSubmit = Boolean(ap.aiDeclared) && ap.validationStatus !== "critical";
+                const canSubmit = Boolean(ap.uploadedFileName) && ap.validationStatus !== "critical";
 
                 return (
                 <div className="space-y-5">
@@ -5184,7 +5631,7 @@ export default function PlatformAppPage() {
                         {" · "}Penalti: <span className={pausePenalty > 0 ? "text-rose-500" : "text-emerald-600 dark:text-emerald-400"}>-{pausePenalty} pt</span>
                       </div>
                       <div className="text-[10px] text-slate-500 max-w-[210px]">
-                        Maks {MAX_PROJECT_PAUSES}× pause (2 gratis, ke-3 -1 pt). FRS FR-14: deadline resmi tetap butuh ekstensi admin.
+                        Maks {MAX_PROJECT_PAUSES}× pause (2 gratis, ke-3 -1 pt). Jika waktu habis, proyek gagal &amp; tidak dicatat.
                       </div>
                     </div>
                   </div>
@@ -5232,7 +5679,7 @@ export default function PlatformAppPage() {
 
                   <div className="flex flex-wrap gap-2">
                     <button onClick={downloadStarterCSV} className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm">
-                      ⬇ Download {pack.rowCount} Baris (.CSV / Excel)
+                      ⬇ Download Workbook Starter (.XLS Ber-Flag)
                     </button>
                     <button
                       onClick={toggleProjectPause}
@@ -5245,12 +5692,7 @@ export default function PlatformAppPage() {
                           ? `🔒 Batas Pause Habis (${MAX_PROJECT_PAUSES}/${MAX_PROJECT_PAUSES})`
                           : `⏸ Pause Sesi (${ap.pauseCount}/${MAX_PROJECT_PAUSES})`}
                     </button>
-                    <button
-                      onClick={() => showToast("Permohonan ekstensi deadline resmi tercatat untuk ditinjau Evaluator/Admin (FRS FR-14).")}
-                      className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold glass-card text-amber-600 dark:text-amber-400"
-                    >
-                      Ajukan Ekstensi Resmi
-                    </button>
+
                     <button
                       onClick={abandonProject}
                       className="bouncy-btn px-4 py-2 rounded-xl text-xs font-bold text-rose-500 border border-rose-300 dark:border-rose-800"
@@ -5336,7 +5778,7 @@ export default function PlatformAppPage() {
                                       : prev
                                   );
                                 }}
-                                placeholder={rule?.example || "=SUMIFS(...)"}
+                                placeholder="Tulis rumus Excel di sini (diawali =)..."
                                 className="flex-1 px-3 py-2 rounded-xl text-xs font-mono border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
                               />
                               <button
@@ -5393,18 +5835,23 @@ export default function PlatformAppPage() {
                         className="mt-0.5"
                       />
                       <span>
-                        <strong>Deklarasi Bantuan Eksternal / AI (Wajib):</strong> Saya menyatakan secara jujur seluruh penggunaan bantuan AI/referensi eksternal pada workbook ini dan memahami hak banding (Appeal) selama <strong>14 hari kalender</strong> setelah nilai keluar.
+                        <strong>Saya menggunakan bantuan AI dalam mengerjakan proyek ini (opsional).</strong>{" "}
+                        <span className="text-slate-500">
+                          Biarkan tidak dicentang jika dikerjakan murni sendiri (0 pengurangan). Jika dicentang, skor akhir dikurangi <strong>-{AI_USAGE_PENALTY} poin</strong> sebagai transparansi penilaian.
+                        </span>
                       </span>
                     </label>
 
                     <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200/70 dark:border-slate-700/60">
                       <div className="text-xs font-semibold text-slate-500">
-                        Estimasi skor terverifikasi: <strong className="text-slate-900 dark:text-white">{estScore}/100</strong>
+                        Estimasi skor: <strong className="text-slate-900 dark:text-white">{estScore}/100</strong>
+                        {pausePenalty > 0 && <span className="text-rose-500 ml-1.5">(Pause -{pausePenalty})</span>}
+                        {aiPenalty > 0 && <span className="text-amber-600 dark:text-amber-400 ml-1.5">(AI -{aiPenalty})</span>}
                       </div>
                       <button
                         onClick={() => {
                           if (!canSubmit) {
-                            showToast("Centang Deklarasi AI/Eksternal dan pastikan tidak ada error Critical sebelum submit.");
+                            showToast("Upload file workbook (.xlsx / .xls / .csv) tanpa error Critical sebelum submit.");
                             return;
                           }
                           setLastSubmittedProj({
@@ -5446,21 +5893,110 @@ export default function PlatformAppPage() {
                         </button>
                       </div>
                     )}
-                    <div className="flex gap-2">
-                      {(["All", "Intermediate", "Advanced"] as const).map((lv) => (
+                    {timedOutProjNotice && (
+                      <div className="w-full p-3.5 rounded-2xl bg-rose-50/90 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-700 dark:text-rose-200">
+                        <span><strong>⏰ {timedOutProjNotice}</strong></span>
+                        <button onClick={() => setTimedOutProjNotice("")} className="font-bold underline">Tutup</button>
+                      </div>
+                    )}
+                    <div className="w-full flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div className="flex flex-wrap gap-2">
                         <button
-                          key={lv}
-                          onClick={() => setProjFilter(lv)}
-                          className={`bouncy-btn px-3 py-1.5 rounded-full text-xs font-bold ${
-                            projFilter === lv ? "bg-brand-light text-white" : "glass-card"
+                          onClick={() => setProjMode("role")}
+                          className={`bouncy-btn px-3.5 py-2 rounded-xl text-xs font-extrabold ${
+                            projMode === "role" ? "bg-brand-light text-white shadow-sm" : "glass-card"
                           }`}
                         >
-                          {lv}
+                          🏢 Berdasarkan Peran / Industri
                         </button>
-                      ))}
+                        <button
+                          onClick={() => setProjMode("formula")}
+                          className={`bouncy-btn px-3.5 py-2 rounded-xl text-xs font-extrabold ${
+                            projMode === "formula" ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm" : "glass-card"
+                          }`}
+                        >
+                          🧮 Latihan Formula Pilihan (Maks. 3)
+                        </button>
+                      </div>
+                      {projMode === "role" && (
+                        <div className="flex gap-2">
+                          {(["All", "Intermediate", "Advanced"] as const).map((lv) => (
+                            <button
+                              key={lv}
+                              onClick={() => setProjFilter(lv)}
+                              className={`bouncy-btn px-3 py-1.5 rounded-full text-xs font-bold ${
+                                projFilter === lv ? "bg-brand-light text-white" : "glass-card"
+                              }`}
+                            >
+                              {lv}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
 
+                  {projMode === "formula" ? (
+                    <div className="glass-card rounded-2xl p-5 space-y-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <h2 className="text-base font-extrabold">Pilih 1–3 Formula dari Modul FUNCEL</h2>
+                          <p className="text-xs text-slate-500">
+                            Hanya menampilkan formula yang ada di materi M01–M20. File Excel (.xls) &amp; task otomatis dibuat sesuai formula pilihanmu.
+                          </p>
+                        </div>
+                        <span className="text-xs font-black px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-brand-light border border-indigo-200/70">
+                          {selectedFormulaPicks.length} / 3 dipilih
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        {CURRICULUM_FORMULAS_POOL.map((f) => {
+                          const picked = selectedFormulaPicks.includes(f.name);
+                          return (
+                            <button
+                              key={f.name}
+                              type="button"
+                              onClick={() => {
+                                if (picked) {
+                                  setSelectedFormulaPicks((prev) => prev.filter((x) => x !== f.name));
+                                } else {
+                                  if (selectedFormulaPicks.length >= 3) {
+                                    showToast("Maksimal 3 formula dalam 1 proyek latihan.");
+                                    return;
+                                  }
+                                  setSelectedFormulaPicks((prev) => [...prev, f.name]);
+                                }
+                              }}
+                              className={`bouncy-btn px-3 py-1.5 rounded-xl text-xs font-mono font-bold border transition ${
+                                picked
+                                  ? "bg-brand-light text-white border-brand-light shadow-sm"
+                                  : "bg-white/60 dark:bg-slate-900/50 border-slate-200 dark:border-slate-700 hover:border-brand-light"
+                              }`}
+                            >
+                              {picked ? "✓ " : ""}{f.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200/70 dark:border-slate-700/60">
+                        <div className="text-xs text-slate-600 dark:text-slate-300">
+                          Formula aktif:{" "}
+                          <strong>{selectedFormulaPicks.length > 0 ? selectedFormulaPicks.join(" + ") : "Belum ada"}</strong>
+                        </div>
+                        <button
+                          onClick={startCustomFormulaProject}
+                          disabled={selectedFormulaPicks.length === 0 || Boolean(prog.activeProject && prog.activeProject.id !== "PRJ-FORMULA-CUSTOM")}
+                          className="bouncy-btn px-5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-brand-light to-violetx-light text-white shadow-md disabled:opacity-45 disabled:cursor-not-allowed"
+                        >
+                          {prog.activeProject?.id === "PRJ-FORMULA-CUSTOM"
+                            ? "Lanjutkan Latihan Formula →"
+                            : "Mulai Proyek Formula →"}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {filteredProjects.map((p) => {
                       const isActive = prog.activeProject?.id === p.id;
@@ -5502,6 +6038,7 @@ export default function PlatformAppPage() {
                       );
                     })}
                   </div>
+                  )}
 
                 </>
               )}
@@ -5764,6 +6301,34 @@ export default function PlatformAppPage() {
                     <p className="text-[11px] text-slate-500 mt-0.5">
                       Frame aktif: <strong>{ALL_FRAME_DEFINITIONS.find((f) => f.key === effectiveFrame)?.label || "Default Frame"}</strong>
                     </p>
+                    {cloudSession && (
+                      <div className="flex flex-wrap items-center gap-2 mt-2">
+                        <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                          cloudSyncStatus === "synced"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700"
+                            : cloudSyncStatus === "syncing"
+                              ? "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-700"
+                              : cloudSyncStatus === "expired"
+                                ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-700"
+                                : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-700"
+                        }`}>
+                          {cloudSyncStatus === "synced"
+                            ? "☁️ Tersinkron ke Cloud"
+                            : cloudSyncStatus === "syncing"
+                              ? "⟳ Menyinkronkan..."
+                              : cloudSyncStatus === "expired"
+                                ? "⚠ Sesi Berakhir — Masuk Ulang"
+                                : "☁️ Siap Sinkron"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => hydrateFromCloud(cloudSession, true)}
+                          className="text-[10px] font-extrabold text-brand-light hover:underline"
+                        >
+                          ⟳ Sinkronkan Sekarang
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
