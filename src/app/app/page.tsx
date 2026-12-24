@@ -2042,10 +2042,8 @@ function buildStyledExcelWorkbook(opts: {
  </Styles>
  <Worksheet ss:Name="${safeSheet}">
   <Table>
-   ${colsXml.join("
-   ")}
-   ${rowsXml.join("
-   ")}
+   ${colsXml.join("\n   ")}
+   ${rowsXml.join("\n   ")}
   </Table>
  </Worksheet>
  <Worksheet ss:Name="Panduan_Task">
@@ -2054,8 +2052,7 @@ function buildStyledExcelWorkbook(opts: {
    <Column ss:Width="230"/>
    <Column ss:Width="65"/>
    <Column ss:Width="420"/>
-   ${guideRows.join("
-   ")}
+   ${guideRows.join("\n   ")}
   </Table>
  </Worksheet>
 </Workbook>`;
@@ -5469,9 +5466,7 @@ export default function PlatformAppPage() {
                   let wbHeaders: string[] = lab.headers;
                   let wbRows: (string | number)[][] = lab.rows;
                   if (!isCustomFormulaProj && pack.csvFile) {
-                    const lines = pack.csvFile.split(/
-?
-/).filter((ln) => ln.trim().length > 0);
+                    const lines = pack.csvFile.split(/\r?\n/).filter((ln) => ln.trim().length > 0);
                     const parseCsvLine = (ln: string) => {
                       const out: string[] = [];
                       let cur = "";
