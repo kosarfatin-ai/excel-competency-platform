@@ -1551,32 +1551,43 @@ const FRUIT_AVATAR_ICONS = [
   { key: "kiwi", emoji: "🥝", label: "Kiwi Mint", desc: "Kiwi fresh & fokus", bg: "bg-gradient-to-br from-emerald-400 to-teal-700" },
 ] as const;
 
-function scopeSvgMarkup(svg: string, scopeId: string, isSmall: boolean): string {
-  if (!svg) return "";
-  let out = svg;
-  if (isSmall) {
-    // Strip heavy CPU-bound SMIL turbulence/displacement filters on small thumbnails so all 26 frames stay smooth at 60 FPS
-    out = out
+function scopeSvgPair(backSvg: string, frontSvg: string, scopeId: string): { back: string; front: string } {
+  const stripWarp = (s: string) =>
+    s
       .replace(/filter="url\(#(?:orderWarp|singWarp|kronWarp)\)"/g, "")
-      .replace(/<feTurbulence[\s\S]*?(?:<\/feTurbulence>|\/>)/g, "")
-      .replace(/<feDisplacementMap[^>]*\/>/g, "");
-  }
+      .replace(/<filter[^>]*id="(?:orderWarp|singWarp|kronWarp)"[\s\S]*?<\/filter>/g, "");
+
+  let back = backSvg ? stripWarp(backSvg) : "";
+  let front = frontSvg ? stripWarp(frontSvg) : "";
+
+  // Collect ALL <defs> IDs across BOTH backSvg and frontSvg so frontSvg references match backSvg defs!
   const ids = new Set<string>();
-  out.replace(/\bid="([^"]+)"/g, (_, id) => {
-    ids.add(id);
-    return _;
-  });
-  if (ids.size > 0) {
-    ids.forEach((id) => {
-      const scoped = `${scopeId}_${id}`;
-      const esc = id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      out = out
-        .replace(new RegExp(`\\bid="${esc}"`, "g"), `id="${scoped}"`)
-        .replace(new RegExp(`url\\(#${esc}\\)`, "g"), `url(#${scoped})`)
-        .replace(new RegExp(`href="#${esc}"`, "g"), `href="#${scoped}"`);
+  const collect = (s: string) => {
+    s.replace(/\bid="([^"]+)"/g, (_, id) => {
+      ids.add(id);
+      return _;
     });
+  };
+  collect(back);
+  collect(front);
+
+  if (ids.size > 0) {
+    const applyScope = (s: string) => {
+      let out = s;
+      ids.forEach((id) => {
+        const scoped = `${scopeId}_${id}`;
+        const esc = id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        out = out
+          .replace(new RegExp(`\\bid="${esc}"`, "g"), `id="${scoped}"`)
+          .replace(new RegExp(`url\\(#${esc}\\)`, "g"), `url(#${scoped})`)
+          .replace(new RegExp(`href="#${esc}"`, "g"), `href="#${scoped}"`);
+      });
+      return out;
+    };
+    if (back) back = applyScope(back);
+    if (front) front = applyScope(front);
   }
-  return out;
+  return { back, front };
 }
 
 const AvatarWithFrame = memo(function AvatarWithFrame({
@@ -1592,7 +1603,6 @@ const AvatarWithFrame = memo(function AvatarWithFrame({
 }) {
   const rawScopeId = useId();
   const svgScopeId = rawScopeId.replace(/[^a-zA-Z0-9_-]/g, "");
-  const isSmall = size === "sm";
   const fruitObj = avatarIcon ? FRUIT_AVATAR_ICONS.find((i) => i.key === avatarIcon) : undefined;
   const innerContent = fruitObj ? (
     <span className={size === "lg" ? "text-3xl leading-none select-none" : "text-base leading-none select-none"}>
@@ -1606,13 +1616,17 @@ const AvatarWithFrame = memo(function AvatarWithFrame({
   const isAdminFrame = frame.startsWith("frame-admin-");
 
   const expAsset = EXPANSION_FRAME_ASSETS[frame];
+  const scopedPair = useMemo(
+    () => (expAsset ? scopeSvgPair(expAsset.backSvg || "", expAsset.frontSvg || "", svgScopeId) : { back: "", front: "" }),
+    [expAsset, svgScopeId]
+  );
   const backHtmlObj = useMemo(
-    () => (expAsset?.backSvg ? { __html: scopeSvgMarkup(expAsset.backSvg, `${svgScopeId}_b`, isSmall) } : undefined),
-    [expAsset?.backSvg, svgScopeId, isSmall]
+    () => (scopedPair.back ? { __html: scopedPair.back } : undefined),
+    [scopedPair.back]
   );
   const frontHtmlObj = useMemo(
-    () => (expAsset?.frontSvg ? { __html: scopeSvgMarkup(expAsset.frontSvg, `${svgScopeId}_f`, isSmall) } : undefined),
-    [expAsset?.frontSvg, svgScopeId, isSmall]
+    () => (scopedPair.front ? { __html: scopedPair.front } : undefined),
+    [scopedPair.front]
   );
   if (expAsset) {
     const dim = size === "lg" ? "w-20 h-20 text-xl fe-lg" : "w-9 h-9 text-[11px]";
