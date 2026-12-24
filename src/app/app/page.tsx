@@ -2599,7 +2599,7 @@ export default function PlatformAppPage() {
         formulaInputs: {},
         verifiedTasks: [],
         aiDeclared: false,
-        validationStatus: "none",
+        validationStatus: undefined,
         attemptNumber: 1,
       },
     }));
