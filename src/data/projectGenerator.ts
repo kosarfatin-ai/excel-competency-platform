@@ -17,7 +17,7 @@ export interface GeneratedProjectPack {
   storyBackground: string;
   businessProblem: string;
   kpiTargets: string[];
- taskOverrides: Record<string, ProjectTaskOverride>;
+  taskOverrides: Record<string, ProjectTaskOverride>;
   rowCount: number;
   columns: string[];
   previewRows: (string | number)[][];
@@ -46,7 +46,7 @@ function createRng(seed: number): () => number {
   };
 }
 
-function pick<T>(rng: () => number, arr: readonly T[]): T {
+function pick&lt;T&gt;(rng: () => number, arr: readonly T[]): T {
   return arr[Math.floor(rng() * arr.length)];
 }
 
@@ -610,7 +610,11 @@ export function generateProjectPack(projectId: string, userSeedKey: string): Gen
     const statuses = arch.id === "RET-RETURN-FRAUD"
       ? (["Paid", "Paid", "Paid", "Pending", "Cancelled", "Cancelled"] as const)
       : (["Paid", "Paid", "Paid", "Paid", "Pending", "Cancelled"] as const);
-    const columns = ["Order_ID", "Date", "City", "SKU", "Product", "Category", "Qty", "Unit_Price", "Unit_Cost", "Status", "Revenue", "Gross_Profit"];
+    const columns = pick(rng, [
+      ["Order_ID", "Date", "City", "SKU", "Product", "Category", "Qty", "Unit_Price", "Unit_Cost", "Status", "Revenue", "Gross_Profit"],
+      ["No_Transaksi", "Tgl_Order", "Cabang", "Kode_SKU", "Nama_Produk", "Kategori", "Qty_Jual", "Harga_Satuan", "HPP_Unit", "Status_Order", "Total_Revenue", "Laba_Kotor"],
+      ["Invoice_Ref", "Order_Date", "Branch_City", "Item_Code", "Item_Name", "Product_Line", "Units_Sold", "List_Price", "Unit_COGS", "Fulfillment_Status", "Sales_Revenue", "Gross_Margin_Rp"],
+    ]);
     const rows: (string | number)[][] = [];
     for (let i = 1; i <= rowCount; i++) {
       const s = pick(rng, skus);
@@ -656,7 +660,11 @@ export function generateProjectPack(projectId: string, userSeedKey: string): Gen
     const statuses = arch.id === "HR-LATE-PATTERN"
       ? ["Present", "Present", "Late", "Late", "Permit"]
       : ["Present", "Present", "Present", "Late", "Permit", "Sick"];
-    const columns = ["Emp_ID", "Date", "Dept_Raw", "Shift", "Late_Min", "OT_Hours", "Status"];
+    const columns = pick(rng, [
+      ["Emp_ID", "Date", "Dept_Raw", "Shift", "Late_Min", "OT_Hours", "Status"],
+      ["NIK_Karyawan", "Tgl_Absen", "Divisi_Raw", "Jadwal_Shift", "Telat_Menit", "Jam_Lembur", "Status_Hadir"],
+      ["Staff_ID", "Attendance_Date", "Department_Raw", "Shift_Code", "Delay_Min", "Overtime_Hrs", "Log_Status"],
+    ]);
     const rows: (string | number)[][] = [];
     for (let i = 1; i <= rowCount; i++) {
       const st = pick(rng, statuses);
@@ -694,7 +702,11 @@ export function generateProjectPack(projectId: string, userSeedKey: string): Gen
     const threshold = randInt(rng, 12, 24);
     const rowCount = randInt(rng, 100, 130);
     const whs = ["Gudang-A", "Gudang-B", "Gudang-C", "Gudang-D"];
-    const columns = ["SKU", "Warehouse", "Opening_Stock", "Stock_In", "Stock_Out", "Closing_Stock", "Safety_Stock", "Category"];
+    const columns = pick(rng, [
+      ["SKU", "Warehouse", "Opening_Stock", "Stock_In", "Stock_Out", "Closing_Stock", "Safety_Stock", "Category"],
+      ["Kode_Barang", "Gudang", "Stok_Awal", "Masuk", "Keluar", "Stok_Akhir", "Stok_Aman", "Kategori_SKU"],
+      ["Item_SKU", "DC_Location", "Beg_Inventory", "Inbound_Qty", "Outbound_Qty", "End_Inventory", "Min_Buffer", "Item_Group"],
+    ]);
     const cats = ["Electronics", "Fast-Moving", "Packaging", "Sparepart"];
     const rows: (string | number)[][] = [];
     for (let i = 1; i <= rowCount; i++) {
@@ -737,7 +749,11 @@ export function generateProjectPack(projectId: string, userSeedKey: string): Gen
     const origins = ["Jakarta", "Surabaya", "Bandung", "Medan"];
     const dests = ["Makassar", "Balikpapan", "Semarang", "Denpasar", "Palembang"];
     const services = ["FREIGHT-EXP-01", "FREIGHT-REG-02", "FREIGHT-COL-03", "FREIGHT-HVY-04"];
-    const columns = ["Ship_ID", "Origin", "Dest", "Service_Code", "Delay_Hrs", "Base_Revenue", "Fuel_Cost", "Penalty_Rp"];
+    const columns = pick(rng, [
+      ["Ship_ID", "Origin", "Dest", "Service_Code", "Delay_Hrs", "Base_Revenue", "Fuel_Cost", "Penalty_Rp"],
+      ["Resi_AWB", "Kota_Asal", "Kota_Tujuan", "Kode_Layanan", "Telat_Jam", "Tarif_Dasar", "Biaya_BBM", "Denda_SLA_Rp"],
+      ["Waybill_No", "Hub_Origin", "Hub_Dest", "Tier_Code", "SLA_Delay_H", "Freight_Rev", "Fuel_Surcharge", "SLA_Penalty"],
+    ]);
     const rows: (string | number)[][] = [];
     for (let i = 1; i <= rowCount; i++) {
       const origin = pick(rng, origins);
@@ -784,7 +800,11 @@ export function generateProjectPack(projectId: string, userSeedKey: string): Gen
       { name: "Pro", mrr: 1500000 },
       { name: "Enterprise", mrr: 4500000 },
     ] as const;
-    const columns = ["Cust_ID", "Cohort_Month", "Plan", "MRR_Prev", "MRR_Curr", "Status_Tag"];
+    const columns = pick(rng, [
+      ["Cust_ID", "Cohort_Month", "Plan", "MRR_Prev", "MRR_Curr", "Status_Tag"],
+      ["ID_Klien", "Bulan_Daftar", "Paket_SaaS", "MRR_Lalu", "MRR_Kini", "Status_Akun"],
+      ["Account_ID", "Signup_Cohort", "Tier_Plan", "Prior_MRR", "Current_MRR", "Churn_Flag"],
+    ]);
     const rows: (string | number)[][] = [];
     for (let i = 1; i <= rowCount; i++) {
       const plan = pick(rng, plans);
@@ -829,7 +849,11 @@ export function generateProjectPack(projectId: string, userSeedKey: string): Gen
   const threshold = randInt(rng, 8, 16);
   const rowCount = randInt(rng, 100, 140);
   const depts = ["Sales", "Marketing", "Operations", "IT", "Finance", "HR"];
-  const columns = ["GL_Code", "Dept", "Type", "Month", "Budget_Rp", "Actual_Rp"];
+  const columns = pick(rng, [
+      ["GL_Code", "Dept", "Type", "Month", "Budget_Rp", "Actual_Rp"],
+      ["Kode_Akun", "Divisi", "Kategori_Biaya", "Bulan", "Anggaran_Rp", "Realisasi_Rp"],
+      ["COA_Code", "Cost_Center", "Line_Type", "Period_Month", "Plan_Budget_Rp", "Actual_Spend_Rp"],
+    ]);
   const rows: (string | number)[][] = [];
   for (let i = 1; i <= rowCount; i++) {
     const isRev = rng() < 0.35;
