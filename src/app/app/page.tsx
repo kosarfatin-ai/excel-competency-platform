@@ -1988,6 +1988,125 @@ function xmlEscExcel(val: string | number): string {
     .replace(/'/g, "&apos;");
 }
 
+function generateCustomFormulaDataset(seedStr: string): {
+  company: string;
+  stakeholder: string;
+  domain: string;
+  headers: string[];
+  rows: (string | number)[][];
+  targetCity: string;
+  lateThresh: number;
+  highRevThresh: number;
+  medRevThresh: number;
+  workdayOffset: number;
+} {
+  let h = 2166136261;
+  for (let i = 0; i < seedStr.length; i++) {
+    h ^= seedStr.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const rng = () => {
+    h += 0x6d2b79f5;
+    let t = h;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const pick = <T,>(arr: T[]): T => arr[Math.floor(rng() * arr.length)];
+  const randInt = (lo: number, hi: number) => lo + Math.floor(rng() * (hi - lo + 1));
+
+  const themes = [
+    {
+      domain: "HR & Kehadiran",
+      companies: ["PT Nusantara Karya", "PT Cakrawala Talenta", "PT Bintang Mandiri HR", "PT Sinar Insan"],
+      stakeholders: ["Bapak Dimas", "Ibu Laras", "Bapak Hendra", "Ibu Wulan"],
+      idPrefix: "EMP",
+      headers: ["Emp_ID", "Name_Raw", "Dept_Raw", "City", "Start_Date", "End_Date", "Qty_Shift", "Unit_Price", "Revenue", "Late_Min", "Status", "Ref_Code"],
+      depts: ["hrd", "IT support", "Sales", "operations", "finance", "logistics"],
+      statuses: ["Present", "Late", "Sick", "Permit"],
+      codePrefixes: ["JKT", "BDG", "MDN", "SBY"],
+    },
+    {
+      domain: "Retail & Penjualan",
+      companies: ["PT Sentra Niaga", "CV Berkah Retailindo", "PT Maju Ritel Nusantara", "PT Kirana Mart"],
+      stakeholders: ["Ibu Nadia", "Bapak Raka", "Ibu Sinta", "Bapak Reza"],
+      idPrefix: "TRX",
+      headers: ["Trx_ID", "Customer_Raw", "Category_Raw", "Branch_City", "Tgl_Order", "Tgl_Kirim", "Qty_Unit", "Harga_Satuan", "Revenue", "Delay_Min", "Status_Order", "SKU_Code"],
+      depts: ["elektronik", "fashion", "FMCG", "home living", "aksesoris", "kosmetik"],
+      statuses: ["Delivered", "Late", "Pending", "Cancel"],
+      codePrefixes: ["ELK", "FSH", "FMC", "HML"],
+    },
+    {
+      domain: "Logistik & Pengiriman",
+      companies: ["PT Lintas Cepat Cargo", "PT Garuda Ekspres", "PT Samudra Logistik", "PT Roda Nusantara"],
+      stakeholders: ["Bapak Bima", "Ibu Tari", "Bapak Arman", "Ibu Dewi"],
+      idPrefix: "AWB",
+      headers: ["AWB_ID", "Recipient_Raw", "Service_Raw", "Kota_Tujuan", "Tgl_Pickup", "Tgl_Tiba", "Koli", "Tarif_Kirim", "Revenue", "Telat_Min", "Status_Kirim", "Route_Code"],
+      depts: ["reguler", "ekspres", "cargo darat", "same day", "cold chain", "prioritas"],
+      statuses: ["On Time", "Late", "Hold", "Return"],
+      codePrefixes: ["REG", "EXP", "CRG", "SMD"],
+    },
+    {
+      domain: "Keuangan & Billing",
+      companies: ["PT Prima Finansia", "PT Artha Sejahtera", "PT Mitra Akuntansi", "PT Kapital Mandiri"],
+      stakeholders: ["Ibu Putri", "Bapak Fajar", "Ibu Maya", "Bapak Yoga"],
+      idPrefix: "INV",
+      headers: ["Inv_ID", "Client_Raw", "Segment_Raw", "Wilayah", "Tgl_Invoice", "Tgl_Bayar", "Qty_Item", "Nominal_Unit", "Revenue", "Overdue_Min", "Status_Bayar", "Acc_Code"],
+      depts: ["enterprise", "SME", "retail corp", "public sector", "startup", "fintech"],
+      statuses: ["Paid", "Late", "Pending", "Dispute"],
+      codePrefixes: ["ENT", "SME", "GOV", "STP"],
+    },
+  ];
+
+  const theme = pick(themes);
+  const firstNames = ["andi", "budi", "citra", "dina", "eko", "fani", "gilang", "hana", "indra", "joko", "kartika", "lukman", "maya", "nanda", "opik", "putri", "rama", "sari", "tono", "vina"];
+  const lastNames = ["pratama", "santoso", "dewi", "lestari", "wijaya", "rahma", "saputra", "puspita", "gunawan", "susilo", "hakim", "kurnia", "utami", "perdana", "maulana"];
+  const cities = ["Jakarta", "Bandung", "Medan", "Surabaya"];
+  const rowCount = randInt(12, 18);
+  const startMonth = randInt(1, 11);
+  const rows: (string | number)[][] = [];
+  for (let i = 0; i < rowCount; i++) {
+    const idNum = 101 + i + randInt(0, 40) * 10;
+    const rawFirst = pick(firstNames);
+    const rawLast = pick(lastNames);
+    const styleName = rng();
+    const messyName =
+      styleName < 0.33
+        ? `  ${rawFirst} ${rawLast} `
+        : styleName < 0.66
+          ? `${rawFirst.toUpperCase()}  ${rawLast.toUpperCase()}`
+          : ` ${rawFirst} ${rawLast.charAt(0).toUpperCase() + rawLast.slice(1)}  `;
+    const rawDept = pick(theme.depts);
+    const messyDept = rng() < 0.5 ? `  ${rawDept} ` : `${rawDept}  `;
+    const city = pick(cities);
+    const dayStart = randInt(1, 18);
+    const dayEnd = dayStart + randInt(2, 8);
+    const pad2 = (n: number) => String(n).padStart(2, "0");
+    const d1 = `2026-${pad2(startMonth)}-${pad2(dayStart)}`;
+    const d2 = `2026-${pad2(startMonth)}-${pad2(Math.min(28, dayEnd))}`;
+    const qty = randInt(1, 9);
+    const unitPrice = randInt(15, 75) * 10000;
+    const rev = qty * unitPrice;
+    const isLate = rng() < 0.45;
+    const lateMin = isLate ? randInt(5, 55) : 0;
+    const status = isLate ? "Late" : pick(theme.statuses.filter((s) => s !== "Late"));
+    const code = `${pick(theme.codePrefixes)}-${pad2(i + 1)}`;
+    rows.push([`${theme.idPrefix}-${idNum}`, messyName, messyDept, city, d1, d2, qty, unitPrice, rev, lateMin, status, code]);
+  }
+  return {
+    company: pick(theme.companies),
+    stakeholder: pick(theme.stakeholders),
+    domain: theme.domain,
+    headers: theme.headers,
+    rows,
+    targetCity: pick(cities),
+    lateThresh: pick([10, 15, 20, 25]),
+    highRevThresh: pick([1400000, 1600000, 1800000]),
+    medRevThresh: pick([900000, 1000000, 1100000]),
+    workdayOffset: pick([3, 5, 7]),
+  };
+}
+
 function buildStyledExcelWorkbook(opts: {
   sheetName: string;
   headers: string[];
@@ -2046,8 +2165,8 @@ function buildStyledExcelWorkbook(opts: {
     if (dataRow) {
       dataRow.forEach((val, colIdx) => {
         const hUpper = String(headers[colIdx] || "").toUpperCase();
-        const isCurrencyCol = /REVENUE|PRICE|COST|MARGIN|SALARY|SALES|AMOUNT|TOTAL|PROFIT|BUDGET|RATE_IDR|NILAI|TARIF|TUNJANGAN/.test(hUpper);
-        const isIntCol = /QTY|LATE_MIN|UNITS|COUNT|JUMLAH|HARI|MIN/.test(hUpper);
+        const isCurrencyCol = /REVENUE|PRICE|COST|MARGIN|SALARY|SALES|AMOUNT|TOTAL|PROFIT|BUDGET|RATE_IDR|NILAI|TARIF|TUNJANGAN|BIAYA|DENDA|LABA|HPP|ANGGARAN|REALISASI|NOMINAL|MRR|PENALTY|FREIGHT|FUEL|SURCHARGE|COGS|SPEND|HARGA|PENDAPATAN|OMSET/.test(hUpper);
+        const isIntCol = /QTY|LATE_MIN|UNITS|COUNT|JUMLAH|HARI|MIN|TELAT|DELAY|JAM|OVERTIME|STOK|STOCK|INVENTORY|BUFFER|KOLI|OVERDUE/.test(hUpper);
         const isDateCol = /DATE|TGL|TANGGAL/.test(hUpper);
         const num = typeof val === "number" ? val : (String(val).trim() !== "" && !isNaN(Number(String(val))) && !/^0\d+/.test(String(val).trim()) ? Number(String(val)) : null);
         if (num !== null) {
@@ -5581,24 +5700,37 @@ export default function PlatformAppPage() {
                     });
                   }
                 }
-                const customRows: (string | number)[][] = [
-                  ["EMP-101", "  andi pratama ", "hrd", "Jakarta", "2026-11-01", "2026-11-06", 4, 250000, 1000000, 0, "Present", "JKT-01"],
-                  ["EMP-102", "budi santoso", "  IT support", "Bandung", "2026-11-02", "2026-11-08", 2, 420000, 840000, 28, "Late", "BDG-02"],
-                  ["EMP-103", "CITRA DEWI  ", "Sales", "Medan", "2026-11-03", "2026-11-07", 5, 310000, 1550000, 12, "Late", "MDN-03"],
-                  ["EMP-104", "dina lestari", "operations ", "Surabaya", "2026-11-04", "2026-11-11", 3, 500000, 1500000, 45, "Late", "SBY-04"],
-                  ["EMP-105", "  eko wijaya", "finance", "Jakarta", "2026-11-05", "2026-11-10", 6, 180000, 1080000, 0, "Present", "JKT-05"],
-                  ["EMP-106", "fani rahma ", "logistics", "Bandung", "2026-11-06", "2026-11-12", 1, 750000, 750000, 0, "Sick", "BDG-06"],
-                  ["EMP-107", "gilang saputra", "  hrd ", "Jakarta", "2026-11-07", "2026-11-13", 7, 220000, 1540000, 19, "Late", "JKT-07"],
-                  ["EMP-108", "hana puspita", "IT support", "Medan", "2026-11-08", "2026-11-15", 4, 390000, 1560000, 0, "Present", "MDN-08"],
-                  ["EMP-109", "indra gunawan ", "Sales", "Surabaya", "2026-11-09", "2026-11-14", 8, 165000, 1320000, 34, "Late", "SBY-09"],
-                  ["EMP-110", "  joko susilo", "operations", "Jakarta", "2026-11-10", "2026-11-16", 2, 600000, 1200000, 0, "Permit", "JKT-10"],
-                  ["EMP-111", "kartika sari", "finance ", "Bandung", "2026-11-11", "2026-11-17", 5, 290000, 1450000, 16, "Late", "BDG-11"],
-                  ["EMP-112", "lukman hakim ", "logistics", "Medan", "2026-11-12", "2026-11-18", 3, 410000, 1230000, 0, "Present", "MDN-12"],
-                ];
+                const userSeedPre = prog.activeProject.sessionSeed || `${user?.email || user?.name || "guest-session"}:${prog.activeProject.startedAt}`;
+                const customGen = isCustomFormulaProj ? generateCustomFormulaDataset(userSeedPre) : null;
+                const customRows: (string | number)[][] = customGen ? customGen.rows : [];
+                if (isCustomFormulaProj && customGen) {
+                  const h = customGen.headers;
+                  const dynHint = (fn: string, fallback: string): string => {
+                    if (fn === "IF") return `${customGen.stakeholder} (${customGen.company}) meminta evaluasi otomatis pada kolom ${h[9]}: jika >= ${customGen.lateThresh} tampilkan "Evaluasi", selain itu "Aman".`;
+                    if (fn === "IFS") return `Klasifikasikan setiap nilai ${h[8]}: "High" (>= Rp${customGen.highRevThresh.toLocaleString("id-ID")}), "Medium" (>= Rp${customGen.medRevThresh.toLocaleString("id-ID")}), dan "Low" untuk sisanya.`;
+                    if (fn === "TRIM") return `Rapikan data ${h[1]} di ${customGen.company} dengan menghapus spasi berlebih di awal/akhir teks.`;
+                    if (fn === "PROPER") return `Ubah penulisan nama pada kolom ${h[1]} agar rapi (huruf kapital di awal tiap kata).`;
+                    if (fn === "CLEAN") return `Bersihkan kemungkinan karakter non-cetak tersembunyi pada kolom ${h[2]}.`;
+                    if (fn === "SUMIFS") return `${customGen.company} butuh total ${h[8]} khusus untuk ${h[3]} = "${customGen.targetCity}" dengan status Late.`;
+                    if (fn === "AVERAGEIFS") return `${customGen.stakeholder} meminta rata-rata ${h[8]} khusus untuk ${h[3]} = "${customGen.targetCity}" dengan status Late.`;
+                    if (fn === "COUNTIFS") return `Hitung jumlah transaksi berstatus Late yang memiliki nilai ${h[9]} > ${customGen.lateThresh} menit.`;
+                    if (fn === "WORKDAY") return `Tentukan tanggal target penyelesaian tepat ${customGen.workdayOffset} hari kerja setelah ${h[4]}.`;
+                    if (fn === "SUM") return `${customGen.stakeholder} (${customGen.company}) membutuhkan total keseluruhan dari kolom ${h[8]}.`;
+                    if (fn === "AVERAGE") return `Hitung nilai rata-rata dari kolom ${h[8]} untuk evaluasi ${customGen.domain}.`;
+                    if (fn === "COUNT") return `Hitung berapa baris pada kolom ${h[9]} yang berisi angka valid.`;
+                    return fallback;
+                  };
+                  Object.keys(customTaskFormulas).forEach((tid) => {
+                    const firstFn = customTaskFormulas[tid].prefixes[0];
+                    if (customTaskFormulas[tid].prefixes.length === 1) {
+                      customTaskFormulas[tid].prompt = dynHint(firstFn, customTaskFormulas[tid].prompt);
+                    }
+                  });
+                }
                 const lab = isCustomFormulaProj
                   ? {
                       sheets: customNeedsRef ? ["Data_Latihan", "Panduan_Task", "Tabel_Referensi"] : ["Data_Latihan", "Panduan_Task"],
-                      headers: ["Emp_ID", "Name_Raw", "Dept_Raw", "City", "Start_Date", "End_Date", "Qty", "Unit_Price", "Revenue", "Late_Min", "Status", "Ref_Code"],
+                      headers: customGen ? customGen.headers : ["Emp_ID", "Name_Raw", "Dept_Raw", "City", "Start_Date", "End_Date", "Qty", "Unit_Price", "Revenue", "Late_Min", "Status", "Ref_Code"],
                       rows: customRows,
                       taskFormulas: customTaskFormulas,
                     }
@@ -5619,9 +5751,9 @@ export default function PlatformAppPage() {
                       seedCode: userSeed.slice(0, 6).toUpperCase(),
                       problemVariantId: "custom-formula",
                       problemFocusTag: `Fokus Formula: ${customFms.join(" + ")}`,
-                      companyName: "FUNCEL Custom Lab",
-                      industry: "Latihan Formula Pilihan",
-                      stakeholderName: "Mentor FUNCEL",
+                      companyName: customGen ? customGen.company : "FUNCEL Custom Lab",
+                      industry: customGen ? customGen.domain : "Latihan Formula Pilihan",
+                      stakeholderName: customGen ? customGen.stakeholder : "Mentor FUNCEL",
                       stakeholderRole: "Lead Spreadsheet Evaluator",
                       storyTitle: `Latihan Formula: ${customFms.join(" + ")}`,
                       storyBackground: `Sesi simulasi khusus yang dibuat otomatis berdasarkan ${customFms.length} formula pilihanmu dari kurikulum M01–M20.`,
