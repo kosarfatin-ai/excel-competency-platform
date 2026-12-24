@@ -5448,17 +5448,21 @@ export default function PlatformAppPage() {
                 const pack = isCustomFormulaProj
                   ? {
                       seedCode: userSeed.slice(0, 6).toUpperCase(),
-                      companyName: "FUNCEL Custom Lab",
-                      rowCount: customRows.length,
+                      problemVariantId: "custom-formula",
                       problemFocusTag: `Fokus Formula: ${customFms.join(" + ")}`,
+                      companyName: "FUNCEL Custom Lab",
+                      industry: "Latihan Formula Pilihan",
+                      stakeholderName: "Mentor FUNCEL",
+                      stakeholderRole: "Lead Spreadsheet Evaluator",
+                      storyTitle: `Latihan Formula: ${customFms.join(" + ")}`,
+                      storyBackground: `Sesi simulasi khusus yang dibuat otomatis berdasarkan ${customFms.length} formula pilihanmu dari kurikulum M01–M20.`,
+                      businessProblem: `Terapkan formula ${customFms.join(", ")} secara tepat pada workbook Excel starter (.xls) yang sudah dilengkapi penanda kolom target dan sel flag KPI.`,
+                      kpiTargets: customFms.map((fn) => `Terapkan ${fn} dengan benar pada sel target yang ditandai.`),
+                      taskOverrides: {} as Record<string, { label: string; prompt: string; prefixes: string[]; example: string }>,
+                      rowCount: customRows.length,
+                      columns: lab.headers,
+                      previewRows: customRows,
                       csvFile: "",
-                      previewHeaders: lab.headers,
-                      previewRows: customRows.map((r) => r.map((x) => String(x))),
-                      taskOverrides: undefined as Record<string, { label: string; prompt: string; prefixes: string[]; example: string }> | undefined,
-                      kpiTargets: [] as { label: string; value: string }[],
-                      businessContext: `Latihan terarah menggunakan ${customFms.length} formula pilihanmu (${customFms.join(", ")}).`,
-                      rawHeaders: lab.headers,
-                      rawRows: customRows,
                     }
                   : generateProjectPack(activeProjectDef.id, userSeed);
 
