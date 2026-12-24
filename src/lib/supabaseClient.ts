@@ -263,7 +263,7 @@ export async function fetchCloudUserSnapshot(session: CloudSession): Promise<Clo
 export async function syncCloudUserSnapshot(
   session: CloudSession,
   payload: CloudSyncPayload
-Promise<boolean>
+): Promise<boolean> {
   if (!isSupabaseConfigured() || !session.accessToken || !session.userId) return false;
 
   let activeSess = session;
