@@ -319,6 +319,8 @@ body {
     }
     .fe-mythic-gloss {
       animation: spinCW 2.4s linear infinite, mythicHue 8s ease-in-out infinite;
+      will-change: transform, opacity;
+      backface-visibility: hidden;
     }
     .mythic-back-svg {
       position: absolute; inset: -34%; width: 168%; height: 168%;
@@ -329,8 +331,8 @@ body {
       pointer-events: none; overflow: visible; z-index: 4;
     }
     @keyframes mythicHue {
-      0%, 100% { filter: brightness(1.05) saturate(1.1); }
-      50% { filter: brightness(1.35) saturate(1.4); }
+      0%, 100% { opacity: 0.92; }
+      50% { opacity: 1; }
     }
     @keyframes eclipsePhase {
       0%, 100% { transform: scale(0.92) rotate(0deg); opacity: 0.72; }
@@ -368,16 +370,16 @@ body {
       50% { transform: translateY(3px) scale(0.96); }
     }
     @keyframes reactorSurge {
-      0%, 100% { transform: rotate(0deg) scale(0.95); filter: brightness(0.95); }
-      50% { transform: rotate(180deg) scale(1.08); filter: brightness(1.45); }
-      100% { transform: rotate(360deg) scale(0.95); filter: brightness(0.95); }
+      0% { transform: rotate(0deg) scale(0.96); }
+      50% { transform: rotate(180deg) scale(1.06); }
+      100% { transform: rotate(360deg) scale(0.96); }
     }
     @keyframes ribbonSway {
       0%, 100% { transform: skewX(-6deg) translateY(0); }
       50% { transform: skewX(6deg) translateY(3px); }
     }
     .ec-phase, .dburst, .sonar, .loom-w, .wing-l, .wing-r, .spire-a, .spire-b, .reactor-s, .rib-sway {
-      transform-box: fill-box; transform-origin: center;
+      transform-box: fill-box; transform-origin: center; will-change: transform; backface-visibility: hidden;
     }
     .ec-phase { animation: eclipsePhase 5.2s ease-in-out infinite; }
     .dburst { animation: diamondBurst 5.2s ease-in-out infinite; }
