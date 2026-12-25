@@ -179,6 +179,7 @@ export interface CloudSyncPayload {
   frame_equip_history?: string[];
   completed_projects: { id: string; score: number; completedAt: string }[];
   earned_badge_ids: string[];
+  revealed_badge_ids?: string[];
   streak_days: number;
   total_points: number;
   avg_project_score: number | null;
@@ -203,6 +204,7 @@ export interface CloudUserSnapshot {
     frame_equip_history?: string[];
     completed_projects?: { id: string; score: number; completedAt: string }[];
     earned_badge_ids?: string[];
+    revealed_badge_ids?: string[];
     streak_days?: number;
   } | null;
   unauthorized?: boolean;
