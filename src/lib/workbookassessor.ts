@@ -936,7 +936,7 @@ function buildBusinessImpact(taskLabel: string): string {
 }
 
 /** Main entry point: parses uploaded workbook bytes and returns a full AssessmentResult. */
-export async function assessSubmittedWorkbook(input: AssessmentInput): Promise&lt;AssessmentResult&gt; {
+Promise<AssessmentResult>
   if (input.fileSizeBytes > 15 * 1024 * 1024) {
     return makeRejectedResult(input, "Ukuran file melebihi batas keamanan 15 MB.");
   }
