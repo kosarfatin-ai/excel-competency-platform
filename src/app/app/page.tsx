@@ -6312,7 +6312,7 @@ export default function PlatformAppPage() {
                       targetType: (isKpi ? "kpi" : "row") as "row" | "kpi",
                       weight: t.weight,
                       conceptHint: isCustomFormulaProj
-                        ? `Hint Konsep: Terapkan fungsi ${customTaskFormulas[t.id]?.label || t.label} pada sel yang ditandai.`
+                        ? `Hint Konsep: Terapkan fungsi ${customTaskFormulas[t.id]?.colLabel || t.label} pada sel yang ditandai.`
                         : (getTaskConceptHint(activeProjectDef.id, t.id) || `Hint Konsep: ${t.label}`),
                     };
                   });
