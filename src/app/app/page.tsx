@@ -54,7 +54,7 @@ import {
   CORE_SIX_MODULE_IDS,
   FULL_CURRICULUM_MODULE_COUNT,
 } from "@/data/achievementExpansion";
-import { getSfxEnabled, setSfxEnabled, playSuccess, playUiClick, playTabSwitch, playToggle, playStartProject, playSubmit, playAchievementUnlock, playError } from "@/lib/soundFx";
+import { getSfxEnabled, setSfxEnabled, playSuccess, playUiClick, playTabSwitch, playToggle, playStartProject, playSubmit, playAchievementUnlock, playBadgeReveal, playError } from "@/lib/soundFx";
 
 const CORE_EXERCISE_MAP: Record<string, string> = {
   M05: "mod-1",
@@ -277,6 +277,7 @@ interface UserProgress {
   }[];
   completedBlueprintIds?: string[];
   frameEquipHistory?: { frameId: string; date: string }[];
+  revealedBadgeIds?: string[];
 }
 
 const USER_KEY = "excel_grid_user";
@@ -578,6 +579,7 @@ function defaultProgress(): UserProgress {
     streakDays: 0,
     scenarioHistory: [],
     completedBlueprintIds: [],
+    revealedBadgeIds: [],
   };
 }
 
@@ -874,6 +876,142 @@ const PROJECTS: ProjectDef[] = [
     ],
     rewardBadgeId: "a23",
   },
+  {
+    id: "PRJ-INT-ACC-004",
+    code: "INT-04",
+    title: "General Ledger & Trial Balance Check",
+    level: "Intermediate",
+    pass: 75,
+    durationMin: 95,
+    skills: "SUMIFS, IF, ABS, Debit/Credit Balance",
+    brief: "Periksa 96–128 baris jurnal General Ledger lintas departemen, pastikan total Debit = Credit di setiap periode, dan susun ringkasan saldo per akun.",
+    tasks: [
+      { id: "t1", label: "Validasi keseimbangan Debit vs Credit pada level baris jurnal", weight: 25 },
+      { id: "t2", label: "Hitung total mutasi Debit & Credit per Account Code dengan SUMIFS", weight: 30 },
+      { id: "t3", label: "Susun kolom Saldo Akhir sesuai saldo normal akun (Dr/Cr)", weight: 25 },
+      { id: "t4", label: "Tandai selisih Trial Balance jika tidak nol", weight: 20 },
+    ],
+    rewardBadgeId: "a15",
+  },
+  {
+    id: "PRJ-INT-ARAP-005",
+    code: "INT-05",
+    title: "AR Aging & Invoice Collection Monitor",
+    level: "Intermediate",
+    pass: 75,
+    durationMin: 85,
+    skills: "IF/IFS, SUMIFS, COUNTIFS, Aging Buckets",
+    brief: "Kelola pemantauan piutang usaha dari 70–95 faktur pelanggan, kelompokkan ke bucket umur piutang (Current, 1–30, 31–60, >60 hari), dan prioritaskan penagihan.",
+    tasks: [
+      { id: "t1", label: "Hitung hari keterlambatan (Days Overdue) terhadap tanggal cut-off", weight: 20 },
+      { id: "t2", label: "Klasifikasikan setiap faktur ke Aging Bucket dengan IF/IFS", weight: 30 },
+      { id: "t3", label: "Rekap total outstanding per bucket menggunakan SUMIFS", weight: 30 },
+      { id: "t4", label: "Tandai faktur prioritas follow-up (>60 hari & nilai tinggi)", weight: 20 },
+    ],
+    rewardBadgeId: "a14",
+  },
+  {
+    id: "PRJ-INT-PROC-006",
+    code: "INT-06",
+    title: "Procurement Spend & PO Monitoring",
+    level: "Intermediate",
+    pass: 70,
+    durationMin: 85,
+    skills: "SUMIFS, COUNTIFS, AVERAGEIFS, IF",
+    brief: "Analisis 85–115 Purchase Order (PO) lintas pemasok, pantau ketepatan pengiriman, dan identifikasi vendor dengan deviasi harga tertinggi.",
+    tasks: [
+      { id: "t1", label: "Hitung total nilai PO per kategori barang & supplier", weight: 25 },
+      { id: "t2", label: "Hitung selisih harga realisasi vs kontrak (Price Variance)", weight: 25 },
+      { id: "t3", label: "Klasifikasikan ketepatan waktu kirim (On-Time vs Late)", weight: 25 },
+      { id: "t4", label: "Ringkas rasio On-Time Delivery per supplier", weight: 25 },
+    ],
+    rewardBadgeId: "a17",
+  },
+  {
+    id: "PRJ-INT-MKT-007",
+    code: "INT-07",
+    title: "E-Commerce Marketplace Profitability",
+    level: "Intermediate",
+    pass: 75,
+    durationMin: 90,
+    skills: "SUMIFS, IF, IFERROR, Margin Analysis",
+    brief: "Evaluasi profitabilitas bersih 110–140 transaksi marketplace setelah biaya admin platform, promo/voucher, ongkir penjual, dan retur.",
+    tasks: [
+      { id: "t1", label: "Hitung Net Revenue setelah potongan voucher & retur", weight: 25 },
+      { id: "t2", label: "Kalkulasi biaya komisi & subsidi ongkir per order", weight: 25 },
+      { id: "t3", label: "Hitung Contribution Margin (%) aman dari #DIV/0!", weight: 25 },
+      { id: "t4", label: "Rekap profit bersih per channel marketplace", weight: 25 },
+    ],
+    rewardBadgeId: "a18",
+  },
+  {
+    id: "PRJ-ADV-FIN-004",
+    code: "ADV-04",
+    title: "Month-End Close & Financial Statements",
+    level: "Advanced",
+    pass: 80,
+    durationMin: 130,
+    skills: "SUMIFS, Nested IF, Reconciliation, Financial Model",
+    brief: "Lakukan penutupan buku akhir bulan (Month-End Close) atas 14 akun utama: terapkan jurnal penyesuaian yang seimbang (Adj Debit = Adj Credit) lalu susun Adjusted Trial Balance.",
+    tasks: [
+      { id: "t1", label: "Validasi total Adjustment Debit = Adjustment Credit", weight: 25 },
+      { id: "t2", label: "Hitung Adjusted Balance sesuai kelompok Laba Rugi / Neraca", weight: 30 },
+      { id: "t3", label: "Rekap subtotal Revenue, Expense, Assets, Liabilities & Equity", weight: 25 },
+      { id: "t4", label: "Susun indikator rekonsiliasi Net Income & Audit Status", weight: 20 },
+    ],
+    rewardBadgeId: "a20",
+  },
+  {
+    id: "PRJ-ADV-BANK-005",
+    code: "ADV-05",
+    title: "Loan Portfolio & Credit Risk Monitor",
+    level: "Advanced",
+    pass: 80,
+    durationMin: 120,
+    skills: "SUMIFS, COUNTIFS, IF/IFS, Risk Segmentation",
+    brief: "Pantau portofolio 130–165 fasilitas kredit bank: hitung tingkat kolektibilitas (DPD), eksposur kredit bermasalah (NPL), dan cadangan kerugian (CKPN/Provision).",
+    tasks: [
+      { id: "t1", label: "Klasifikasikan kualitas kredit (Kol 1–5) berbasis DPD", weight: 25 },
+      { id: "t2", label: "Hitung rasio NPL (Kol 3–5 / Total Outstanding) aman #DIV/0!", weight: 30 },
+      { id: "t3", label: "Estimasi pencadangan risiko (Provision) per segmen", weight: 25 },
+      { id: "t4", label: "Tandai konsentrasi risiko per produk/cabang", weight: 20 },
+    ],
+    rewardBadgeId: "a22",
+  },
+  {
+    id: "PRJ-ADV-MFG-006",
+    code: "ADV-06",
+    title: "Manufacturing Costing & Material Variance",
+    level: "Advanced",
+    pass: 80,
+    durationMin: 120,
+    skills: "SUMPRODUCT, IFERROR, Nested IF, Costing",
+    brief: "Analisis 55–80 batch produksi pabrik untuk menghitung COGS aktual, efisiensi yield bahan baku, serta memisahkan Material Usage Variance dan Price Variance.",
+    tasks: [
+      { id: "t1", label: "Hitung biaya standar vs aktual per batch produksi", weight: 25 },
+      { id: "t2", label: "Kalkulasi Material Usage Variance (Actual vs Std Qty)", weight: 30 },
+      { id: "t3", label: "Hitung Yield Efficiency (%) & identifikasi batch boros", weight: 25 },
+      { id: "t4", label: "Susun rekomendasi efisiensi per lini produksi", weight: 20 },
+    ],
+    rewardBadgeId: "a24",
+  },
+  {
+    id: "PRJ-ADV-HOSP-007",
+    code: "ADV-07",
+    title: "Hotel Revenue, ADR & RevPAR Analytics",
+    level: "Advanced",
+    pass: 80,
+    durationMin: 110,
+    skills: "AVERAGEIFS, SUMIFS, IFERROR, KPI Dashboard",
+    brief: "Evaluasi performa pendapatan hotel dari 85–115 catatan harian per tipe kamar: hitung Occupancy Rate, Average Daily Rate (ADR), dan RevPAR lintas segmen.",
+    tasks: [
+      { id: "t1", label: "Hitung Occupancy Rate (%) aman dari pembagian nol", weight: 25 },
+      { id: "t2", label: "Hitung ADR (Room Revenue / Rooms Sold) per tipe kamar", weight: 25 },
+      { id: "t3", label: "Hitung RevPAR (Room Revenue / Rooms Available)", weight: 25 },
+      { id: "t4", label: "Bandingkan performa weekday vs weekend & beri insight", weight: 25 },
+    ],
+    rewardBadgeId: "a25",
+  },
 ];
 
 
@@ -988,6 +1126,142 @@ const PROJECT_LAB: Record<string, ProjectLabData> = {
       t2: { prompt: "Hitung Variance (%) aman dari #DIV/0!", prefixes: ["=IFERROR("], example: "=IFERROR((E5-D5)/D5,0)" },
       t3: { prompt: "Label Favorable/Unfavorable tergantung Type (Revenue vs Cost)", prefixes: ["=IF("], example: "=IF(C5=\"Revenue\",IF(E5>=D5,\"Favorable\",\"Unfavorable\"),IF(E5<=D5,\"Favorable\",\"Unfavorable\"))" },
       t4: { prompt: "Total deviasi biaya Unfavorable", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(F$2:F$100,G$2:G$100,\"Unfavorable\")" },
+    },
+  },
+  "PRJ-INT-ACC-004": {
+    stakeholder: "Accounting Manager (General Ledger Control)",
+    sheets: ["01_GL_Journal (96–128 rows)", "02_Trial_Balance", "03_Balance_Check"],
+    headers: ["Journal_ID", "Date", "Account_Code", "Debit", "Credit", "Dept"],
+    rows: [
+      ["JRN-001", "2026-11-01", "1101", "15000000", "0", "Finance"],
+      ["JRN-001", "2026-11-01", "4101", "0", "15000000", "Sales"],
+      ["JRN-002", "2026-11-03", "5102", "4200000", "0", "Ops"],
+    ],
+    csvFile: "Journal_ID,Date,Account_Code,Debit,Credit,Dept\nJRN-001,2026-11-01,1101,15000000,0,Finance\nJRN-001,2026-11-01,4101,0,15000000,Sales",
+    taskFormulas: {
+      t1: { prompt: "Cek apakah total Debit = Credit pada tabel jurnal", prefixes: ["=IF(", "=SUM("], example: "=IF(ROUND(SUM(D$2:D$150)-SUM(E$2:E$150),0)=0,\"Balanced\",\"Out of Balance\")" },
+      t2: { prompt: "Total mutasi Debit untuk akun di A2", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(D$2:D$150,C$2:C$150,A2)" },
+      t3: { prompt: "Hitung saldo akhir akun (Debit - Credit)", prefixes: ["=D2-E2", "=SUM(", "=IF("], example: "=IF(LEFT(A2,1)=\"1\",B2-C2,C2-B2)" },
+      t4: { prompt: "Status selisih Trial Balance", prefixes: ["=IF(", "=ABS("], example: "=IF(ABS(SUM(F$2:F$30))=0,\"OK\",\"Selisih\")" },
+    },
+  },
+  "PRJ-INT-ARAP-005": {
+    stakeholder: "Credit Control Lead (AR Aging & Collection)",
+    sheets: ["01_AR_Invoices (70–95 rows)", "02_Aging_Summary", "03_FollowUp_List"],
+    headers: ["Invoice_ID", "Customer", "Amount", "Days_Overdue", "Status"],
+    rows: [
+      ["INV-101", "PT Maju Jaya", "28500000", "0", "Current"],
+      ["INV-102", "CV Sinar Abadi", "14200000", "45", "Overdue"],
+      ["INV-103", "PT Nusantara Tech", "51000000", "72", "Critical"],
+    ],
+    csvFile: "Invoice_ID,Customer,Amount,Days_Overdue,Status\nINV-101,PT Maju Jaya,28500000,0,Current\nINV-102,CV Sinar Abadi,14200000,45,Overdue",
+    taskFormulas: {
+      t1: { prompt: "Hitung jumlah hari keterlambatan aman dari nilai negatif", prefixes: ["=MAX(", "=IF("], example: "=MAX(0,TODAY()-C2)" },
+      t2: { prompt: "Kelompokkan faktur ke Aging Bucket (Current / 1-30 / 31-60 / >60)", prefixes: ["=IF(", "=IFS("], example: "=IF(D2<=0,\"Current\",IF(D2<=30,\"1-30\",IF(D2<=60,\"31-60\",\">60\")))" },
+      t3: { prompt: "Total nilai piutang untuk bucket >60 hari", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(C$2:C$120,E$2:E$120,\">60\")" },
+      t4: { prompt: "Tandai prioritas penagihan (>60 hari dan Amount >= 20jt)", prefixes: ["=IF("], example: "=IF(AND(D2>60,C2>=20000000),\"Priority\",\"Normal\")" },
+    },
+  },
+  "PRJ-INT-PROC-006": {
+    stakeholder: "Procurement Manager (PO & Vendor Scorecard)",
+    sheets: ["01_PO_Log (85–115 rows)", "02_Vendor_Scorecard", "03_Spend_Brief"],
+    headers: ["PO_ID", "Supplier", "Category", "PO_Value", "Delay_Days"],
+    rows: [
+      ["PO-201", "PT Prima Logam", "Raw Mat", "65000000", "0"],
+      ["PO-202", "CV Karya Kemas", "Packaging", "18500000", "4"],
+      ["PO-203", "PT Sentra Kimia", "Chemicals", "42000000", "0"],
+    ],
+    csvFile: "PO_ID,Supplier,Category,PO_Value,Delay_Days\nPO-201,PT Prima Logam,Raw Mat,65000000,0\nPO-202,CV Karya Kemas,Packaging,18500000,4",
+    taskFormulas: {
+      t1: { prompt: "Total nilai PO per kategori menggunakan SUMIFS", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(D$2:D$130,C$2:C$130,\"Raw Mat\")" },
+      t2: { prompt: "Hitung Price Variance (Realisasi - Kontrak)", prefixes: ["=IFERROR(", "=E2-D2", "=D2-E2"], example: "=IFERROR((E2-D2)/D2,0)" },
+      t3: { prompt: "Klasifikasi pengiriman On-Time vs Late", prefixes: ["=IF("], example: "=IF(E2<=0,\"On-Time\",\"Late\")" },
+      t4: { prompt: "Hitung rasio On-Time Delivery aman dari #DIV/0!", prefixes: ["=IFERROR(", "=COUNTIFS("], example: "=IFERROR(COUNTIFS(F$2:F$130,\"On-Time\")/COUNTA(F$2:F$130),0)" },
+    },
+  },
+  "PRJ-INT-MKT-007": {
+    stakeholder: "E-Commerce Growth Lead (Marketplace Margin)",
+    sheets: ["01_Orders (110–140 rows)", "02_Channel_P&L", "03_Returns_Audit"],
+    headers: ["Order_ID", "Channel", "Gross_Sales", "Voucher", "Fee"],
+    rows: [
+      ["MKT-301", "Tokopedia", "450000", "25000", "31500"],
+      ["MKT-302", "Shopee", "320000", "30000", "25600"],
+      ["MKT-303", "TikTok Shop", "580000", "50000", "40600"],
+    ],
+    csvFile: "Order_ID,Channel,Gross_Sales,Voucher,Fee\nMKT-301,Tokopedia,450000,25000,31500\nMKT-302,Shopee,320000,30000,25600",
+    taskFormulas: {
+      t1: { prompt: "Hitung Net Revenue setelah potongan voucher", prefixes: ["=C2-D2", "=IF("], example: "=C2-D2-E2" },
+      t2: { prompt: "Total biaya komisi channel Shopee", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(E$2:E$160,B$2:B$160,\"Shopee\")" },
+      t3: { prompt: "Hitung Contribution Margin (%) aman #DIV/0!", prefixes: ["=IFERROR("], example: "=IFERROR((C2-D2-E2)/C2,0)" },
+      t4: { prompt: "Rekap profit bersih per channel dengan SUMIFS", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(F$2:F$160,B$2:B$160,\"Tokopedia\")" },
+    },
+  },
+  "PRJ-ADV-FIN-004": {
+    stakeholder: "VP Finance & Controller (Month-End Close)",
+    sheets: ["01_Adjusted_TB (14 accounts)", "02_Income_Statement", "03_Balance_Sheet"],
+    headers: ["Account_Code", "Account_Name", "Statement_Group", "Opening_Bal", "Adj_Debit", "Adj_Credit"],
+    rows: [
+      ["1101", "Cash & Bank", "Assets", "250000000", "15000000", "0"],
+      ["4101", "Sales Revenue", "Revenue", "900000000", "0", "15000000"],
+      ["5101", "Operating Expense", "Expense", "420000000", "8500000", "0"],
+    ],
+    csvFile: "Account_Code,Account_Name,Statement_Group,Opening_Bal,Adj_Debit,Adj_Credit\n1101,Cash & Bank,Assets,250000000,15000000,0",
+    taskFormulas: {
+      t1: { prompt: "Validasi total Adj_Debit = Adj_Credit", prefixes: ["=IF(", "=ROUND("], example: "=IF(ROUND(SUM(E$2:E$20)-SUM(F$2:F$20),0)=0,\"Balanced\",\"Check Adj\")" },
+      t2: { prompt: "Hitung Adjusted Balance sesuai jenis akun", prefixes: ["=IF("], example: "=IF(OR(C2=\"Assets\",C2=\"Expense\"),D2+E2-F2,D2+F2-E2)" },
+      t3: { prompt: "Subtotal Revenue & Expense memakai SUMIFS", prefixes: ["=SUMIFS(", "=SUMIF("], example: "=SUMIFS(G$2:G$20,C$2:C$20,\"Revenue\")" },
+      t4: { prompt: "Cek status penutupan buku / Audit Status", prefixes: ["=IF("], example: "=IF(AND(E2=0,F2=0),\"Reviewed\",\"Adjustment\")" },
+    },
+  },
+  "PRJ-ADV-BANK-005": {
+    stakeholder: "Head of Credit Risk (Loan Portfolio & NPL)",
+    sheets: ["01_Loan_Book (130–165 rows)", "02_NPL_Summary", "03_Provision_Calc"],
+    headers: ["Loan_ID", "Segment", "Outstanding", "DPD", "Coll_Rating"],
+    rows: [
+      ["LN-501", "SME", "450000000", "0", "Kol 1"],
+      ["LN-502", "Retail", "120000000", "65", "Kol 3"],
+      ["LN-503", "Corporate", "1200000000", "15", "Kol 2"],
+    ],
+    csvFile: "Loan_ID,Segment,Outstanding,DPD,Coll_Rating\nLN-501,SME,450000000,0,Kol 1\nLN-502,Retail,120000000,65,Kol 3",
+    taskFormulas: {
+      t1: { prompt: "Klasifikasikan Kolektibilitas (Kol 1–5) berbasis DPD", prefixes: ["=IF(", "=IFS("], example: "=IF(D2=0,\"Kol 1\",IF(D2<=30,\"Kol 2\",IF(D2<=90,\"Kol 3\",IF(D2<=120,\"Kol 4\",\"Kol 5\"))))" },
+      t2: { prompt: "Hitung rasio NPL (Kol 3–5 / Total Outstanding) aman #DIV/0!", prefixes: ["=IFERROR("], example: "=IFERROR((SUMIFS(C$2:C$180,E$2:E$180,\"Kol 3\")+SUMIFS(C$2:C$180,E$2:E$180,\"Kol 4\")+SUMIFS(C$2:C$180,E$2:E$180,\"Kol 5\"))/SUM(C$2:C$180),0)" },
+      t3: { prompt: "Estimasi CKPN/Provision berbasis bobot kolektibilitas", prefixes: ["=IF(", "=C2*"], example: "=C2*IF(E2=\"Kol 1\",0.01,IF(E2=\"Kol 2\",0.05,IF(E2=\"Kol 3\",0.15,IF(E2=\"Kol 4\",0.5,1))))" },
+      t4: { prompt: "Total eksposur kredit bermasalah segmen SME", prefixes: ["=SUMIFS(", "=COUNTIFS("], example: "=SUMIFS(C$2:C$180,B$2:B$180,\"SME\",D$2:D$180,\">90\")" },
+    },
+  },
+  "PRJ-ADV-MFG-006": {
+    stakeholder: "Plant Controller (Production Costing & Variance)",
+    sheets: ["01_Batches (55–80 rows)", "02_Cost_Variance", "03_Yield_Report"],
+    headers: ["Batch_ID", "Line", "Std_Qty", "Actual_Qty", "Unit_Cost"],
+    rows: [
+      ["BCH-01", "Line-A", "1000", "1045", "12500"],
+      ["BCH-02", "Line-B", "800", "790", "14200"],
+      ["BCH-03", "Line-A", "1200", "1260", "12500"],
+    ],
+    csvFile: "Batch_ID,Line,Std_Qty,Actual_Qty,Unit_Cost\nBCH-01,Line-A,1000,1045,12500\nBCH-02,Line-B,800,790,14200",
+    taskFormulas: {
+      t1: { prompt: "Hitung total biaya standar memakai SUMPRODUCT atau perkalian", prefixes: ["=SUMPRODUCT(", "=C2*E2", "=IFERROR("], example: "=SUMPRODUCT(C$2:C$90,E$2:E$90)" },
+      t2: { prompt: "Hitung Material Usage Variance ((Actual - Std) * Cost)", prefixes: ["=(D2-C2)", "=IFERROR("], example: "=(D2-C2)*E2" },
+      t3: { prompt: "Hitung Yield Efficiency (%) aman dari #DIV/0!", prefixes: ["=IFERROR("], example: "=IFERROR(C2/D2,0)" },
+      t4: { prompt: "Tandai batch boros jika Actual_Qty > Std_Qty * 1.03", prefixes: ["=IF("], example: "=IF(D2>C2*1.03,\"Check Waste\",\"Efficient\")" },
+    },
+  },
+  "PRJ-ADV-HOSP-007": {
+    stakeholder: "Director of Revenue Management (Hotel KPIs)",
+    sheets: ["01_Daily_Rooms (85–115 rows)", "02_ADR_RevPAR", "03_Segment_Mix"],
+    headers: ["Date", "Room_Type", "Rooms_Avail", "Rooms_Sold", "Room_Revenue"],
+    rows: [
+      ["2026-11-01", "Deluxe", "80", "68", "81600000"],
+      ["2026-11-01", "Suite", "20", "15", "42000000"],
+      ["2026-11-02", "Standard", "100", "74", "59200000"],
+    ],
+    csvFile: "Date,Room_Type,Rooms_Avail,Rooms_Sold,Room_Revenue\n2026-11-01,Deluxe,80,68,81600000\n2026-11-01,Suite,20,15,42000000",
+    taskFormulas: {
+      t1: { prompt: "Hitung Occupancy Rate (%) aman #DIV/0!", prefixes: ["=IFERROR("], example: "=IFERROR(D2/C2,0)" },
+      t2: { prompt: "Hitung ADR (Room_Revenue / Rooms_Sold) aman #DIV/0!", prefixes: ["=IFERROR("], example: "=IFERROR(E2/D2,0)" },
+      t3: { prompt: "Hitung RevPAR (Room_Revenue / Rooms_Avail) aman #DIV/0!", prefixes: ["=IFERROR("], example: "=IFERROR(E2/C2,0)" },
+      t4: { prompt: "Rata-rata pendapatan harian kamar Suite", prefixes: ["=AVERAGEIFS(", "=SUMIFS("], example: "=AVERAGEIFS(E$2:E$130,B$2:B$130,\"Suite\")" },
     },
   },
 };
@@ -2176,6 +2450,47 @@ function generateCustomFormulaDataset(seedStr: string, chosenFormulas: string[] 
   };
 }
 
+const EXCEL_VERSION_OPTIONS = [
+  "Microsoft 365",
+  "Excel 2024 (Office LTSC 2024)",
+  "Excel 2021",
+  "Excel 2019",
+  "Excel 2016 / Older",
+] as const;
+
+const EXCEL_COMPAT_RULES: Record<string, { label: string; m365Only: string; altHint: string; badgeNote: string }> = {
+  "Microsoft 365": {
+    label: "Microsoft 365 (Terbaru)",
+    m365Only: "Semua fungsi modern aktif (XLOOKUP, FILTER, UNIQUE, GROUPBY, PIVOTBY, REGEXTEST, Python in Excel).",
+    altHint: "Gunakan formula modern yang paling bersih dan tahan error dengan IFERROR.",
+    badgeNote: "Kompatibilitas penuh",
+  },
+  "Excel 2024 (Office LTSC 2024)": {
+    label: "Excel 2024 (Office LTSC 2024)",
+    m365Only: "Mendukung XLOOKUP, FILTER, UNIQUE, LET, LAMBDA, TEXTSPLIT, VSTACK/HSTACK. GROUPBY, PIVOTBY, REGEXTEST, & Python in Excel hanya tersedia di Microsoft 365.",
+    altHint: "Gunakan PivotTable / SUMIFS sebagai pengganti GROUPBY/PIVOTBY, dan formula teks klasik untuk regex.",
+    badgeNote: "Tanpa GROUPBY/PIVOTBY/Python",
+  },
+  "Excel 2021": {
+    label: "Excel 2021",
+    m365Only: "Mendukung XLOOKUP, FILTER, UNIQUE, SORT, LET. Tidak mendukung TEXTSPLIT, VSTACK, GROUPBY, PIVOTBY, REGEXTEST, atau Python in Excel.",
+    altHint: "Gunakan INDEX/MATCH bila workbook dibagikan ke Excel 2019 ke bawah.",
+    badgeNote: "Tanpa TEXTSPLIT/VSTACK/GROUPBY",
+  },
+  "Excel 2019": {
+    label: "Excel 2019",
+    m365Only: "Mendukung IFS, SWITCH, MAXIFS, MINIFS, TEXTJOIN. Tidak mendukung XLOOKUP, FILTER, UNIQUE, SORT, LET, TEXTSPLIT, GROUPBY.",
+    altHint: "Ganti XLOOKUP dengan INDEX/MATCH atau VLOOKUP, dan ganti FILTER/UNIQUE dengan PivotTable.",
+    badgeNote: "Gunakan INDEX/MATCH",
+  },
+  "Excel 2016 / Older": {
+    label: "Excel 2016 / Older",
+    m365Only: "Tidak mendukung XLOOKUP, IFS, TEXTJOIN, MAXIFS, FILTER, UNIQUE, SORT, LET, maupun GROUPBY.",
+    altHint: "Gunakan fungsi universal: INDEX/MATCH, VLOOKUP, SUMIFS, COUNTIFS, Nested IF, dan IFERROR.",
+    badgeNote: "Mode Universal Klasik",
+  },
+};
+
 function buildStyledExcelWorkbook(opts: {
   sheetName: string;
   headers: string[];
@@ -2183,8 +2498,9 @@ function buildStyledExcelWorkbook(opts: {
   tasks: { id: string; label: string; prompt: string; colLabel: string; targetType: "row" | "kpi"; weight: number }[];
   projectTitle: string;
   includeRefSheet?: boolean;
+  excelVer?: string;
 }): string {
-  const { sheetName, headers, rows, tasks, projectTitle, includeRefSheet = false } = opts;
+  const { sheetName, headers, rows, tasks, projectTitle, includeRefSheet = false, excelVer = "Microsoft 365" } = opts;
   const safeSheet = sheetName.replace(/[^A-Za-z0-9_]/g, "_").slice(0, 28) || "Data_Latihan";
   const rowTasks = tasks.filter((t) => t.targetType === "row");
   const kpiTasks = tasks.filter((t) => t.targetType === "kpi");
@@ -2298,6 +2614,12 @@ function buildStyledExcelWorkbook(opts: {
       `</Row>`
     );
   });
+
+  const verRule = EXCEL_COMPAT_RULES[excelVer] || EXCEL_COMPAT_RULES["Microsoft 365"];
+  guideRows.push(
+    `<Row ss:Height="24"><Cell ss:StyleID="sLegendNote"><Data ss:Type="String"></Data></Cell><Cell/><Cell/><Cell/></Row>`,
+    `<Row ss:Height="22"><Cell ss:StyleID="sTargetHeadIndigo"><Data ss:Type="String">Versi Excel Target</Data></Cell><Cell ss:StyleID="sFlagGreen"><Data ss:Type="String">${xmlEscExcel(verRule.label)}</Data></Cell><Cell ss:StyleID="sRawHeader"><Data ss:Type="String">Tips</Data></Cell><Cell ss:StyleID="sWrapText"><Data ss:Type="String">${xmlEscExcel(verRule.m365Only + " " + verRule.altHint)}</Data></Cell></Row>`
+  );
 
   return `<?xml version="1.0"?>
 <?mso-application progid="Excel.Sheet"?>
@@ -2537,6 +2859,10 @@ export default function PlatformAppPage() {
   const [cloudSession, setCloudSession] = useState<CloudSession | null>(null);
   const [cloudReady, setCloudReady] = useState<boolean>(false);
   const [cloudSyncStatus, setCloudSyncStatus] = useState<"idle" | "syncing" | "synced" | "expired" | "error">("idle");
+  const [cloudLastSyncAt, setCloudLastSyncAt] = useState<string>("");
+  const [cloudLastError, setCloudLastError] = useState<string>("");
+  const [revealReplayKey, setRevealReplayKey] = useState<number>(0);
+  const [revealActive, setRevealActive] = useState<boolean>(false);
   const [cloudLbRows, setCloudLbRows] = useState<LeaderboardRow[]>([]);
   const [cloudLbLoading, setCloudLbLoading] = useState<boolean>(false);
   const [projMode, setProjMode] = useState<"role" | "formula">("role");
@@ -3659,12 +3985,14 @@ export default function PlatformAppPage() {
     const snap = await fetchCloudUserSnapshot(sess);
     if (!snap) {
       setCloudSyncStatus("error");
+      setCloudLastError("Tidak dapat menjangkau server Supabase");
       setCloudReady(true);
       if (showFeedback) showToast("Gagal terhubung ke cloud. Periksa koneksi internetmu.");
       return;
     }
     if (snap.unauthorized) {
       setCloudSyncStatus("expired");
+      setCloudLastError("Token sesi login berakhir — silakan Keluar & Masuk ulang");
       setCloudReady(false);
       if (showFeedback) showToast("Sesi Google berakhir. Silakan Keluar lalu Masuk ulang agar sinkronisasi aktif kembali.");
       return;
@@ -3732,20 +4060,27 @@ export default function PlatformAppPage() {
           ),
           completedProjects: Array.from(projMap.values()),
           earnedBadgeIds: mergeArr(prev.earnedBadgeIds, g.earned_badge_ids || []),
+          revealedBadgeIds: mergeArr(prev.revealedBadgeIds || [], g.revealed_badge_ids || []),
           streakDays: Math.max(prev.streakDays, g.streak_days || 0),
-          highlighted: prev.highlighted.length > 0 ? prev.highlighted : (p.highlighted_badges || []).slice(0, 3),
+          // Cloud-wins for profile settings so Laptop & HP always converge cleanly
+          highlighted: Array.isArray(p.highlighted_badges) && p.highlighted_badges.length > 0
+            ? p.highlighted_badges.slice(0, 3)
+            : prev.highlighted,
           lbOptIn: typeof p.lb_opt_in === "boolean" ? p.lb_opt_in : prev.lbOptIn,
           excelVer: p.excel_ver || prev.excelVer,
-          avatarIcon: prev.avatarIcon || p.avatar_icon || "",
-          frame:
-            prev.frame !== "default"
-              ? prev.frame
-              : ((p.avatar_frame as AvatarFrame) || "default"),
+          avatarIcon: typeof p.avatar_icon === "string" && p.avatar_icon.length > 0
+            ? p.avatar_icon
+            : (prev.avatarIcon || ""),
+          frame: p.avatar_frame && p.avatar_frame !== "default"
+            ? (p.avatar_frame as AvatarFrame)
+            : prev.frame,
         };
       });
     }
     setCloudReady(true);
     setCloudSyncStatus("synced");
+    setCloudLastError("");
+    setCloudLastSyncAt(new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
     if (showFeedback) showToast("Progres berhasil disinkronkan dari cloud!");
   };
 
@@ -3756,6 +4091,36 @@ export default function PlatformAppPage() {
     cloudHydratedRef.current = cloudSession.userId;
     hydrateFromCloud(cloudSession, false);
   }, [cloudSession, isRegistered]);
+
+  // Trigger 3D Badge Card Reveal + Web Audio SFX on first view of an earned badge
+  useEffect(() => {
+    if (!selectedAch) {
+      setRevealActive(false);
+      return;
+    }
+    const isUnlocked = prog.earnedBadgeIds.includes(selectedAch.id);
+    const alreadyRevealed = (prog.revealedBadgeIds || []).includes(selectedAch.id);
+    if (!isUnlocked) {
+      setRevealActive(false);
+      return;
+    }
+    if (!alreadyRevealed || revealReplayKey > 0) {
+      setRevealActive(true);
+      playBadgeReveal(selectedAch.rarity);
+      const r = selectedAch.rarity.toLowerCase();
+      const dur = r === "mythical" ? 2100 : r === "legendary" ? 1800 : r === "epic" ? 1450 : 1150;
+      const t = setTimeout(() => {
+        if (!alreadyRevealed) {
+          setProg((prev) => ({
+            ...prev,
+            revealedBadgeIds: Array.from(new Set([...(prev.revealedBadgeIds || []), selectedAch.id])),
+          }));
+        }
+      }, dur);
+      return () => clearTimeout(t);
+    }
+    setRevealActive(false);
+  }, [selectedAch?.id, revealReplayKey]);
 
   // Re-pull cloud snapshot automatically whenever user switches back to this tab / device
   useEffect(() => {
@@ -3878,11 +4243,18 @@ export default function PlatformAppPage() {
         frame_equip_history: (prog.frameEquipHistory || []).map((x) => x.frameId),
         completed_projects: prog.completedProjects,
         earned_badge_ids: prog.earnedBadgeIds,
+        revealed_badge_ids: prog.revealedBadgeIds || [],
         streak_days: prog.streakDays,
         total_points: earnedPoints,
         avg_project_score: avgProjectScore,
       }).then((ok) => {
         setCloudSyncStatus(ok ? "synced" : "error");
+        if (ok) {
+          setCloudLastError("");
+          setCloudLastSyncAt(new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+        } else {
+          setCloudLastError("Gagal menyimpan ke Supabase (cek koneksi / sesi)");
+        }
         if (ok && route === "leaderboard") {
           fetchCloudLeaderboard().then(setCloudLbRows);
         }
@@ -3907,6 +4279,7 @@ export default function PlatformAppPage() {
     prog.frameEquipHistory,
     prog.completedProjects,
     prog.earnedBadgeIds,
+    prog.revealedBadgeIds,
     prog.streakDays,
     earnedPoints,
     avgProjectScore,
@@ -5885,6 +6258,7 @@ export default function PlatformAppPage() {
                     tasks: excelTasks,
                     projectTitle: activeProjectDef.title,
                     includeRefSheet: customNeedsRef,
+                    excelVer: prog.excelVer,
                   });
                   const blob = new Blob([xmlStr], { type: "application/vnd.ms-excel;charset=utf-8" });
                   const url = URL.createObjectURL(blob);
@@ -6725,6 +7099,15 @@ export default function PlatformAppPage() {
                         >
                           ⟳ Sinkronkan Sekarang
                         </button>
+                        <span className="text-[10px] text-slate-400">
+                          ID: <code>{cloudSession.userId.slice(0, 8)}…</code>
+                          {cloudLastSyncAt ? ` · Terakhir: ${cloudLastSyncAt}` : ""}
+                        </span>
+                        {cloudLastError && (
+                          <span className="text-[10px] font-semibold text-rose-500">
+                            {cloudLastError}
+                          </span>
+                        )}
                       </div>
                     )}
                   </div>
@@ -6876,12 +7259,25 @@ export default function PlatformAppPage() {
                     onChange={(e) => setProg((prev) => ({ ...prev, excelVer: e.target.value }))}
                     className="w-full px-3 py-2 rounded-xl text-sm glass-card"
                   >
-                    {["Microsoft 365", "Excel 2021", "Excel 2019", "Excel 2016 / Older"].map((v) => (
+                    {EXCEL_VERSION_OPTIONS.map((v) => (
                       <option key={v}>{v}</option>
                     ))}
                   </select>
+                  {(() => {
+                    const rule = EXCEL_COMPAT_RULES[prog.excelVer] || EXCEL_COMPAT_RULES["Microsoft 365"];
+                    return (
+                      <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700/60 text-[11px] space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-extrabold text-brand-light">{rule.label}</span>
+                          <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-200">{rule.badgeNote}</span>
+                        </div>
+                        <p className="text-slate-600 dark:text-slate-300 leading-relaxed">{rule.m365Only}</p>
+                        <p className="text-slate-500 dark:text-slate-400"><strong>Saran:</strong> {rule.altHint}</p>
+                      </div>
+                    );
+                  })()}
                   <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                    <strong>Integrasi aktif:</strong> Pilihan versi Excel memengaruhi catatan kompatibilitas di <strong>Modul Learn</strong>, validasi rumus di <strong>Quick Practice Simulator</strong> (misalnya peringatan <code>#NAME?</code> jika memakai <code>XLOOKUP</code> di Excel 2016/2019), serta contoh rumus alternatif <code>INDEX/MATCH</code>.
+                    <strong>Integrasi aktif:</strong> Pilihan versi Excel otomatis ditulis ke tab <code>Panduan_Task</code> pada starter workbook proyek, catatan <strong>Modul Learn</strong>, serta saran formula alternatif.
                   </p>
                   <p className="text-[10px] text-slate-500">
                     Retensi akun tidak aktif: <strong>2 tahun</strong> dengan notifikasi <strong>90 hari sebelumnya</strong>.
@@ -7075,7 +7471,7 @@ export default function PlatformAppPage() {
       {/* Vertical Badge Card Modal — Memoized 3D Tilt, Sculpted Frames & Mythical Avatar Preview */}
       {selectedAch && (
         <div
-          onClick={() => setSelectedAch(null)}
+          onClick={() => { setRevealReplayKey(0); setSelectedAch(null); }}
           className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <div
@@ -7089,12 +7485,56 @@ export default function PlatformAppPage() {
                   {selectedAch.rarity} · {RARITY_POINTS[selectedAch.rarity]} pts · Gerakkan kursor untuk tilt 3D
                 </div>
               </div>
-              <button onClick={() => setSelectedAch(null)} className="w-8 h-8 rounded-lg font-bold hover:bg-slate-200/70 dark:hover:bg-slate-800">
-                ✕
-              </button>
+              <div className="flex items-center gap-1.5">
+                {prog.earnedBadgeIds.includes(selectedAch.id) && (
+                  <button
+                    type="button"
+                    onClick={() => setRevealReplayKey((k) => k + 1)}
+                    className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-brand-light border border-indigo-200/70 dark:border-indigo-700/60 hover:opacity-90"
+                  >
+                    ▶ Putar Ulang Reveal
+                  </button>
+                )}
+                <button
+                  onClick={() => {
+                    setRevealReplayKey(0);
+                    setSelectedAch(null);
+                  }}
+                  className="w-8 h-8 rounded-lg font-bold hover:bg-slate-200/70 dark:hover:bg-slate-800"
+                >
+                  ✕
+                </button>
+              </div>
             </div>
 
-            <BadgeCardStage badge={selectedAch} isLocked={!prog.earnedBadgeIds.includes(selectedAch.id)} />
+            {(() => {
+              const isUnlocked = prog.earnedBadgeIds.includes(selectedAch.id);
+              const rLow = selectedAch.rarity.toLowerCase();
+              const tierCls =
+                rLow === "mythical"
+                  ? "brv-tier-mythical"
+                  : rLow === "legendary"
+                    ? "brv-tier-legendary"
+                    : rLow === "epic"
+                      ? "brv-tier-epic"
+                      : "brv-tier-base";
+              if (!isUnlocked || !revealActive) {
+                return <BadgeCardStage badge={selectedAch} isLocked={!isUnlocked} />;
+              }
+              return (
+                <div key={`${selectedAch.id}-${revealReplayKey}`} className={`brv-stage relative ${tierCls}`}>
+                  {rLow === "mythical" && <div className="brv-portal-ring" />}
+                  <div className="brv-shockwave" />
+                  <div className="brv-card relative rounded-3xl overflow-hidden">
+                    <BadgeCardStage badge={selectedAch} isLocked={false} />
+                    <div className="brv-sweep" />
+                  </div>
+                  <div className="brv-reveal-text text-center text-[11px] font-extrabold text-brand-light mt-2">
+                    ✨ {selectedAch.rarity} Badge Terungkap!
+                  </div>
+                </div>
+              );
+            })()}
 
             {selectedAch.frameId && (
               <div
