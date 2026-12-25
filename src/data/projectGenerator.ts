@@ -1,3 +1,5 @@
+import { filterCompatibleFunctionHints, selectScenarioArchetype } from "./scenarioArchetypes";
+
 export interface ProjectTaskOverride {
   label: string;
   prompt: string;
@@ -22,6 +24,17 @@ export interface GeneratedProjectPack {
   columns: string[];
   previewRows: (string | number)[][];
   csvFile: string;
+  archetypeId?: string;
+  scenarioFingerprint?: string;
+  reportingPeriod?: string;
+  cutOffDate?: string;
+  userRole?: string;
+  companyBackground?: string;
+  currentSituation?: string;
+  assignment?: string;
+  businessRules?: string;
+  dataNotes?: string;
+  functionHints?: string[];
 }
 
 /** Deterministic string hash -> 32-bit unsigned seed */
@@ -46,7 +59,7 @@ function createRng(seed: number): () => number {
   };
 }
 
-function pick<T>(rng: () => number, arr: readonly T[]): T {
+function pick&lt;T&gt;(rng: () => number, arr: readonly T[]): T {
   return arr[Math.floor(rng() * arr.length)];
 }
 
@@ -614,7 +627,58 @@ const BUDGET_ARCHETYPES: ProblemArchetype[] = [
   },
 ];
 
-export function generateProjectPack(projectId: string, userSeedKey: string): GeneratedProjectPack {
+export interface GenerateProjectPackOptions {
+  recentArchetypeIds?: string[];
+  excelVer?: string;
+}
+
+export function generateProjectPack(
+  projectId: string,
+  userSeedKey: string,
+  opts?: GenerateProjectPackOptions
+): GeneratedProjectPack {
+  const base = _generateProjectPackCore(projectId, userSeedKey);
+  const archSeed = hashSeed(`${projectId}::arch::${userSeedKey}`);
+  const archRng = createRng(archSeed);
+  const arch = selectScenarioArchetype(projectId, archRng, opts?.recentArchetypeIds || []);
+  if (!arch) return base;
+
+  const updatedOverrides: Record<string, ProjectTaskOverride> = { ...base.taskOverrides };
+  for (const [tid, businessDesc] of Object.entries(arch.tasks)) {
+    const existing = updatedOverrides[tid];
+    updatedOverrides[tid] = {
+      label: businessDesc,
+      prompt: existing?.prompt || businessDesc,
+      prefixes: existing?.prefixes || ["="],
+      example: existing?.example || "",
+    };
+  }
+
+  const fingerprint = `${projectId}:${arch.id}:${base.seedCode}`;
+  return {
+    ...base,
+    archetypeId: arch.id,
+    scenarioFingerprint: fingerprint,
+    problemVariantId: arch.id,
+    problemFocusTag: arch.tag,
+    reportingPeriod: arch.period,
+    cutOffDate: arch.cutOff,
+    userRole: arch.role,
+    companyBackground: arch.background,
+    currentSituation: arch.situation,
+    storyTitle: `${arch.tag} — ${base.companyName}`,
+    storyBackground: `${arch.background} ${arch.situation}`,
+    businessProblem: arch.problem,
+    assignment: arch.assignment,
+    businessRules: arch.rules,
+    dataNotes: arch.dataNotes,
+    kpiTargets: arch.kpis,
+    functionHints: filterCompatibleFunctionHints(arch.hints, opts?.excelVer || "Microsoft 365"),
+    taskOverrides: updatedOverrides,
+  };
+}
+
+function _generateProjectPackCore(projectId: string, userSeedKey: string): GeneratedProjectPack {
   const normalizedKey = `${(userSeedKey || "guest-session").trim().toLowerCase()}::${projectId}`;
   const seed = hashSeed(normalizedKey);
   const rng = createRng(seed);
