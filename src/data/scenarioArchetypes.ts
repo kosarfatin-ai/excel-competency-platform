@@ -1879,7 +1879,7 @@ const FUNC_FALLBACKS: Record<string, string[]> = {
 export function filterCompatibleFunctionHints(hints: string[], excelVer: string = "Microsoft 365"): string[] {
   const blocked = VERSION_DISALLOWED_FUNCS[excelVer] || VERSION_DISALLOWED_FUNCS["Microsoft 365"];
   const out: string[] = [];
-  const seen = new Set&lt;string&gt;();
+  const seen = new Set<string>();
   const add = (fn: string) => {
     const u = fn.toUpperCase();
     if (!seen.has(u) && !blocked.has(u)) {
