@@ -193,6 +193,7 @@ export interface CloudUserSnapshot {
     excel_ver?: string;
     lb_opt_in?: boolean;
     highlighted_badges?: string[];
+    updated_at?: string;
   } | null;
   progress: {
     completed_module_parts?: Record<string, number[]>;
@@ -263,7 +264,7 @@ export async function fetchCloudUserSnapshot(session: CloudSession): Promise<Clo
 export async function syncCloudUserSnapshot(
   session: CloudSession,
   payload: CloudSyncPayload
-): Promise<boolean> {
+): Promise&lt;boolean&gt; {
   if (!isSupabaseConfigured() || !session.accessToken || !session.userId) return false;
 
   let activeSess = session;
@@ -321,6 +322,7 @@ export async function syncCloudUserSnapshot(
       completed_learn_ids: payload.completed_learn_ids || [],
       mastered_module_ids: payload.mastered_module_ids || [],
       frame_equip_history: payload.frame_equip_history || [],
+      revealed_badge_ids: payload.revealed_badge_ids || [],
     };
 
     let progressRes = await fetch(`${SUPABASE_URL}/rest/v1/funcel_progress?on_conflict=user_id`, {
