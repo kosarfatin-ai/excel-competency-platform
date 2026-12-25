@@ -7476,7 +7476,7 @@ export default function PlatformAppPage() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="glass-card rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 space-y-4"
+            className="glass-card rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto overflow-x-hidden p-5 sm:p-6 space-y-4"
           >
             <div className="flex justify-between items-center">
               <div>
@@ -7518,19 +7518,66 @@ export default function PlatformAppPage() {
                     : rLow === "epic"
                       ? "brv-tier-epic"
                       : "brv-tier-base";
-              if (!isUnlocked || !revealActive) {
-                return <BadgeCardStage badge={selectedAch} isLocked={!isUnlocked} />;
-              }
+              const rarityCls = `brv-rarity-${rLow}`;
+              const shouldAnimate = isUnlocked && revealActive;
+              const particleAngles =
+                rLow === "mythical"
+                  ? [0, 36, 72, 108, 144, 180, 216, 252, 288, 324]
+                  : rLow === "legendary"
+                    ? [0, 45, 90, 135, 180, 225, 270, 315]
+                    : rLow === "epic"
+                      ? [0, 60, 120, 180, 240, 300]
+                      : [30, 90, 150, 210, 270, 330];
+
               return (
-                <div key={`${selectedAch.id}-${revealReplayKey}`} className={`brv-stage relative ${tierCls}`}>
-                  {rLow === "mythical" && <div className="brv-portal-ring" />}
-                  <div className="brv-shockwave" />
-                  <div className="brv-card relative rounded-3xl overflow-hidden">
-                    <BadgeCardStage badge={selectedAch} isLocked={false} />
-                    <div className="brv-sweep" />
+                <div
+                  key={shouldAnimate ? `${selectedAch.id}-${revealReplayKey}` : `${selectedAch.id}-rest`}
+                  className={`brv-stage ${tierCls} ${rarityCls} ${shouldAnimate ? "brv-animate" : ""}`}
+                >
+                  {/* 2. Badge Card — Strictly Centered Focal Point */}
+                  <div className="brv-card-slot">
+                    {isUnlocked && <div className="brv-ambient" />}
+                    {shouldAnimate && rLow === "mythical" && (
+                      <>
+                        <div className="brv-portal-ring" />
+                        <div className="brv-portal-ring-outer" />
+                      </>
+                    )}
+                    {shouldAnimate && <div className="brv-burst" />}
+                    {shouldAnimate && <div className="brv-shockwave" />}
+                    {shouldAnimate && (
+                      <div className="brv-particles" aria-hidden="true">
+                        {particleAngles.map((ang) => (
+                          <span
+                            key={ang}
+                            className="brv-particle"
+                            style={{ "--ang": `${ang}deg` } as React.CSSProperties}
+                          />
+                        ))}
+                      </div>
+                    )}
+                    <div className="brv-card relative rounded-3xl overflow-hidden">
+                      <BadgeCardStage badge={selectedAch} isLocked={!isUnlocked} />
+                      {shouldAnimate && <div className="brv-sweep" />}
+                    </div>
                   </div>
-                  <div className="brv-reveal-text text-center text-[11px] font-extrabold text-brand-light mt-2">
-                    ✨ {selectedAch.rarity} Badge Terungkap!
+
+                  {/* 3 & 4. Announcement + Badge Info — Strictly BELOW Card */}
+                  <div className="brv-info-stack">
+                    {shouldAnimate && (
+                      <div className="brv-reveal-text">
+                        {rLow === "mythical" ? "✦" : rLow === "legendary" ? "★" : "✨"} {selectedAch.rarity} Badge Terungkap!
+                      </div>
+                    )}
+                    <h4 className="text-base font-black text-slate-900 dark:text-white leading-snug mt-1">
+                      {lang === "ID" ? selectedAch.title : selectedAch.titleEn}
+                    </h4>
+                    <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                      {selectedAch.cat} · {selectedAch.rarity}
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-sm">
+                      {lang === "ID" ? selectedAch.desc : selectedAch.descEn}
+                    </p>
                   </div>
                 </div>
               );
