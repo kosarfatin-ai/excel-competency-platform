@@ -519,7 +519,7 @@ async function inflateRaw(data: Uint8Array): Promise<Uint8Array | null> {
 }
 
 /** Pure-JS OOXML (.xlsx) ZIP extractor reading workbook.xml, sharedStrings.xml, and worksheet XMLs. */
-export async function parseXlsxWorkbook(bytes: Uint8Array): Promise&lt;ParsedWorkbook&gt; {
+export async function parseXlsxWorkbook(bytes: Uint8Array): Promise<ParsedWorkbook> {
   const decoder = new TextDecoder("utf-8", { fatal: false });
   const entries: Record<string, Uint8Array> = {};
   const parseWarnings: string[] = [];
@@ -936,7 +936,7 @@ function buildBusinessImpact(taskLabel: string): string {
 }
 
 /** Main entry point: parses uploaded workbook bytes and returns a full AssessmentResult. */
-export async function assessSubmittedWorkbook(input: AssessmentInput): Promise&lt;AssessmentResult&gt; {
+export async function assessSubmittedWorkbook(input: AssessmentInput): Promise<AssessmentResult> {
   if (input.fileSizeBytes > 15 * 1024 * 1024) {
     return makeRejectedResult(input, "Ukuran file melebihi batas keamanan 15 MB.");
   }
