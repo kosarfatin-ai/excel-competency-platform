@@ -1857,7 +1857,7 @@ export const SCENARIO_ARCHETYPES: Record<string, ScenarioArchetype[]> = {
 };
 
 /** Functions available strictly by Excel version (no syntax, names only). */
-const VERSION_DISALLOWED_FUNCS: Record<string, Set&lt;string&gt;> = {
+const VERSION_DISALLOWED_FUNCS: Record<string, Set<string>> = {
   "Microsoft 365": new Set(),
   "Excel 2024 (Office LTSC 2024)": new Set(["GROUPBY", "PIVOTBY", "REGEXTEST", "REGEXEXTRACT", "REGEXREPLACE"]),
   "Excel 2021": new Set(["GROUPBY", "PIVOTBY", "REGEXTEST", "REGEXEXTRACT", "REGEXREPLACE", "TEXTSPLIT", "VSTACK", "HSTACK", "LAMBDA"]),
