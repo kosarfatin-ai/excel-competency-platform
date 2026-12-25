@@ -46,7 +46,7 @@ function createRng(seed: number): () => number {
   };
 }
 
-function pick<T>(rng: () => number, arr: readonly T[]): T {
+function pick&lt;T&gt;(rng: () => number, arr: readonly T[]): T {
   return arr[Math.floor(rng() * arr.length)];
 }
 
@@ -836,6 +836,387 @@ export function generateProjectPack(projectId: string, userSeedKey: string): Gen
         ]);
         return { columns: t.columns, previewRows: t.rows.slice(0, 15), csvFile: buildCsv(t.columns, t.rows) };
       })(),
+    };
+  }
+
+  if (projectId === "PRJ-INT-ACC-004") {
+    const comp = pick(rng, ["PT Cipta Karya Akuntansi", "PT Sentra Finansial", "PT Mitra Ledger Indonesia"]);
+    const stake = pick(rng, ["Rina Hartati", "Bagus Prakoso", "Siti Rahmawati"]);
+    const accounts: [string, string, string][] = [
+      ["1101", "Cash & Bank", "Asset"],
+      ["1201", "Accounts Receivable", "Asset"],
+      ["1301", "Inventory", "Asset"],
+      ["2101", "Accounts Payable", "Liability"],
+      ["4101", "Sales Revenue", "Revenue"],
+      ["5101", "Cost of Goods Sold", "Expense"],
+      ["6101", "Operating Expense", "Expense"],
+    ];
+    const depts = ["HQ", "Retail", "Operations", "Finance"];
+    const pairCount = randInt(rng, 48, 64); // 96-128 balanced journal lines (Debit === Credit!)
+    const columns = pick(rng, [
+      ["GL_ID", "Posting_Date", "Account_Code", "Account_Name", "Dept", "Debit_Rp", "Credit_Rp", "Ref_Doc"],
+      ["No_Jurnal", "Tgl_Post", "Kode_Akun", "Nama_Akun", "Divisi", "Debet_Rp", "Kredit_Rp", "Bukti_Ref"],
+    ]);
+    const rows: (string | number)[][] = [];
+    for (let i = 1; i <= pairCount; i++) {
+      const dt = randomDate(rng, 2026, 10, 12);
+      const dept = pick(rng, depts);
+      const amt = randInt(rng, 25, 450) * 100000;
+      const drAcc = pick(rng, accounts);
+      let crAcc = pick(rng, accounts);
+      while (crAcc[0] === drAcc[0]) crAcc = pick(rng, accounts);
+      const ref = `JV-${padNum(i, 4)}`;
+      rows.push([`${ref}-D`, dt, drAcc[0], drAcc[1], dept, amt, 0, ref]);
+      rows.push([`${ref}-C`, dt, crAcc[0], crAcc[1], dept, 0, amt, ref]);
+    }
+    const t = shuffleAndEnrichTable(rng, columns, rows, [
+      { header: "Account_Type", gen: (r) => pick(r, ["Asset", "Liability", "Revenue", "Expense"]) },
+      { header: "Currency", gen: () => "IDR" },
+    ]);
+    return {
+      seedCode,
+      problemVariantId: "acc-gl-balanced",
+      problemFocusTag: "Accounting & Trial Balance",
+      companyName: comp,
+      industry: "Accounting & Financial Reporting",
+      stakeholderName: stake,
+      stakeholderRole: "Accounting Manager",
+      storyTitle: `General Ledger & Trial Balance — ${comp}`,
+      storyBackground: `${stake} meminta pengecekan keseimbangan buku besar (Debit vs Kredit) dan rekap saldo per kode akun sebelum penutupan buku bulanan.`,
+      businessProblem: `Pastikan total Debit dan Kredit seimbang sempurna (selisih = 0), ringkas mutasi per akun, dan identifikasi akun beban terbesar untuk review manajemen.`,
+      kpiTargets: [
+        "Total Debit = Total Kredit (Selisih Rp0)",
+        "Ringkasan saldo mutasi per Account_Code / Nama_Akun",
+        "Identifikasi 2 akun dengan nilai transaksi terbesar",
+      ],
+      taskOverrides: {},
+      rowCount: t.rows.length,
+      columns: t.columns,
+      previewRows: t.rows.slice(0, 15),
+      csvFile: buildCsv(t.columns, t.rows),
+    };
+  }
+
+  if (projectId === "PRJ-INT-ARAP-005") {
+    const comp = pick(rng, ["PT Distribusi Niaga", "PT Prima Supply Chain", "PT Karya Mandiri Tbk"]);
+    const stake = pick(rng, ["Dewi Anggraini", "Fajar Nugroho", "Rika Puspita"]);
+    const rowCount = randInt(rng, 70, 95);
+    const columns = pick(rng, [
+      ["Invoice_ID", "Customer", "Segment", "Invoice_Date", "Due_Date", "Invoice_Rp", "Paid_Rp", "Days_Overdue", "Status"],
+      ["No_Invoice", "Pelanggan", "Segmen", "Tgl_Faktur", "Jatuh_Tempo", "Nilai_Tagihan", "Sudah_Bayar", "Hari_Lewat", "Status_AR"],
+    ]);
+    const rows: (string | number)[][] = [];
+    for (let i = 1; i <= rowCount; i++) {
+      const invAmt = randInt(rng, 5, 180) * 500000;
+      const st = pick(rng, ["Paid", "Paid", "Partial", "Open", "Overdue"]);
+      const paid = st === "Paid" ? invAmt : st === "Partial" ? Math.round(invAmt * (0.3 + rng() * 0.5)) : 0;
+      const dpd = st === "Paid" ? 0 : st === "Open" ? randInt(rng, 0, 10) : randInt(rng, 15, 120);
+      rows.push([`INV-${padNum(i, 4)}`, pick(rng, ["PT Alpha", "CV Sinar", "PT Jaya", "PT Merdeka", "CV Sentosa", "PT Bintang"]), pick(rng, ["Enterprise", "SME", "Retail"]), randomDate(rng, 2026, 7, 11), randomDate(rng, 2026, 8, 12), invAmt, paid, dpd, st]);
+    }
+    const t = shuffleAndEnrichTable(rng, columns, rows, [
+      { header: "Collector", gen: (r) => pick(r, ["Andi", "Sari", "Hendra", "Laras"]) },
+      { header: "Payment_Term", gen: (r) => pick(r, ["NET-14", "NET-30", "NET-45"]) },
+    ]);
+    return {
+      seedCode,
+      problemVariantId: "arap-aging",
+      problemFocusTag: "AR Aging & Collection",
+      companyName: comp,
+      industry: "Accounts Receivable & Payable",
+      stakeholderName: stake,
+      stakeholderRole: "Credit Control Lead",
+      storyTitle: `AR Aging & Collection Monitoring — ${comp}`,
+      storyBackground: `Tim penagihan ${comp} perlu memetakan sisa piutang berdasarkan bucket umur tagihan (0–30, 31–60, 61–90, >90 hari).`,
+      businessProblem: `Hitung sisa piutang tiap invoice, kelompokkan ke bucket aging, dan tentukan prioritas penagihan bagi customer bernilai tinggi yang melewati jatuh tempo.`,
+      kpiTargets: [
+        "Hitung Sisa Piutang (Outstanding) per invoice",
+        "Kelompokkan Days_Overdue ke bucket aging standar",
+        "Rekap total piutang overdue per segmen",
+      ],
+      taskOverrides: {},
+      rowCount: t.rows.length,
+      columns: t.columns,
+      previewRows: t.rows.slice(0, 15),
+      csvFile: buildCsv(t.columns, t.rows),
+    };
+  }
+
+  if (projectId === "PRJ-INT-PROC-006") {
+    const comp = pick(rng, ["PT Indoparts Manufacturing", "PT Graha Logistik", "PT Teknologi Nusantara"]);
+    const stake = pick(rng, ["Yoga Pratama", "Maya Kusuma", "Arman Wijaya"]);
+    const rowCount = randInt(rng, 85, 115);
+    const columns = pick(rng, [
+      ["PO_ID", "Order_Date", "Supplier", "Category", "Qty", "Unit_Price", "Total_Spend", "Lead_Time_Days", "OnTime_Flag"],
+      ["No_PO", "Tgl_PO", "Vendor", "Kategori", "Jumlah", "Harga_Unit", "Total_Belanja", "Durasi_Kirim", "Status_SLA"],
+    ]);
+    const rows: (string | number)[][] = [];
+    for (let i = 1; i <= rowCount; i++) {
+      const qty = randInt(rng, 5, 120);
+      const price = randInt(rng, 15, 250) * 10000;
+      const lt = randInt(rng, 2, 28);
+      rows.push([`PO-${padNum(i, 4)}`, randomDate(rng, 2026, 8, 12), pick(rng, ["PT Baja Utama", "CV Maju Teknik", "PT Sinar Kemas", "PT Indo Chemical", "PT Karya Listrik"]), pick(rng, ["Raw Material", "Packaging", "IT Hardware", "Maintenance"]), qty, price, qty * price, lt, lt <= 14 ? "On Time" : "Late"]);
+    }
+    const t = shuffleAndEnrichTable(rng, columns, rows, [
+      { header: "Buyer", gen: (r) => pick(r, ["Budi", "Citra", "Raka", "Putri"]) },
+      { header: "Contract_Flag", gen: (r) => pick(r, ["Contract", "Spot Buy"]) },
+    ]);
+    return {
+      seedCode,
+      problemVariantId: "procurement-spend",
+      problemFocusTag: "Procurement & Vendor SLA",
+      companyName: comp,
+      industry: "Procurement",
+      stakeholderName: stake,
+      stakeholderRole: "Procurement Manager",
+      storyTitle: `PO Spend & Supplier SLA Review — ${comp}`,
+      storyBackground: `Tim Procurement ${comp} melakukan evaluasi tahunan terhadap vendor utama berdasarkan total belanja dan ketepatan waktu pengiriman (SLA ≤ 14 hari).`,
+      businessProblem: `Hitung total spend dan tingkat ketepatan waktu (On-Time Delivery %) tiap vendor untuk menentukan pemasok yang perlu dinegosiasi ulang.`,
+      kpiTargets: [
+        "Total belanja (Total_Spend) per vendor & kategori",
+        "Persentase On-Time Delivery per supplier",
+        "Identifikasi vendor berisiko (spend tinggi & SLA rendah)",
+      ],
+      taskOverrides: {},
+      rowCount: t.rows.length,
+      columns: t.columns,
+      previewRows: t.rows.slice(0, 15),
+      csvFile: buildCsv(t.columns, t.rows),
+    };
+  }
+
+  if (projectId === "PRJ-INT-MKT-007") {
+    const comp = pick(rng, ["NusaStore Official", "Kirana Beauty Lab", "UrbanWear ID"]);
+    const stake = pick(rng, ["Tari Melati", "Kevin Wijaya", "Nadia Safira"]);
+    const rowCount = randInt(rng, 110, 140);
+    const columns = pick(rng, [
+      ["Order_ID", "Channel", "Campaign", "SKU_Group", "Gross_Sales", "Discount_Rp", "Return_Rp", "Ad_Spend", "Status"],
+      ["No_Order", "Marketplace", "Kampanye", "Grup_SKU", "Omset_Kotor", "Diskon_Rp", "Retur_Rp", "Biaya_Iklan", "Status_Order"],
+    ]);
+    const rows: (string | number)[][] = [];
+    for (let i = 1; i <= rowCount; i++) {
+      const gross = randInt(rng, 12, 180) * 10000;
+      const disc = Math.round(gross * pick(rng, [0, 0.05, 0.1, 0.15]));
+      const st = pick(rng, ["Completed", "Completed", "Completed", "Returned"]);
+      const ret = st === "Returned" ? gross - disc : 0;
+      const ad = randInt(rng, 2, 22) * 10000;
+      rows.push([`MKT-${padNum(i, 4)}`, pick(rng, ["Shopee", "Tokopedia", "TikTok Shop", "Web Store"]), pick(rng, ["Payday", "12.12", "Flash Sale", "Organic"]), pick(rng, ["Skincare", "Apparel", "Bundle", "Accessory"]), gross, disc, ret, ad, st]);
+    }
+    const t = shuffleAndEnrichTable(rng, columns, rows, [
+      { header: "Region_Buyer", gen: (r) => pick(r, ["Jabodetabek", "Jawa", "Sumatera", "Sulawesi"]) },
+      { header: "Voucher_Tier", gen: (r) => pick(r, ["Bronze", "Silver", "Gold"]) },
+    ]);
+    return {
+      seedCode,
+      problemVariantId: "marketplace-roi",
+      problemFocusTag: "Marketplace Returns & ROI",
+      companyName: comp,
+      industry: "E-Commerce & Marketplace",
+      stakeholderName: stake,
+      stakeholderRole: "E-Commerce Growth Lead",
+      storyTitle: `Marketplace Returns & Campaign ROI — ${comp}`,
+      storyBackground: `Tim Growth ${comp} ingin menilai efektivitas kampanye iklan di tiap marketplace setelah dikurangi diskon dan retur pelanggan.`,
+      businessProblem: `Hitung Net Sales, Return Rate %, dan ROAS per channel/kampanye agar anggaran promosi berikutnya difokuskan pada channel paling menguntungkan.`,
+      kpiTargets: [
+        "Net Sales = Gross_Sales - Discount_Rp - Return_Rp",
+        "Return Rate % per marketplace",
+        "ROAS = Net Sales / Ad_Spend per kampanye",
+      ],
+      taskOverrides: {},
+      rowCount: t.rows.length,
+      columns: t.columns,
+      previewRows: t.rows.slice(0, 15),
+      csvFile: buildCsv(t.columns, t.rows),
+    };
+  }
+
+  if (projectId === "PRJ-ADV-FIN-004") {
+    const comp = pick(rng, ["PT Nusantara Holding", "PT Surya Kapital Tbk", "PT Garuda Industri"]);
+    const stake = pick(rng, ["Hendra Gunawan", "Larasati Putri", "Bima Santoso"]);
+    const accRows: [string, string, string, number][] = [
+      ["1101", "Cash & Equivalents", "Balance Sheet", 450000000],
+      ["1201", "Accounts Receivable", "Balance Sheet", 280000000],
+      ["1301", "Inventory", "Balance Sheet", 320000000],
+      ["1501", "Fixed Assets", "Balance Sheet", 950000000],
+      ["2101", "Accounts Payable", "Balance Sheet", 210000000],
+      ["2201", "Accrued Expense", "Balance Sheet", 65000000],
+      ["3101", "Paid-In Capital", "Balance Sheet", 1200000000],
+      ["3201", "Retained Earnings", "Balance Sheet", 525000000],
+      ["4101", "Product Revenue", "Income Statement", 840000000],
+      ["4201", "Service Revenue", "Income Statement", 260000000],
+      ["5101", "COGS", "Income Statement", 520000000],
+      ["6101", "Salary Expense", "Income Statement", 185000000],
+      ["6201", "Marketing Expense", "Income Statement", 92000000],
+      ["6301", "Depreciation Expense", "Income Statement", 48000000],
+    ];
+    const columns = ["Account_Code", "Account_Name", "Statement_Group", "Opening_Bal", "Adj_Debit", "Adj_Credit", "Audit_Status"];
+    const adjPool = [15000000, 22000000, 12000000, 35000000];
+    const rows: (string | number)[][] = accRows.map(([code, name, grp, openBal], idx) => {
+      const dr = idx === 1 || idx === 10 ? adjPool[0] : idx === 13 ? adjPool[1] : 0;
+      const cr = idx === 8 || idx === 5 ? adjPool[0] : idx === 3 ? adjPool[1] : 0;
+      return [code, name, grp, openBal, dr, cr, dr === 0 && cr === 0 ? "Reviewed" : "Adjustment"];
+    });
+    const t = shuffleAndEnrichTable(rng, columns, rows, [
+      { header: "Owner_PIC", gen: (r) => pick(r, ["Rina", "Bagus", "Siti", "Dimas"]) },
+      { header: "Close_Day", gen: (r) => `WD+${randInt(r, 1, 5)}` },
+    ]);
+    return {
+      seedCode,
+      problemVariantId: "month-end-close",
+      problemFocusTag: "Month-End Close & Reconciliation",
+      companyName: comp,
+      industry: "Accounting & Financial Reporting",
+      stakeholderName: stake,
+      stakeholderRole: "VP Finance & Controller",
+      storyTitle: `Month-End Close & 3-Statement Check — ${comp}`,
+      storyBackground: `Proses tutup buku akhir bulan ${comp} membutuhkan rekonsiliasi saldo awal, jurnal penyesuaian (Debit = Kredit), serta ringkasan Laba Rugi dan Neraca.`,
+      businessProblem: `Pastikan jurnal penyesuaian seimbang sempurna (Total Adj_Debit = Total Adj_Credit), hitung Ending Balance setiap akun, dan susun ringkasan Net Income serta tie-out Neraca.`,
+      kpiTargets: [
+        "Total Adj_Debit = Total Adj_Credit (balanced check)",
+        "Ending Balance seluruh akun Laba Rugi & Neraca",
+        "Hitung Net Income & konfirmasi Assets = Liabilities + Equity",
+      ],
+      taskOverrides: {},
+      rowCount: t.rows.length,
+      columns: t.columns,
+      previewRows: t.rows.slice(0, 15),
+      csvFile: buildCsv(t.columns, t.rows),
+    };
+  }
+
+  if (projectId === "PRJ-ADV-BANK-005") {
+    const comp = pick(rng, ["Bank Nusantara Digital", "Bank Prima Karya", "Bank Sentra Mandiri"]);
+    const stake = pick(rng, ["Reza Mahardika", "Intan Permata", "Surya Pratama"]);
+    const rowCount = randInt(rng, 130, 165);
+    const columns = pick(rng, [
+      ["Loan_ID", "Segment", "Region", "Disbursed_Rp", "Outstanding_Rp", "Interest_Rate", "DPD_Days", "Collateral_Rp", "Rating"],
+      ["No_Pinjaman", "Segmen", "Wilayah", "Plafon_Rp", "Baki_Debet_Rp", "Bunga_Pct", "Hari_Tunggak", "Agunan_Rp", "Kolektibilitas"],
+    ]);
+    const rows: (string | number)[][] = [];
+    for (let i = 1; i <= rowCount; i++) {
+      const disb = randInt(rng, 5, 120) * 10000000;
+      const out = Math.round(disb * (0.35 + rng() * 0.6));
+      const dpd = pick(rng, [0, 0, 0, 12, 34, 65, 95, 140]);
+      const col = dpd === 0 ? "Col-1" : dpd <= 30 ? "Col-2" : dpd <= 90 ? "Col-3" : "Col-4/NPL";
+      const rate = Number((0.08 + rng() * 0.08).toFixed(4));
+      rows.push([`LN-${padNum(i, 4)}`, pick(rng, ["Corporate", "Commercial", "SME", "Consumer"]), pick(rng, ["Jabodetabek", "Jawa Barat", "Jawa Timur", "Sumatera"]), disb, out, rate, dpd, Math.round(out * (0.9 + rng() * 0.5)), col]);
+    }
+    const t = shuffleAndEnrichTable(rng, columns, rows, [
+      { header: "RM_Owner", gen: (r) => pick(r, ["Arif", "Nadia", "Bima", "Dina"]) },
+      { header: "Product_Code", gen: (r) => pick(r, ["KMK", "KI", "KPR", "KUR"]) },
+    ]);
+    return {
+      seedCode,
+      problemVariantId: "bank-loan-risk",
+      problemFocusTag: "Credit Risk & NPL Ratio",
+      companyName: comp,
+      industry: "Banking & Financial Services",
+      stakeholderName: stake,
+      stakeholderRole: "Head of Credit Risk",
+      storyTitle: `Loan Portfolio & Delinquency Risk — ${comp}`,
+      storyBackground: `Komite Risiko ${comp} memantau eksposur kredit bermasalah (NPL > 90 hari) dan rasio kecukupan agunan lintas segmen.`,
+      businessProblem: `Hitung NPL Ratio per segmen/wilayah, rasio Coverage Agunan (Collateral / Outstanding), dan susun estimasi pencadangan risiko (CKPN) berbasis bucket DPD.`,
+      kpiTargets: [
+        "NPL Ratio = Outstanding (DPD > 90) / Total Outstanding",
+        "Collateral Coverage Ratio per segmen",
+        "Estimasi CKPN & rekomendasi mitigasi risiko",
+      ],
+      taskOverrides: {},
+      rowCount: t.rows.length,
+      columns: t.columns,
+      previewRows: t.rows.slice(0, 15),
+      csvFile: buildCsv(t.columns, t.rows),
+    };
+  }
+
+  if (projectId === "PRJ-ADV-MFG-006") {
+    const comp = pick(rng, ["PT Presisi Manufaktur", "PT Karya Logam Jaya", "PT Nusantara Packaging"]);
+    const stake = pick(rng, ["Agung Setiawan", "Fitri Handayani", "Dodi Hermawan"]);
+    const rowCount = randInt(rng, 55, 80);
+    const columns = pick(rng, [
+      ["Batch_ID", "Line", "Product", "Std_Qty_Kg", "Actual_Qty_Kg", "Std_Rate_Rp", "Actual_Rate_Rp", "Good_Units", "Scrap_Units"],
+      ["Kode_Batch", "Lini_Prod", "Produk", "Qty_Standar", "Qty_Aktual", "Tarif_Standar", "Tarif_Aktual", "Unit_Bagus", "Unit_Reject"],
+    ]);
+    const rows: (string | number)[][] = [];
+    for (let i = 1; i <= rowCount; i++) {
+      const sq = randInt(rng, 200, 800);
+      const aq = sq + randInt(rng, -25, 65);
+      const sr = randInt(rng, 18, 65) * 1000;
+      const ar = sr + randInt(rng, -2, 6) * 1000;
+      const good = randInt(rng, 400, 1500);
+      const scrap = randInt(rng, 5, 85);
+      rows.push([`BCH-${padNum(i, 3)}`, pick(rng, ["Line-A", "Line-B", "Line-C"]), pick(rng, ["Panel-X", "Housing-M", "Valve-Pro", "Cap-200"]), sq, aq, sr, ar, good, scrap]);
+    }
+    const t = shuffleAndEnrichTable(rng, columns, rows, [
+      { header: "Shift", gen: (r) => pick(r, ["Shift-1", "Shift-2", "Shift-3"]) },
+      { header: "Plant", gen: (r) => pick(r, ["Bekasi", "Karawang", "Sidoarjo"]) },
+    ]);
+    return {
+      seedCode,
+      problemVariantId: "mfg-cost-variance",
+      problemFocusTag: "COGS & Material Variance",
+      companyName: comp,
+      industry: "Manufacturing",
+      stakeholderName: stake,
+      stakeholderRole: "Plant Controller",
+      storyTitle: `Production Costing & Material Variance — ${comp}`,
+      storyBackground: `Pabrik ${comp} mendapati kenaikan biaya bahan baku per unit pada beberapa lini produksi.`,
+      businessProblem: `Hitung Material Usage Variance ((Actual_Qty - Std_Qty) × Std_Rate), Material Price Variance ((Actual_Rate - Std_Rate) × Actual_Qty), dan Scrap Rate % tiap lini.`,
+      kpiTargets: [
+        "Material Usage & Price Variance per batch/lini",
+        "Yield % & Scrap Rate % per produk",
+        "Identifikasi lini penyumbang varians biaya terbesar",
+      ],
+      taskOverrides: {},
+      rowCount: t.rows.length,
+      columns: t.columns,
+      previewRows: t.rows.slice(0, 15),
+      csvFile: buildCsv(t.columns, t.rows),
+    };
+  }
+
+  if (projectId === "PRJ-ADV-HOSP-007") {
+    const comp = pick(rng, ["Santara Hotels Group", "Loka Resort Collection", "Araya Hospitality"]);
+    const stake = pick(rng, ["Melisa Tan", "Ardiansyah Putra", "Clara Wibowo"]);
+    const rowCount = randInt(rng, 85, 115);
+    const columns = pick(rng, [
+      ["Stay_Date", "Property", "Room_Type", "Channel", "Rooms_Avail", "Rooms_Sold", "Room_Rev_Rp", "FB_Rev_Rp", "Cost_Rp"],
+      ["Tgl_Inap", "Properti", "Tipe_Kamar", "Kanal", "Kamar_Tersedia", "Kamar_Terjual", "Rev_Kamar_Rp", "Rev_FB_Rp", "Biaya_Ops_Rp"],
+    ]);
+    const rows: (string | number)[][] = [];
+    for (let i = 1; i <= rowCount; i++) {
+      const avail = pick(rng, [20, 30, 40, 50]);
+      const sold = randInt(rng, Math.floor(avail * 0.45), avail);
+      const adr = randInt(rng, 55, 195) * 10000;
+      const roomRev = sold * adr;
+      const fbRev = Math.round(roomRev * (0.12 + rng() * 0.25));
+      const cost = Math.round((roomRev + fbRev) * (0.38 + rng() * 0.18));
+      rows.push([randomDate(rng, 2026, 9, 12), pick(rng, ["Jakarta Pusat", "Bali Ubud", "Bandung Dago", "Yogyakarta"]), pick(rng, ["Deluxe", "Suite", "Premier", "Family"]), pick(rng, ["Direct", "OTA-Traveloka", "OTA-Agoda", "Corporate"]), avail, sold, roomRev, fbRev, cost]);
+    }
+    const t = shuffleAndEnrichTable(rng, columns, rows, [
+      { header: "Day_Type", gen: (r) => pick(r, ["Weekday", "Weekend", "Holiday"]) },
+      { header: "Meal_Plan", gen: (r) => pick(r, ["Room Only", "Breakfast", "Half Board"]) },
+    ]);
+    return {
+      seedCode,
+      problemVariantId: "hotel-revpar",
+      problemFocusTag: "Hospitality ADR & RevPAR",
+      companyName: comp,
+      industry: "Hospitality",
+      stakeholderName: stake,
+      stakeholderRole: "Director of Revenue Management",
+      storyTitle: `Hotel Revenue, ADR & RevPAR — ${comp}`,
+      storyBackground: `Manajemen ${comp} mengevaluasi kinerja okupansi, tarif harian rata-rata (ADR), dan RevPAR lintas properti dan kanal pemesanan.`,
+      businessProblem: `Hitung Occupancy %, ADR (Room_Rev / Rooms_Sold), RevPAR (Room_Rev / Rooms_Avail), serta margin kontribusi total (Room + F&B - Cost) per properti.`,
+      kpiTargets: [
+        "Occupancy %, ADR, dan RevPAR per properti",
+        "Perbandingan kontribusi Direct vs OTA",
+        "Rekomendasi strategi harga & alokasi kanal",
+      ],
+      taskOverrides: {},
+      rowCount: t.rows.length,
+      columns: t.columns,
+      previewRows: t.rows.slice(0, 15),
+      csvFile: buildCsv(t.columns, t.rows),
     };
   }
 
