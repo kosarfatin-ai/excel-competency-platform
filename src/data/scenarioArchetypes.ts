@@ -1857,7 +1857,7 @@ export const SCENARIO_ARCHETYPES: Record<string, ScenarioArchetype[]> = {
 };
 
 /** Functions available strictly by Excel version (no syntax, names only). */
-const VERSION_DISALLOWED_FUNCS: Record<string, Set<string>> = {
+const VERSION_DISALLOWED_FUNCS: Record<string, Set&lt;string&gt;> = {
   "Microsoft 365": new Set(),
   "Excel 2024 (Office LTSC 2024)": new Set(["GROUPBY", "PIVOTBY", "REGEXTEST", "REGEXEXTRACT", "REGEXREPLACE"]),
   "Excel 2021": new Set(["GROUPBY", "PIVOTBY", "REGEXTEST", "REGEXEXTRACT", "REGEXREPLACE", "TEXTSPLIT", "VSTACK", "HSTACK", "LAMBDA"]),
@@ -1879,7 +1879,7 @@ const FUNC_FALLBACKS: Record<string, string[]> = {
 export function filterCompatibleFunctionHints(hints: string[], excelVer: string = "Microsoft 365"): string[] {
   const blocked = VERSION_DISALLOWED_FUNCS[excelVer] || VERSION_DISALLOWED_FUNCS["Microsoft 365"];
   const out: string[] = [];
-  const seen = new Set<string>();
+  const seen = new Set&lt;string&gt;();
   const add = (fn: string) => {
     const u = fn.toUpperCase();
     if (!seen.has(u) && !blocked.has(u)) {
@@ -1914,4 +1914,96 @@ export function selectScenarioArchetype(
 
 export function getArchetypeCount(projectId: string): number {
   return (SCENARIO_ARCHETYPES[projectId] || []).length;
+}
+
+/** Concise mathematical/business concept hints (displayed as Excel red-flag comments on task headers). */
+export const PROJECT_CONCEPT_HINTS: Record<string, Record<string, string>> = {
+  "PRJ-INT-RETAIL-001": {
+    "t1": "Konsep Pencocokan Data:\nAmbil Harga Jual & Biaya Satuan dari tabel master berdasarkan kode SKU yang sama.",
+    "t2": "Rumus Keuangan Dasar:\n• Revenue = Jumlah Unit × Harga Jual\n• COGS = Jumlah Unit × Biaya Satuan\n• Gross Profit = Revenue − COGS",
+    "t3": "Konsep Rekap Wilayah:\nJumlahkan omset atau hitung banyaknya transaksi khusus untuk baris yang termasuk wilayah tersebut.",
+    "t4": "Konsep Segmentasi:\nBandingkan nilai transaksi terhadap ambang batas High Value (≥ Rp3.000.000)."
+  },
+  "PRJ-INT-HR-002": {
+    "t1": "Konsep Standarisasi Teks:\nHilangkan spasi berlebih di awal/akhir dan seragamkan huruf kapital nama divisi.",
+    "t2": "Konsep Frekuensi:\nHitung jumlah catatan per kombinasi divisi dan status kehadiran (Hadir / Izin / Telat).",
+    "t3": "Konsep Aturan Logika:\nTentukan status potongan atau lembur berdasarkan kondisi keterlambatan atau jumlah jam lembur.",
+    "t4": "Rumus Kontrol Anggaran:\nSelisih Anggaran = Total Jam Lembur Aktual − Batas Jam Lembur Anggaran."
+  },
+  "PRJ-INT-INV-003": {
+    "t1": "Konsep Referensi SKU:\nTarik nilai Safety Stock dan Lead Time dari tabel master sesuai kode SKU.",
+    "t2": "Rumus Saldo Stok:\nStok Akhir = Stok Awal + Barang Masuk − Barang Keluar.",
+    "t3": "Konsep Peringatan Dini:\nJika Stok Akhir ≤ Safety Stock → Reorder Now; selain itu → Aman.",
+    "t4": "Konsep Pemantauan Kritis:\nTandai item berstatus Reorder Now atau dengan selisih (Stok Akhir − Safety Stock) ≤ 0."
+  },
+  "PRJ-ADV-FREIGHT-001": {
+    "t1": "Konsep Pencocokan Dua Arah:\nCari tarif pengiriman berdasarkan perpotongan Kota Asal (baris) dan Kota Tujuan (kolom).",
+    "t2": "Konsep Pola Teks:\nCek apakah kode layanan mengandung kata kunci EXP, COLD, atau STD.",
+    "t3": "Rumus Keterlambatan SLA:\nSelisih Hari = Waktu Tiba Aktual − Target SLA. Jika melewati batas kritis, kenakan penalti.",
+    "t4": "Rumus Margin Pengiriman:\nMargin = Pendapatan Pengiriman − (Tarif/Biaya + Penalti SLA)."
+  },
+  "PRJ-ADV-SAAS-002": {
+    "t1": "Konsep Pergerakan MRR:\n• Baru: MRR Lalu = 0 & MRR Kini > 0\n• Churn: MRR Kini = 0 & MRR Lalu > 0\n• Expansion: MRR Kini > MRR Lalu\n• Contraction: MRR Kini < MRR Lalu",
+    "t2": "Rumus Agregasi MRR:\nNet MRR Movement = New + Expansion − Contraction − Churn.",
+    "t3": "Rumus Retensi & ARPU:\n• Churn Rate = Churned MRR ÷ MRR Awal Periode\n• ARPU = Total MRR ÷ Jumlah Akun Berbayar Aktif",
+    "t4": "Konsep Cohort:\nPersentase Retensi = Nilai/Akun Bertahan di Bulan ke-n ÷ Nilai/Akun Awal Cohort."
+  },
+  "PRJ-ADV-BUDGET-003": {
+    "t1": "Konsep Pemetaan Akun:\nHubungkan Kode Akun GL ke Departemen terkait dari tabel referensi.",
+    "t2": "Rumus Varians:\n• Variance (Rp) = Actual − Budget\n• Variance (%) = (Actual − Budget) ÷ Budget",
+    "t3": "Logika Favorable vs Unfavorable:\n• Revenue: Actual ≥ Budget → Favorable\n• Cost: Actual ≤ Budget → Favorable",
+    "t4": "Konsep Deviasi Material:\nSorot akun dengan nilai mutlak Variance (%) > 10%."
+  },
+  "PRJ-INT-ACC-004": {
+    "t1": "Konsep Keseimbangan Jurnal:\nSelisih Kontrol = Total Debit − Total Credit (harus sama dengan 0).",
+    "t2": "Konsep Mutasi Akun:\nJumlahkan kolom Debit dan kolom Credit secara terpisah untuk masing-masing Kode Akun.",
+    "t3": "Rumus Saldo Normal Akun:\n• Aset & Beban: Debit − Credit\n• Liabilitas, Ekuitas & Pendapatan: Credit − Debit",
+    "t4": "Konsep Kontrol Neraca Saldo:\nStatus Balanced jika |Total Debit − Total Credit| = 0; selain itu Out of Balance."
+  },
+  "PRJ-INT-ARAP-005": {
+    "t1": "Rumus Keterlambatan:\nDays Overdue = MAX(0, Tanggal Cut-Off − Tanggal Jatuh Tempo).",
+    "t2": "Konsep Bucket Aging:\n• ≤ 0 hari: Current\n• 1–30 hari: 1–30\n• 31–60 hari: 31–60\n• > 60 hari: >60",
+    "t3": "Rumus Sisa Piutang:\nOutstanding = Nilai Tagihan − Jumlah Sudah Dibayar. Jumlahkan per bucket aging.",
+    "t4": "Konsep Prioritas Penagihan:\nTandai Prioritas apabila Days Overdue > 60 hari DAN Outstanding bernilai material."
+  },
+  "PRJ-INT-PROC-006": {
+    "t1": "Konsep Rekap Belanja:\nJumlahkan seluruh Nilai PO berdasarkan Kategori Barang atau Nama Supplier.",
+    "t2": "Rumus Price Variance:\nPrice Variance = Harga Realisasi − Harga Kontrak Acuan (positif berarti lebih mahal).",
+    "t3": "Konsep Ketepatan Kirim:\nJika Delay Days ≤ 0 → On-Time; jika > 0 → Late.",
+    "t4": "Rumus On-Time Delivery (OTD):\nOTD (%) = Jumlah PO On-Time ÷ Total PO."
+  },
+  "PRJ-INT-MKT-007": {
+    "t1": "Rumus Net Revenue:\nNet Revenue = Gross Sales − Diskon/Voucher − Retur/Biaya Komisi.",
+    "t2": "Konsep Beban Platform:\nTotal Komisi Channel = Jumlah seluruh biaya fee pada platform terkait.",
+    "t3": "Rumus Contribution Margin:\nContribution Margin (%) = Profit Bersih (Net Revenue − Fee/Biaya) ÷ Gross Sales.",
+    "t4": "Konsep Profitabilitas Channel:\nJumlahkan seluruh profit bersih per platform marketplace untuk membandingkan kinerja."
+  },
+  "PRJ-ADV-FIN-004": {
+    "t1": "Konsep Keseimbangan Penyesuaian:\nSelisih Penyesuaian = Total Adj_Debit − Total Adj_Credit (wajib 0).",
+    "t2": "Rumus Adjusted Balance:\n• Assets & Expense: Opening + Adj_Debit − Adj_Credit\n• Liabilities, Equity & Revenue: Opening + Adj_Credit − Adj_Debit",
+    "t3": "Konsep Subtotal Laporan:\nJumlahkan Adjusted Balance per kelompok (Assets, Liabilities, Equity, Revenue, Expense).",
+    "t4": "Konsep Status Audit:\nJika Adj_Debit = 0 DAN Adj_Credit = 0 → Reviewed; selain itu → Adjustment."
+  },
+  "PRJ-ADV-BANK-005": {
+    "t1": "Aturan Kolektibilitas (DPD):\n• 0 hari: Kol 1\n• 1–30: Kol 2\n• 31–90: Kol 3\n• 91–120: Kol 4\n• >120: Kol 5",
+    "t2": "Rumus NPL Ratio:\nNPL (%) = Total Outstanding (Kol 3 + Kol 4 + Kol 5) ÷ Total Outstanding Portofolio.",
+    "t3": "Rumus CKPN / Provision:\nProvision = Outstanding × Bobot Risiko (Kol1 1%, Kol2 5%, Kol3 15%, Kol4 50%, Kol5 100%).",
+    "t4": "Konsep Konsentrasi Risiko:\nJumlahkan Outstanding kredit bermasalah berdasarkan segmen (misal SME dengan DPD > 90)."
+  },
+  "PRJ-ADV-MFG-006": {
+    "t1": "Rumus Biaya Standar Total:\nTotal Standard Cost = Σ (Standard Qty × Standard Unit Cost).",
+    "t2": "Rumus Material Usage Variance:\nMUV = (Actual Qty − Standard Qty) × Standard Unit Cost (positif = boros/unfavorable).",
+    "t3": "Rumus Yield Efficiency:\nYield Efficiency (%) = Standard Qty ÷ Actual Qty (amankan jika Actual Qty = 0).",
+    "t4": "Konsep Kontrol Limbah:\nBatas toleransi 3%: jika Actual Qty > Standard Qty × 1,03 → Check Waste."
+  },
+  "PRJ-ADV-HOSP-007": {
+    "t1": "Rumus Occupancy Rate:\nOccupancy (%) = Jumlah Kamar Terjual ÷ Jumlah Kamar Tersedia.",
+    "t2": "Rumus ADR (Average Daily Rate):\nADR = Pendapatan Kamar ÷ Jumlah Kamar Terjual.",
+    "t3": "Rumus RevPAR:\nRevPAR = Pendapatan Kamar ÷ Jumlah Kamar Tersedia (setara Occupancy × ADR).",
+    "t4": "Konsep Rata-Rata Tipe Kamar:\nHitung rata-rata pendapatan harian khusus untuk tipe kamar yang diminta (misal Suite)."
+  }
+};
+
+export function getTaskConceptHint(projectId: string, taskId: string): string {
+  return PROJECT_CONCEPT_HINTS[projectId]?.[taskId] || "";
 }
