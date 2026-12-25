@@ -18,6 +18,7 @@ import {
   type FormulaDiagnosis,
 } from "@/data/learnExercises";
 import { generateProjectPack } from "@/data/projectGenerator";
+import { getTaskConceptHint } from "@/data/scenarioArchetypes";
 import {
   consumeOAuthSession,
   fetchCloudLeaderboard,
@@ -2499,7 +2500,7 @@ function buildStyledExcelWorkbook(opts: {
   sheetName: string;
   headers: string[];
   rows: (string | number)[][];
-  tasks: { id: string; label: string; prompt: string; colLabel: string; targetType: "row" | "kpi"; weight: number }[];
+  tasks: { id: string; label: string; prompt: string; colLabel: string; targetType: "row" | "kpi"; weight: number; conceptHint?: string }[];
   projectTitle: string;
   includeRefSheet?: boolean;
   excelVer?: string;
@@ -2544,7 +2545,7 @@ function buildStyledExcelWorkbook(opts: {
   rowTasks.forEach((t) => colsXml.push(`<Column ss:Width="${Math.max(125, Math.min(200, t.colLabel.length * 9 + 42))}"/>`));
   if (kpiTasks.length > 0) {
     colsXml.push(`<Column ss:Width="28"/>`);
-    colsXml.push(`<Column ss:Width="220"/>`);
+    colsXml.push(`<Column ss:Width="290"/>`);
     colsXml.push(`<Column ss:Width="150"/>`);
   }
 
@@ -2552,9 +2553,14 @@ function buildStyledExcelWorkbook(opts: {
   headers.forEach((h) => {
     headerCells.push(`<Cell ss:StyleID="sRawHeader"><Data ss:Type="String">${xmlEscExcel(h)}</Data></Cell>`);
   });
+  const excelCommentXml = (hint?: string) => {
+    if (!hint || !hint.trim()) return "";
+    const safe = xmlEscExcel(hint).replace(/\n/g, "&#10;");
+    return `<Comment ss:Author="FUNCEL Hint"><ss:Data xmlns="http://www.w3.org/TR/REC-html40"><Font>${safe}</Font></ss:Data></Comment>`;
+  };
   rowTasks.forEach((t, idx) => {
     const style = idx % 3 === 0 ? "sTargetHeadIndigo" : idx % 3 === 1 ? "sTargetHeadEmerald" : "sTargetHeadAmber";
-    headerCells.push(`<Cell ss:StyleID="${style}"><Data ss:Type="String">[${t.id.toUpperCase()}] ${xmlEscExcel(t.colLabel)}</Data></Cell>`);
+    headerCells.push(`<Cell ss:StyleID="${style}"><Data ss:Type="String">[${t.id.toUpperCase()}] ${xmlEscExcel(t.colLabel)}</Data>${excelCommentXml(t.conceptHint)}</Cell>`);
   });
   if (kpiTasks.length > 0) {
     headerCells.push(`<Cell ss:StyleID="sSpacer"/>`);
@@ -2598,7 +2604,7 @@ function buildStyledExcelWorkbook(opts: {
       if (ri < kpiTasks.length) {
         const kt = kpiTasks[ri];
         const flagStyle = ri % 3 === 0 ? "sFlagYellow" : ri % 3 === 1 ? "sFlagGreen" : "sFlagBlue";
-        cells.push(`<Cell ss:StyleID="sKpiLabel"><Data ss:Type="String">[${kt.id.toUpperCase()}] ${xmlEscExcel(kt.label)}</Data></Cell>`);
+        cells.push(`<Cell ss:StyleID="sKpiLabel"><Data ss:Type="String">[${kt.id.toUpperCase()}] ${xmlEscExcel(kt.label)}</Data>${excelCommentXml(kt.conceptHint)}</Cell>`);
         cells.push(`<Cell ss:StyleID="${flagStyle}"><Data ss:Type="String"></Data></Cell>`);
       } else if (ri === kpiTasks.length) {
         cells.push(`<Cell ss:StyleID="sLegendNote"><Data ss:Type="String">Petunjuk warna:</Data></Cell>`);
@@ -6305,6 +6311,9 @@ export default function PlatformAppPage() {
                       colLabel,
                       targetType: (isKpi ? "kpi" : "row") as "row" | "kpi",
                       weight: t.weight,
+                      conceptHint: isCustomFormulaProj
+                        ? `Hint Konsep: Terapkan fungsi ${customTaskFormulas[t.id]?.label || t.label} pada sel yang ditandai.`
+                        : (getTaskConceptHint(activeProjectDef.id, t.id) || `Hint Konsep: ${t.label}`),
                     };
                   });
                   const xmlStr = buildStyledExcelWorkbook({
