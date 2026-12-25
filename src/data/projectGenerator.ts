@@ -59,7 +59,7 @@ function createRng(seed: number): () => number {
   };
 }
 
-function pick&lt;T&gt;(rng: () => number, arr: readonly T[]): T {
+function pick<T>(rng: () => number, arr: readonly T[]): T {
   return arr[Math.floor(rng() * arr.length)];
 }
 
