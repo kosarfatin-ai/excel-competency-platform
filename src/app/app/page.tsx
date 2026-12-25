@@ -248,6 +248,8 @@ interface ActiveProjectSession {
   aiDeclared?: boolean;
   aiNote?: string;
   attemptNumber?: number;
+  scenarioArchetypeId?: string;
+  recentArchetypes?: string[];
 }
 
 interface UserProgress {
@@ -278,6 +280,7 @@ interface UserProgress {
   completedBlueprintIds?: string[];
   frameEquipHistory?: { frameId: string; date: string }[];
   revealedBadgeIds?: string[];
+  recentArchetypeHistory?: Record<string, string[]>;
 }
 
 const USER_KEY = "excel_grid_user";
@@ -580,6 +583,7 @@ function defaultProgress(): UserProgress {
     scenarioHistory: [],
     completedBlueprintIds: [],
     revealedBadgeIds: [],
+    recentArchetypeHistory: {},
   };
 }
 
@@ -2499,8 +2503,25 @@ function buildStyledExcelWorkbook(opts: {
   projectTitle: string;
   includeRefSheet?: boolean;
   excelVer?: string;
+  story?: {
+    companyName?: string;
+    industry?: string;
+    stakeholderName?: string;
+    stakeholderRole?: string;
+    userRole?: string;
+    reportingPeriod?: string;
+    cutOffDate?: string;
+    problemFocusTag?: string;
+    companyBackground?: string;
+    currentSituation?: string;
+    businessProblem?: string;
+    assignment?: string;
+    businessRules?: string;
+    dataNotes?: string;
+    functionHints?: string[];
+  };
 }): string {
-  const { sheetName, headers, rows, tasks, projectTitle, includeRefSheet = false, excelVer = "Microsoft 365" } = opts;
+  const { sheetName, headers, rows, tasks, projectTitle, includeRefSheet = false, excelVer = "Microsoft 365", story } = opts;
   const safeSheet = sheetName.replace(/[^A-Za-z0-9_]/g, "_").slice(0, 28) || "Data_Latihan";
   const rowTasks = tasks.filter((t) => t.targetType === "row");
   const kpiTasks = tasks.filter((t) => t.targetType === "kpi");
@@ -2590,9 +2611,24 @@ function buildStyledExcelWorkbook(opts: {
     rowsXml.push(`<Row ss:Height="20">${cells.join("")}</Row>`);
   }
 
+  const verRule = EXCEL_COMPAT_RULES[excelVer] || EXCEL_COMPAT_RULES["Microsoft 365"];
   const guideRows: string[] = [
-    `<Row ss:Height="26"><Cell ss:StyleID="sRawHeader"><Data ss:Type="String">Panduan Pengerjaan — Brief Tugas Simulasi Bisnis</Data></Cell><Cell ss:StyleID="sRawHeader"/><Cell ss:StyleID="sRawHeader"/><Cell ss:StyleID="sRawHeader"/></Row>`,
-    `<Row ss:Height="22"><Cell ss:StyleID="sTargetHeadIndigo"><Data ss:Type="String">Task</Data></Cell><Cell ss:StyleID="sTargetHeadIndigo"><Data ss:Type="String">Lokasi Sel / Kolom</Data></Cell><Cell ss:StyleID="sTargetHeadIndigo"><Data ss:Type="String">Bobot</Data></Cell><Cell ss:StyleID="sTargetHeadIndigo"><Data ss:Type="String">Instruksi</Data></Cell></Row>`,
+    `<Row ss:Height="28"><Cell ss:StyleID="sRawHeader"><Data ss:Type="String">BRIEF TUGAS — ${xmlEscExcel(projectTitle)}</Data></Cell><Cell ss:StyleID="sRawHeader"/><Cell ss:StyleID="sRawHeader"/><Cell ss:StyleID="sRawHeader"/></Row>`,
+    `<Row ss:Height="22"><Cell ss:StyleID="sTargetHeadIndigo"><Data ss:Type="String">A. PROJECT OVERVIEW</Data></Cell><Cell ss:StyleID="sTargetHeadIndigo"/><Cell ss:StyleID="sTargetHeadIndigo"/><Cell ss:StyleID="sTargetHeadIndigo"/></Row>`,
+    `<Row ss:Height="20"><Cell ss:StyleID="sKpiLabel"><Data ss:Type="String">Perusahaan</Data></Cell><Cell ss:StyleID="sWrapText"><Data ss:Type="String">${xmlEscExcel(story?.companyName || "-")}</Data></Cell><Cell ss:StyleID="sKpiLabel"><Data ss:Type="String">Periode</Data></Cell><Cell ss:StyleID="sWrapText"><Data ss:Type="String">${xmlEscExcel(story?.reportingPeriod || "-")}${story?.cutOffDate ? ` (Cut-Off: ${story.cutOffDate})` : ""}</Data></Cell></Row>`,
+    `<Row ss:Height="20"><Cell ss:StyleID="sKpiLabel"><Data ss:Type="String">Fungsi Bisnis</Data></Cell><Cell ss:StyleID="sWrapText"><Data ss:Type="String">${xmlEscExcel(story?.industry || "-")}</Data></Cell><Cell ss:StyleID="sKpiLabel"><Data ss:Type="String">Stakeholder</Data></Cell><Cell ss:StyleID="sWrapText"><Data ss:Type="String">${xmlEscExcel(`${story?.stakeholderName || "Stakeholder"}${story?.stakeholderRole ? ` (${story.stakeholderRole})` : ""}`)}</Data></Cell></Row>`,
+    `<Row ss:Height="20"><Cell ss:StyleID="sKpiLabel"><Data ss:Type="String">Peranmu</Data></Cell><Cell ss:StyleID="sWrapText"><Data ss:Type="String">${xmlEscExcel(story?.userRole || "Excel Business Analyst")}</Data></Cell><Cell ss:StyleID="sKpiLabel"><Data ss:Type="String">Fokus Kasus</Data></Cell><Cell ss:StyleID="sFlagBlue"><Data ss:Type="String">${xmlEscExcel(story?.problemFocusTag || "Business Simulation")}</Data></Cell></Row>`,
+    `<Row ss:Height="10"><Cell/><Cell/><Cell/><Cell/></Row>`,
+    `<Row ss:Height="22"><Cell ss:StyleID="sTargetHeadIndigo"><Data ss:Type="String">B. COMPANY BACKGROUND</Data></Cell><Cell ss:StyleID="sTargetHeadIndigo"/><Cell ss:StyleID="sTargetHeadIndigo"/><Cell ss:StyleID="sTargetHeadIndigo"/></Row>`,
+    `<Row ss:Height="42"><Cell ss:MergeAcross="3" ss:StyleID="sWrapText"><Data ss:Type="String">${xmlEscExcel(story?.companyBackground || "Perusahaan sedang menjalankan evaluasi operasional dan keuangan untuk mendukung pengambilan keputusan manajemen.")}</Data></Cell></Row>`,
+    `<Row ss:Height="22"><Cell ss:StyleID="sTargetHeadIndigo"><Data ss:Type="String">C. CURRENT BUSINESS SITUATION</Data></Cell><Cell ss:StyleID="sTargetHeadIndigo"/><Cell ss:StyleID="sTargetHeadIndigo"/><Cell ss:StyleID="sTargetHeadIndigo"/></Row>`,
+    `<Row ss:Height="42"><Cell ss:MergeAcross="3" ss:StyleID="sWrapText"><Data ss:Type="String">${xmlEscExcel(story?.currentSituation || "Pada peninjauan periode terakhir ditemukan kondisi yang membutuhkan pemeriksaan data lebih rinci.")}</Data></Cell></Row>`,
+    `<Row ss:Height="22"><Cell ss:StyleID="sTargetHeadAmber"><Data ss:Type="String">D. MAIN BUSINESS PROBLEM</Data></Cell><Cell ss:StyleID="sTargetHeadAmber"/><Cell ss:StyleID="sTargetHeadAmber"/><Cell ss:StyleID="sTargetHeadAmber"/></Row>`,
+    `<Row ss:Height="42"><Cell ss:MergeAcross="3" ss:StyleID="sWrapText"><Data ss:Type="String">${xmlEscExcel(story?.businessProblem || "Stakeholder membutuhkan analisis yang terstruktur, akurat, dan dapat ditelusuri ke data sumber.")}</Data></Cell></Row>`,
+    `<Row ss:Height="22"><Cell ss:StyleID="sTargetHeadEmerald"><Data ss:Type="String">E. YOUR ASSIGNMENT</Data></Cell><Cell ss:StyleID="sTargetHeadEmerald"/><Cell ss:StyleID="sTargetHeadEmerald"/><Cell ss:StyleID="sTargetHeadEmerald"/></Row>`,
+    `<Row ss:Height="40"><Cell ss:MergeAcross="3" ss:StyleID="sWrapText"><Data ss:Type="String">${xmlEscExcel(story?.assignment || "Siapkan analisis, ringkasan, dan indikator keputusan sesuai target di bawah ini untuk ditinjau oleh stakeholder.")}</Data></Cell></Row>`,
+    `<Row ss:Height="10"><Cell/><Cell/><Cell/><Cell/></Row>`,
+    `<Row ss:Height="22"><Cell ss:StyleID="sRawHeader"><Data ss:Type="String">F. TASKS &amp; DELIVERABLES</Data></Cell><Cell ss:StyleID="sRawHeader"><Data ss:Type="String">Lokasi Sel / Kolom</Data></Cell><Cell ss:StyleID="sRawHeader"><Data ss:Type="String">Bobot</Data></Cell><Cell ss:StyleID="sRawHeader"><Data ss:Type="String">Kebutuhan Output Bisnis</Data></Cell></Row>`,
   ];
   let rowColCursor = totalDataCols;
   let kpiRowCursor = 2;
@@ -2607,18 +2643,22 @@ function buildStyledExcelWorkbook(opts: {
     }
     guideRows.push(
       `<Row ss:Height="46">` +
-        `<Cell ss:StyleID="sWrapText"><Data ss:Type="String">[${t.id.toUpperCase()}] ${xmlEscExcel(t.label)}</Data></Cell>` +
+        `<Cell ss:StyleID="sKpiLabel"><Data ss:Type="String">[${t.id.toUpperCase()}] Deliverable</Data></Cell>` +
         `<Cell ss:StyleID="sFlagYellow"><Data ss:Type="String">${xmlEscExcel(locText)}</Data></Cell>` +
         `<Cell ss:StyleID="sDataNum"><Data ss:Type="Number">${t.weight}</Data></Cell>` +
-        `<Cell ss:StyleID="sWrapText"><Data ss:Type="String">${xmlEscExcel(t.prompt)}</Data></Cell>` +
+        `<Cell ss:StyleID="sWrapText"><Data ss:Type="String">${xmlEscExcel(t.label)}</Data></Cell>` +
       `</Row>`
     );
   });
 
-  const verRule = EXCEL_COMPAT_RULES[excelVer] || EXCEL_COMPAT_RULES["Microsoft 365"];
   guideRows.push(
-    `<Row ss:Height="24"><Cell ss:StyleID="sLegendNote"><Data ss:Type="String"></Data></Cell><Cell/><Cell/><Cell/></Row>`,
-    `<Row ss:Height="22"><Cell ss:StyleID="sTargetHeadIndigo"><Data ss:Type="String">Versi Excel Target</Data></Cell><Cell ss:StyleID="sFlagGreen"><Data ss:Type="String">${xmlEscExcel(verRule.label)}</Data></Cell><Cell ss:StyleID="sRawHeader"><Data ss:Type="String">Tips</Data></Cell><Cell ss:StyleID="sWrapText"><Data ss:Type="String">${xmlEscExcel(verRule.m365Only + " " + verRule.altHint)}</Data></Cell></Row>`
+    `<Row ss:Height="10"><Cell/><Cell/><Cell/><Cell/></Row>`,
+    `<Row ss:Height="22"><Cell ss:StyleID="sTargetHeadIndigo"><Data ss:Type="String">G. DATASET NOTES &amp; BUSINESS RULES</Data></Cell><Cell ss:StyleID="sTargetHeadIndigo"/><Cell ss:StyleID="sTargetHeadIndigo"/><Cell ss:StyleID="sTargetHeadIndigo"/></Row>`,
+    `<Row ss:Height="36"><Cell ss:StyleID="sKpiLabel"><Data ss:Type="String">Aturan Bisnis</Data></Cell><Cell ss:MergeAcross="2" ss:StyleID="sWrapText"><Data ss:Type="String">${xmlEscExcel(story?.businessRules || "Gunakan seluruh aturan dan batas waktu (cut-off) yang tercantum pada brief kasus ini.")}</Data></Cell></Row>`,
+    `<Row ss:Height="36"><Cell ss:StyleID="sKpiLabel"><Data ss:Type="String">Catatan Data</Data></Cell><Cell ss:MergeAcross="2" ss:StyleID="sWrapText"><Data ss:Type="String">${xmlEscExcel(story?.dataNotes || "Data sumber berada pada worksheet utama. Pastikan hasil rekap dapat direkonsiliasi ke data transaksi.")}</Data></Cell></Row>`,
+    `<Row ss:Height="30"><Cell ss:StyleID="sKpiLabel"><Data ss:Type="String">Target Versi Excel</Data></Cell><Cell ss:StyleID="sFlagGreen"><Data ss:Type="String">${xmlEscExcel(verRule.label)}</Data></Cell><Cell ss:MergeAcross="1" ss:StyleID="sWrapText"><Data ss:Type="String">${xmlEscExcel(verRule.altHint)}</Data></Cell></Row>`,
+    `<Row ss:Height="10"><Cell/><Cell/><Cell/><Cell/></Row>`,
+    `<Row ss:Height="22"><Cell ss:StyleID="sRawHeader"><Data ss:Type="String">H. FUNCTION HINTS (NAMA FUNGSI SAJA)</Data></Cell><Cell ss:MergeAcross="2" ss:StyleID="sFlagBlue"><Data ss:Type="String">${xmlEscExcel((story?.functionHints && story.functionHints.length > 0 ? story.functionHints.join(" · ") : "SUMIFS · COUNTIFS · IF · IFERROR") + "  (tanpa syntax — tentukan sendiri cara penerapannya)")}</Data></Cell></Row>`
   );
 
   return `<?xml version="1.0"?>
@@ -3300,11 +3340,26 @@ export default function PlatformAppPage() {
           window.requestAnimationFrame(tick);
         } else {
           const uniqueSeed = `${user?.email || "guest"}:${p.id}:${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-          setProg((prev) => ({
+          setProg((prev) => {
+            const recentForProj = (prev.recentArchetypeHistory?.[p.id] || []).slice(-8);
+            const previewPack = generateProjectPack(p.id, uniqueSeed, {
+              recentArchetypeIds: recentForProj,
+              excelVer: prev.excelVer,
+            });
+            const nextHistory = previewPack.archetypeId
+              ? [...recentForProj, previewPack.archetypeId].slice(-10)
+              : recentForProj;
+            return {
             ...prev,
+            recentArchetypeHistory: {
+              ...(prev.recentArchetypeHistory || {}),
+              [p.id]: nextHistory,
+            },
             activeProject: {
               id: p.id,
               sessionSeed: uniqueSeed,
+              scenarioArchetypeId: previewPack.archetypeId,
+              recentArchetypes: recentForProj,
               startedAt: Date.now(),
               remainingSec: p.durationMin * 60,
               paused: false,
@@ -3315,7 +3370,8 @@ export default function PlatformAppPage() {
               aiDeclared: false,
               attemptNumber: 1,
             },
-          }));
+          };
+          });
           window.setTimeout(() => {
             setGenProject(null);
             pushNotif(
@@ -6207,7 +6263,7 @@ export default function PlatformAppPage() {
                       previewRows: customRows,
                       csvFile: "",
                     }
-                  : generateProjectPack(activeProjectDef.id, userSeed);
+                  : generateProjectPack(activeProjectDef.id, userSeed, { recentArchetypeIds: ap.recentArchetypes || [], excelVer: prog.excelVer });
 
                 const downloadStarterCSV = () => {
                   let wbHeaders: string[] = lab.headers;
@@ -6259,6 +6315,23 @@ export default function PlatformAppPage() {
                     projectTitle: activeProjectDef.title,
                     includeRefSheet: customNeedsRef,
                     excelVer: prog.excelVer,
+                    story: {
+                      companyName: pack.companyName,
+                      industry: pack.industry,
+                      stakeholderName: pack.stakeholderName,
+                      stakeholderRole: pack.stakeholderRole,
+                      userRole: "userRole" in pack ? (pack as { userRole?: string }).userRole : undefined,
+                      reportingPeriod: "reportingPeriod" in pack ? (pack as { reportingPeriod?: string }).reportingPeriod : undefined,
+                      cutOffDate: "cutOffDate" in pack ? (pack as { cutOffDate?: string }).cutOffDate : undefined,
+                      problemFocusTag: pack.problemFocusTag,
+                      companyBackground: "companyBackground" in pack ? (pack as { companyBackground?: string }).companyBackground : pack.storyBackground,
+                      currentSituation: "currentSituation" in pack ? (pack as { currentSituation?: string }).currentSituation : undefined,
+                      businessProblem: pack.businessProblem,
+                      assignment: "assignment" in pack ? (pack as { assignment?: string }).assignment : undefined,
+                      businessRules: "businessRules" in pack ? (pack as { businessRules?: string }).businessRules : undefined,
+                      dataNotes: "dataNotes" in pack ? (pack as { dataNotes?: string }).dataNotes : undefined,
+                      functionHints: "functionHints" in pack ? (pack as { functionHints?: string[] }).functionHints : undefined,
+                    },
                   });
                   const blob = new Blob([xmlStr], { type: "application/vnd.ms-excel;charset=utf-8" });
                   const url = URL.createObjectURL(blob);
